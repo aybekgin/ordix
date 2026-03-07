@@ -385,7 +385,7 @@ export default function ProjectDetailsPage() {
       case 'IMPROVEMENT':
         return '#e3f2fd'; // синий фон (улучшение)
       case 'DECLINE':
-        return '#fce8e6'; // красный фон
+        return '#fff3e0'; // оранжевый фон (снижение)
       case 'CLOSED':
         return '#e6f4ea'; // зеленый фон (закрыто)
       case 'FROZEN':
@@ -393,7 +393,7 @@ export default function ProjectDetailsPage() {
       case 'DONE':
         return '#c8e6c9'; // темно-зеленый фон (исполнено)
       case 'REVIEW':
-        return '#fff3e0'; // оранжевый фон (на рассмотрение)
+        return '#f3e5f5'; // фиолетовый фон (на рассмотрение)
       case 'TEST':
         return '#f3e5f5'; // фиолетовый фон (на тестировании)
       case 'PROGRESS':
@@ -411,7 +411,7 @@ export default function ProjectDetailsPage() {
       case 'IMPROVEMENT':
         return '#1f73e8'; // синяя рамка (улучшение)
       case 'DECLINE':
-        return '#ea4335'; // красная рамка
+        return '#e65100'; // оранжевая рамка (снижение)
       case 'CLOSED':
         return '#34a853'; // зеленая рамка (закрыто)
       case 'FROZEN':
@@ -419,7 +419,7 @@ export default function ProjectDetailsPage() {
       case 'DONE':
         return '#27ae60'; // темно-зеленая рамка (исполнено)
       case 'REVIEW':
-        return '#e65100'; // оранжевая рамка (на рассмотрение)
+        return '#6a1b9a'; // фиолетовая рамка (на рассмотрение)
       case 'TEST':
         return '#6a1b9a'; // фиолетовая рамка (на тестировании)
       case 'PROGRESS':
@@ -445,9 +445,9 @@ export default function ProjectDetailsPage() {
       'DECLINE': {
         label: 'Снижение',
         icon: ArrowDownOutlined,
-        bgColor: '#fce8e6',
-        iconColor: '#d32f2f',
-        borderColor: '#ea4335',
+        bgColor: '#fff3e0',
+        iconColor: '#f57c00',
+        borderColor: '#e65100',
       },
       'CLOSED': {
         label: 'Закрыто',
@@ -480,9 +480,9 @@ export default function ProjectDetailsPage() {
       'REVIEW': {
         label: 'На рассмотрение',
         icon: RightOutlined,
-        bgColor: '#fff3e0',
-        iconColor: '#f57c00',
-        borderColor: '#e65100',
+        bgColor: '#f3e5f5',
+        iconColor: '#7b1fa2',
+        borderColor: '#6a1b9a',
       },
       'TEST': {
         label: 'На тестировании',
@@ -1156,7 +1156,8 @@ export default function ProjectDetailsPage() {
       }
 
       // Отправляем статус только если есть команда с слешом
-      const statusToSend = hasCommand ? statusType : 'NORMAL';
+      // Если нет команды, не отправляем статус (null)
+      const statusToSend = hasCommand ? statusType : null;
 
       const response = await taskStatusAPI.create({
         issue_id: issueId,
@@ -1259,7 +1260,9 @@ export default function ProjectDetailsPage() {
     <div style={{ width: '100%', display: 'flex', flexDirection: 'column', height: '100vh' }}>
 
       {/* Сетка */}
-      <div style={{ flex: 1, overflow: 'auto', padding: '0', display: 'flex', flexDirection: 'column' }}>
+      <div style={{ flex: 1, overflow: 'auto', padding: '16px', display: 'flex', flexDirection: 'column', backgroundColor: '#fff' }}>
+        {/* Таблица с скругленными углами */}
+        <div style={{ borderRadius: '8px', overflow: 'hidden' }}>
         {/* Заголовки столбцов */}
         <div style={{ display: 'flex', marginBottom: '0', position: 'sticky', top: 0, zIndex: 10, backgroundColor: '#fff' }}>
           {/* Пустая ячейка для выравнивания */}
@@ -1267,8 +1270,8 @@ export default function ProjectDetailsPage() {
             style={{
               width: `${questionColumnWidth}px`,
               height: '70px',
-              borderRight: '2px solid #1890ff',
-              borderBottom: '2px solid #1890ff',
+              borderRight: '1px solid #d9d9d9',
+              borderBottom: '1px solid #d9d9d9',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
@@ -1288,11 +1291,13 @@ export default function ProjectDetailsPage() {
           </div>
 
           {/* Заголовки дат */}
-          {columnHeaders.slice(1).map((header) => {
+          {columnHeaders.slice(1).map((header, index, visibleHeaders) => {
             // Скрываем колонку "Предыдущие комментарии" если она скрыта
             if (header.date === 'last' && hiddenColumns.has('last')) {
               return null;
             }
+
+            const isLastColumn = index === visibleHeaders.length - 1;
 
             return (
               <div
@@ -1303,8 +1308,8 @@ export default function ProjectDetailsPage() {
                     : { flex: 1, minWidth: 0 }
                   ),
                   height: '70px',
-                  borderRight: '2px solid #1890ff',
-                  borderBottom: '2px solid #1890ff',
+                  borderRight: isLastColumn ? 'none' : '1px solid #d9d9d9',
+                  borderBottom: '1px solid #d9d9d9',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -1337,18 +1342,19 @@ export default function ProjectDetailsPage() {
             // Остальные в обратном порядке (новые сверху)
             return issues.indexOf(b) - issues.indexOf(a);
           })
-          .map((issue) => {
+          .map((issue, issueIndex, sortedIssues) => {
             const lastStatus = getLastCommentStatus(issue);
             const issueBackgroundColor = getStatusColor(lastStatus);
             const issueBorderColor = getStatusBorderColor(lastStatus);
+            const isLastIssue = issueIndex === sortedIssues.length - 1;
 
             return (
-          <div key={issue.id} style={{ display: 'flex', borderBottom: '1px solid #d9d9d9' }}>
+          <div key={issue.id} style={{ display: 'flex', borderBottom: isLastIssue ? 'none' : '1px solid #d9d9d9' }}>
             {/* Столбец "Вопрос" */}
             <div
               style={{
                 width: `${questionColumnWidth}px`,
-                borderRight: '2px solid #1890ff',
+                borderRight: '1px solid #d9d9d9',
                 display: 'flex',
                 alignItems: 'flex-start',
                 padding: '8px',
@@ -1440,7 +1446,7 @@ export default function ProjectDetailsPage() {
             </div>
 
             {/* Столбцы дат */}
-            {columnHeaders.slice(1).map((header) => {
+            {columnHeaders.slice(1).map((header, index, visibleHeaders) => {
               // Скрываем колонку "Предыдущие комментарии" если она скрыта
               if (header.date === 'last' && hiddenColumns.has('last')) {
                 return null;
@@ -1458,6 +1464,7 @@ export default function ProjectDetailsPage() {
               const isLastCommentEmpty = header.date === 'last' && !cellValue.trim();
               const textareaElement = textareaRefs.current[`${issue.id}-${header.date}`];
               const isFocused = document.activeElement === textareaElement;
+              const isLastColumn = index === visibleHeaders.length - 1;
 
               // Special rendering for deadline column
               if (header.date === 'deadline') {
@@ -1469,7 +1476,7 @@ export default function ProjectDetailsPage() {
                     key={`${issue.id}-deadline`}
                     style={{
                       width: `${getColumnWidth('deadline')}px`,
-                      borderRight: '1px solid #d9d9d9',
+                      borderRight: isLastColumn ? 'none' : '1px solid #d9d9d9',
                       display: 'flex',
                       flexDirection: 'column',
                       alignItems: 'center',
@@ -1552,7 +1559,7 @@ export default function ProjectDetailsPage() {
                       ? { width: `${getColumnWidth(header.date)}px`, flexShrink: 0 }
                       : { flex: 1, minWidth: 0 }
                     ),
-                    borderRight: '1px solid #d9d9d9',
+                    borderRight: isLastColumn ? 'none' : '1px solid #d9d9d9',
                     display: 'flex',
                     flexDirection: 'column',
                     alignItems: 'flex-start',
@@ -1975,35 +1982,9 @@ export default function ProjectDetailsPage() {
           </div>
             );
           })}
-
-        {/* Легенда статусов */}
-        <div style={{ padding: '16px', backgroundColor: '#f9f9f9', borderTop: '1px solid #d9d9d9', display: 'flex', gap: '24px', flexWrap: 'wrap', alignItems: 'center' }}>
-          <span style={{ fontWeight: 600, fontSize: '14px', color: '#333' }}>Легенда статусов:</span>
-          <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap', alignItems: 'center' }}>
-            {(['IMPROVEMENT', 'DECLINE', 'CLOSED', 'FROZEN', 'NORMAL', 'DONE', 'REVIEW', 'TEST', 'PROGRESS', 'BACKLOG'] as const).map((statusType) => {
-              const info = getStatusInfo(statusType);
-              const IconComponent = info.icon;
-              return (
-                <div key={statusType} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <div style={{
-                    width: '28px',
-                    height: '28px',
-                    borderRadius: '50%',
-                    backgroundColor: info.bgColor,
-                    border: `2px solid ${info.borderColor}`,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    flexShrink: 0,
-                  }}>
-                    <IconComponent style={{ fontSize: '14px', color: info.iconColor }} />
-                  </div>
-                  <span style={{ fontSize: '13px', color: '#666', whiteSpace: 'nowrap' }}>{info.label}</span>
-                </div>
-              );
-            })}
-          </div>
         </div>
+        {/* Конец таблицы с скругленными углами */}
+
 
         {/* Command Autocomplete Tooltip */}
         {showAutocomplete && activeCellKey && (

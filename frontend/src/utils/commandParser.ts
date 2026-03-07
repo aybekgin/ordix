@@ -12,60 +12,70 @@ export const AVAILABLE_COMMANDS = [
     status: StatusType.NORMAL,
     description: 'Обычный',
     shortcut: 'normal',
+    cyrillic: 'обычный',
   },
   {
     command: '/improve',
     status: StatusType.IMPROVEMENT,
     description: 'Улучшение',
     shortcut: 'improve',
+    cyrillic: 'улучшение',
   },
   {
     command: '/decline',
     status: StatusType.DECLINE,
     description: 'Снижение',
     shortcut: 'decline',
+    cyrillic: 'снижение',
   },
   {
     command: '/done',
     status: StatusType.DONE,
     description: 'Исполнено',
     shortcut: 'done',
+    cyrillic: 'исполнено',
   },
   {
     command: '/review',
     status: StatusType.REVIEW,
     description: 'На рассмотрение',
     shortcut: 'review',
+    cyrillic: 'рассмотрение',
   },
   {
     command: '/test',
     status: StatusType.TEST,
     description: 'На тестировании',
     shortcut: 'test',
+    cyrillic: 'тестировании',
   },
   {
     command: '/progress',
     status: StatusType.PROGRESS,
     description: 'В работе',
     shortcut: 'progress',
+    cyrillic: 'работе',
   },
   {
     command: '/backlog',
     status: StatusType.BACKLOG,
     description: 'Бэклог',
     shortcut: 'backlog',
+    cyrillic: 'бэклог',
   },
   {
     command: '/closed',
     status: StatusType.CLOSED,
     description: 'Закрыто',
     shortcut: 'closed',
+    cyrillic: 'закрыто',
   },
   {
     command: '/frozen',
     status: StatusType.FROZEN,
     description: 'Заморожено',
     shortcut: 'frozen',
+    cyrillic: 'заморожено',
   },
 ];
 
@@ -101,6 +111,7 @@ export function parseCommand(text: string): ParsedCommand {
 /**
  * Extracts the current slash command being typed
  * Returns the command text after "/" if cursor is in command mode
+ * Supports both Latin and Cyrillic characters
  */
 export function getCommandSuggestions(text: string, cursorPos: number): string | null {
   // Find the last "/" before cursor position
@@ -112,8 +123,9 @@ export function getCommandSuggestions(text: string, cursorPos: number): string |
   }
 
   // Check if there's only whitespace or nothing after the last slash
+  // Supports Latin characters (\w) and Cyrillic characters (Cyrillic Unicode range)
   const afterSlash = textBeforeCursor.substring(lastSlashIndex + 1);
-  if (!/^\w*$/.test(afterSlash)) {
+  if (!/^[\w\u0400-\u04FF]*$/.test(afterSlash)) {
     return null; // Invalid command format
   }
 
@@ -127,20 +139,24 @@ export function getCommandSuggestions(text: string, cursorPos: number): string |
 
 /**
  * Filters available commands based on input
+ * Supports both English and Cyrillic input
  */
 export function filterCommands(input: string): typeof AVAILABLE_COMMANDS {
   if (!input) {
     return AVAILABLE_COMMANDS;
   }
 
+  const lowerInput = input.toLowerCase();
   return AVAILABLE_COMMANDS.filter((cmd) =>
-    cmd.shortcut.startsWith(input.toLowerCase()) ||
-    cmd.command.substring(1).startsWith(input.toLowerCase())
+    cmd.shortcut.startsWith(lowerInput) ||
+    cmd.command.substring(1).startsWith(lowerInput) ||
+    (cmd as any).cyrillic?.startsWith(lowerInput)
   );
 }
 
 /**
  * Completes the command at cursor position
+ * Supports both Latin and Cyrillic characters
  */
 export function completeCommand(text: string, cursorPos: number, selectedCommand: typeof AVAILABLE_COMMANDS[0]): { text: string; newCursorPos: number } {
   const textBeforeCursor = text.substring(0, cursorPos);
@@ -151,8 +167,9 @@ export function completeCommand(text: string, cursorPos: number, selectedCommand
   }
 
   // Check if there's only whitespace between last slash and cursor
+  // Supports Latin characters (\w) and Cyrillic characters (Cyrillic Unicode range)
   const afterSlash = textBeforeCursor.substring(lastSlashIndex + 1);
-  if (!/^\w*$/.test(afterSlash)) {
+  if (!/^[\w\u0400-\u04FF]*$/.test(afterSlash)) {
     return { text, newCursorPos: cursorPos };
   }
 

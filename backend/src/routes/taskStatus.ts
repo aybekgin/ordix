@@ -27,15 +27,15 @@ router.post('/', async (req: Request, res: Response) => {
       receivedAt: new Date().toISOString(),
     });
 
-    if (!issue_id || !author_id || !comment || !status_type) {
+    if (!issue_id || !author_id || !comment) {
       res.status(400).json({
-        error: 'issue_id, author_id, comment, and status_type are required',
+        error: 'issue_id, author_id, and comment are required',
       });
       return;
     }
 
-    // Валидация status_type
-    if (!Object.values(StatusTypeDTO).includes(status_type)) {
+    // Валидация status_type только если он предоставлен
+    if (status_type && !Object.values(StatusTypeDTO).includes(status_type)) {
       res.status(400).json({
         error: `status_type must be one of: ${Object.values(StatusTypeDTO).join(', ')}`,
       });
