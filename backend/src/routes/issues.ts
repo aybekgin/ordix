@@ -1,0 +1,161 @@
+import { Router, Request, Response } from 'express';
+import { IssueService } from '../services/issueService';
+import { CreateIssueDTO, UpdateIssueDTO } from '../dtos/IssueDTO';
+
+const router = Router();
+const issueService = new IssueService();
+
+/**
+ * POST /api/issues
+ * Создать новый issue
+ */
+router.post('/', async (req: Request, res: Response) => {
+  try {
+    const { project_id, name, due_date, assignee_id } = req.body;
+
+    if (!project_id || !name || !due_date) {
+      res.status(400).json({
+        error: 'project_id, name, and due_date are required',
+      });
+      return;
+    }
+
+    const dto: CreateIssueDTO = {
+      project_id,
+      name,
+      due_date,
+      assignee_id,
+    };
+
+    const issue = await issueService.createIssue(dto);
+
+    res.status(201).json({
+      message: 'Issue created successfully',
+      issue,
+    });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message || 'Failed to create issue' });
+  }
+});
+
+/**
+ * GET /api/issues
+ * Получить все issues
+ */
+router.get('/', async (req: Request, res: Response) => {
+  try {
+    const issues = await issueService.getAllIssues();
+    res.json(issues);
+  } catch (error: any) {
+    res.status(500).json({ error: error.message || 'Failed to fetch issues' });
+  }
+});
+
+/**
+ * GET /api/issues/:id
+ * Получить issue по ID
+ */
+router.get('/:id', async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params as any;
+    const issue = await issueService.getIssueById(id);
+
+    if (!issue) {
+      res.status(404).json({ error: 'Issue not found' });
+      return;
+    }
+
+    res.json(issue);
+  } catch (error: any) {
+    res.status(500).json({ error: error.message || 'Failed to fetch issue' });
+  }
+});
+
+/**
+ * GET /api/issues/project/:projectId/with-updates
+ * Получить issues проекта с их дневными обновлениями
+ */
+router.get('/project/:projectId/with-updates', async (req: Request, res: Response) => {
+  try {
+    const { projectId } = req.params as any;
+    const issues = await issueService.getIssuesByProjectWithUpdates(projectId);
+    res.json(issues);
+  } catch (error: any) {
+    res.status(500).json({ error: error.message || 'Failed to fetch issues' });
+  }
+});
+
+/**
+ * GET /api/issues/project/:projectId
+ * Получить issues проекта
+ */
+router.get('/project/:projectId', async (req: Request, res: Response) => {
+  try {
+    const { projectId } = req.params as any;
+    const issues = await issueService.getIssuesByProject(projectId);
+    res.json(issues);
+  } catch (error: any) {
+    res.status(500).json({ error: error.message || 'Failed to fetch issues' });
+  }
+});
+
+/**
+ * GET /api/issues/assignee/:assigneeId
+ * Получить issues исполнителя
+ */
+router.get('/assignee/:assigneeId', async (req: Request, res: Response) => {
+  try {
+    const { assigneeId } = req.params as any;
+    const issues = await issueService.getIssuesByAssignee(assigneeId);
+    res.json(issues);
+  } catch (error: any) {
+    res.status(500).json({ error: error.message || 'Failed to fetch issues' });
+  }
+});
+
+/**
+ * PUT /api/issues/:id
+ * Обновить issue
+ */
+router.put('/:id', async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params as any;
+    const dto: UpdateIssueDTO = req.body;
+
+    const issue = await issueService.updateIssue(id, dto);
+
+    if (!issue) {
+      res.status(404).json({ error: 'Issue not found' });
+      return;
+    }
+
+    res.json({
+      message: 'Issue updated successfully',
+      issue,
+    });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message || 'Failed to update issue' });
+  }
+});
+
+/**
+ * DELETE /api/issues/:id
+ * Удалить issue
+ */
+router.delete('/:id', async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params as any;
+    const success = await issueService.deleteIssue(id);
+
+    if (!success) {
+      res.status(404).json({ error: 'Issue not found' });
+      return;
+    }
+
+    res.json({ message: 'Issue deleted successfully' });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message || 'Failed to delete issue' });
+  }
+});
+
+export default router;

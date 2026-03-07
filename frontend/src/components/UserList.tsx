@@ -1,0 +1,45 @@
+import { useUsers } from '../hooks/useUsers';
+
+export function UserList() {
+  const { users, isLoading, error, deleteUser } = useUsers();
+
+  if (isLoading) return <div className="p-4">Loading...</div>;
+  if (error) return <div className="p-4 text-red-500">Error loading users</div>;
+
+  return (
+    <div className="p-4">
+      <h2 className="text-2xl font-bold mb-4">Users</h2>
+      {users.length === 0 ? (
+        <p className="text-gray-500">No users found</p>
+      ) : (
+        <table className="w-full border-collapse border border-gray-300">
+          <thead className="bg-gray-100">
+            <tr>
+              <th className="border border-gray-300 p-2 text-left">ID</th>
+              <th className="border border-gray-300 p-2 text-left">Name</th>
+              <th className="border border-gray-300 p-2 text-left">Email</th>
+              <th className="border border-gray-300 p-2 text-left">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {users.map((user) => (
+              <tr key={user.id} className="hover:bg-gray-50">
+                <td className="border border-gray-300 p-2">{user.id}</td>
+                <td className="border border-gray-300 p-2">{user.name}</td>
+                <td className="border border-gray-300 p-2">{user.email}</td>
+                <td className="border border-gray-300 p-2">
+                  <button
+                    onClick={() => deleteUser(user.id)}
+                    className="px-3 py-1 bg-red-500 text-white rounded hover:bg-red-600"
+                  >
+                    Delete
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+}

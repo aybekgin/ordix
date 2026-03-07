@@ -1,0 +1,250 @@
+import { AppDataSource } from '../config/database';
+import { Project } from '../entities/Project';
+import { CreateProjectDTO, UpdateProjectDTO, ProjectResponseDTO } from '../dtos/ProjectDTO';
+import { generateProjectCode, generateUniqueProjectCode } from '../utils/projectCodeGenerator';
+
+export class ProjectService {
+  private projectRepository = AppDataSource.getRepository(Project);
+
+  /**
+   * Создать новый проект
+   */
+  async createProject(dto: CreateProjectDTO): Promise<ProjectResponseDTO> {
+    // Validate parent_id if provided
+    if (dto.parent_id) {
+      const parentExists = await this.projectRepository.findOne({
+        where: { id: dto.parent_id },
+      });
+      if (!parentExists) {
+        throw new Error('Parent project not found');
+      }
+    }
+
+    // Generate or validate code
+    let code = dto.code;
+    if (!code) {
+      // Generate code from project name
+      const allProjects = await this.projectRepository.find();
+      const existingCodes = new Set(allProjects.map((p) => p.code));
+      code = await generateUniqueProjectCode(dto.name, existingCodes);
+    } else {
+      // Validate code format (letters only, max 5 chars)
+      if (!/^[A-Z]+$/.test(code)) {
+        throw new Error('Project code must contain only uppercase letters (A-Z)');
+      }
+      if (code.length > 5) {
+        throw new Error('Project code must be no longer than 5 characters');
+      }
+      // Validate that code is unique
+      const existingCode = await this.projectRepository.findOne({
+        where: { code: code },
+      });
+      if (existingCode) {
+        throw new Error(`Project code '${code}' already exists`);
+      }
+    }
+
+    const project = this.projectRepository.create({
+      name: dto.name,
+      code: code,
+      description: dto.description || null,
+      manager_id: dto.manager_id,
+      parent_id: dto.parent_id || null,
+    });
+
+    const savedProject = await this.projectRepository.save(project);
+    return new ProjectResponseDTO(savedProject);
+  }
+
+  /**
+   * Получить все проекты
+   */
+  async getAllProjects(): Promise<ProjectResponseDTO[]> {
+    const projects = await this.projectRepository.find();
+    return projects.map((p) => new ProjectResponseDTO(p));
+  }
+
+  /**
+   * Получить проект по ID
+   */
+  async getProjectById(projectId: string): Promise<ProjectResponseDTO | null> {
+    const project = await this.projectRepository.findOne({
+      where: { id: projectId },
+    });
+
+    if (!project) {
+      return null;
+    }
+
+    return new ProjectResponseDTO(project);
+  }
+
+  /**
+   * Получить проекты менеджера
+   */
+  async getProjectsByManager(managerId: string): Promise<ProjectResponseDTO[]> {
+    const projects = await this.projectRepository.find({
+      where: { manager_id: managerId },
+    });
+
+    return projects.map((p) => new ProjectResponseDTO(p));
+  }
+
+  /**
+   * Обновить проект
+   */
+  async updateProject(projectId: string, dto: UpdateProjectDTO): Promise<ProjectResponseDTO | null> {
+    const project = await this.projectRepository.findOne({
+      where: { id: projectId },
+    });
+
+    if (!project) {
+      return null;
+    }
+
+    if (dto.name) {
+      project.name = dto.name;
+    }
+    if (dto.code) {
+      // Validate code format (letters only, max 5 chars)
+      if (!/^[A-Z]+$/.test(dto.code)) {
+        throw new Error('Project code must contain only uppercase letters (A-Z)');
+      }
+      if (dto.code.length > 5) {
+        throw new Error('Project code must be no longer than 5 characters');
+      }
+      // Validate that new code is unique
+      const existingCode = await this.projectRepository.findOne({
+        where: { code: dto.code },
+      });
+      if (existingCode && existingCode.id !== projectId) {
+        throw new Error(`Project code '${dto.code}' already exists`);
+      }
+      project.code = dto.code;
+    }
+    if (dto.description !== undefined) {
+      project.description = dto.description || null;
+    }
+    if (dto.manager_id) {
+      project.manager_id = dto.manager_id;
+    }
+    if (dto.parent_id !== undefined) {
+      // Validate parent_id
+      if (dto.parent_id) {
+        // Check if parent exists
+        const parentExists = await this.projectRepository.findOne({
+          where: { id: dto.parent_id },
+        });
+        if (!parentExists) {
+          throw new Error('Parent project not found');
+        }
+        // Check for circular dependency
+        if (await this.wouldCreateCircularDependency(projectId, dto.parent_id)) {
+          throw new Error('Cannot create circular dependency: parent cannot be a descendant of this project');
+        }
+      }
+      project.parent_id = dto.parent_id || null;
+    }
+
+    const updatedProject = await this.projectRepository.save(project);
+    return new ProjectResponseDTO(updatedProject);
+  }
+
+  /**
+   * Удалить проект
+   */
+  async deleteProject(projectId: string): Promise<boolean> {
+    // Check if project has children
+    const hasChildren = await this.projectRepository.findOne({
+      where: { parent_id: projectId },
+    });
+
+    if (hasChildren) {
+      throw new Error('Cannot delete project with child projects. Please move or delete child projects first.');
+    }
+
+    const result = await this.projectRepository.delete(projectId);
+    return result.affected ? result.affected > 0 : false;
+  }
+
+  /**
+   * Получить полное дерево проектов с использованием рекурсивного CTE
+   */
+  async getProjectTree(): Promise<any[]> {
+    const projects = await this.projectRepository.query(`
+      WITH RECURSIVE project_tree AS (
+        -- Base case: root projects (no parent)
+        SELECT p.id, p.name, p.code, p.description, p.manager_id, p.parent_id, p.created_at, p.updated_at, 0 as level
+        FROM projects p
+        WHERE p.parent_id IS NULL
+
+        UNION ALL
+
+        -- Recursive case: child projects
+        SELECT p.id, p.name, p.code, p.description, p.manager_id, p.parent_id, p.created_at, p.updated_at, pt.level + 1
+        FROM projects p
+        INNER JOIN project_tree pt ON p.parent_id = pt.id
+      )
+      SELECT * FROM project_tree
+      ORDER BY level, name;
+    `);
+
+    return projects;
+  }
+
+  /**
+   * Получить прямых дочерних проектов
+   */
+  async getChildren(parentId: string): Promise<ProjectResponseDTO[]> {
+    const projects = await this.projectRepository.find({
+      where: { parent_id: parentId },
+      order: { name: 'ASC' },
+    });
+
+    return projects.map((p) => new ProjectResponseDTO(p));
+  }
+
+  /**
+   * Проверить, создаст ли установка parent_id циклическую зависимость
+   */
+  private async wouldCreateCircularDependency(projectId: string, potentialParentId: string): Promise<boolean> {
+    // If we're trying to set a project as its own parent
+    if (projectId === potentialParentId) {
+      return true;
+    }
+
+    // Check if potentialParentId is a descendant of projectId
+    const descendants = await this.projectRepository.query(`
+      WITH RECURSIVE descendants AS (
+        SELECT id FROM projects WHERE id = $1
+
+        UNION ALL
+
+        SELECT p.id FROM projects p
+        INNER JOIN descendants d ON p.parent_id = d.id
+      )
+      SELECT id FROM descendants WHERE id = $2;
+    `, [projectId, potentialParentId]);
+
+    return descendants.length > 0;
+  }
+
+  /**
+   * Получить полный путь проекта (родители)
+   */
+  async getProjectPath(projectId: string): Promise<Project[]> {
+    const path = await this.projectRepository.query(`
+      WITH RECURSIVE path AS (
+        SELECT * FROM projects WHERE id = $1
+
+        UNION ALL
+
+        SELECT p.* FROM projects p
+        INNER JOIN path path_item ON p.id = path_item.parent_id
+      )
+      SELECT * FROM path;
+    `, [projectId]);
+
+    return path;
+  }
+}

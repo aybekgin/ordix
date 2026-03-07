@@ -1,0 +1,90 @@
+import { useState } from 'react';
+import { Dropdown, Checkbox, Button, Space } from 'antd';
+import { SettingOutlined } from '@ant-design/icons';
+import type { MenuProps } from 'antd';
+import { projectColumnAPI } from '../services/api';
+
+interface ProjectColumn {
+  id: string;
+  project_id: string;
+  column_date: string;
+  position: number;
+  is_visible: boolean;
+}
+
+interface ColumnVisibilityMenuProps {
+  projectId: string;
+  columns: ProjectColumn[];
+  hiddenColumns: Set<string>;
+  onToggleVisibility: (columnId: string, isVisible: boolean) => void;
+}
+
+export default function ColumnVisibilityMenu({
+  projectId,
+  columns,
+  hiddenColumns,
+  onToggleVisibility,
+}: ColumnVisibilityMenuProps) {
+  const [loading, setLoading] = useState(false);
+
+  const handleToggle = async (columnId: string, newVisibility: boolean) => {
+    // "last" это виртуальная колонка для "Предыдущие комментарии", не требует API запроса
+    if (columnId === 'last') {
+      onToggleVisibility(columnId, newVisibility);
+      return;
+    }
+
+    setLoading(true);
+    try {
+      await projectColumnAPI.toggleVisibility(projectId, columnId, newVisibility);
+      onToggleVisibility(columnId, newVisibility);
+    } catch (error) {
+      console.error('Failed to toggle column visibility:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const formatDate = (dateStr: string) => {
+    const date = new Date(dateStr);
+    const day = String(date.getDate()).padStart(2, '0');
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const year = date.getFullYear();
+    return `${day}.${month}.${year}`;
+  };
+
+  const menuContent = (
+    <div style={{ padding: '8px', minWidth: '200px' }}>
+      <div style={{ marginBottom: '8px', fontSize: '12px', color: '#999' }}>
+        Видимость столбцов
+      </div>
+      <Space orientation="vertical" style={{ width: '100%' }}>
+        <Checkbox
+          key="last"
+          checked={!hiddenColumns.has('last')}
+          onChange={(e) => handleToggle('last', e.target.checked)}
+          disabled={loading}
+        >
+          Предыдущие комментарии
+        </Checkbox>
+      </Space>
+    </div>
+  );
+
+  return (
+    <Dropdown
+      menu={{ items: [{ key: '1', label: menuContent }] }}
+      trigger={['click']}
+    >
+      <Button
+        type="text"
+        icon={<SettingOutlined />}
+        style={{
+          fontSize: '16px',
+          color: '#666',
+          padding: '0 8px',
+        }}
+      />
+    </Dropdown>
+  );
+}

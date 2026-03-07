@@ -1,0 +1,1855 @@
+import { useState, useEffect, useRef } from 'react';
+import { Button, Input, Spin, App as AntApp, Breadcrumb, Modal, DatePicker, Tag, Avatar } from 'antd';
+import { SearchOutlined, CalendarOutlined, PlusOutlined, DeleteOutlined, UserOutlined, UserAddOutlined } from '@ant-design/icons';
+import dayjs from 'dayjs';
+import { useNavigate, useParams } from 'react-router-dom';
+import { issueAPI, taskStatusAPI, projectAPI, projectColumnAPI, userAPI } from '../services/api';
+import CommandAutocomplete from '../components/CommandAutocomplete';
+import AddColumnButton from '../components/AddColumnButton';
+import ColumnVisibilityMenu from '../components/ColumnVisibilityMenu';
+import IssueDetailsPanel from '../components/IssueDetailsPanel';
+import { parseCommand, getCommandSuggestions } from '../utils/commandParser';
+import type { ProjectColumn } from '../types';
+
+interface DailyUpdate {
+  id?: string; // ID обновления в БД (TaskStatusUpdate)
+  date: string;
+  comment: string;
+  highlight?: string; // для цветного фона
+  statusType?: string;
+  originalComment?: string; // для отслеживания изменений
+  responsibles?: { id: string; name: string; account: string }[]; // ответственные за это обновление
+}
+
+interface Issue {
+  id: string;
+  question: string;
+  updates: DailyUpdate[];
+  due_date?: string; // YYYY-MM-DD format
+  isTemporary?: boolean; // Флаг для отслеживания новых issue (не сохранены)
+  isNew?: boolean; // Флаг для отслеживания недавно созданных issue (сохранены, но новые)
+}
+
+interface ColumnHeader {
+  date: string | null;
+  label: string;
+}
+
+// Временные данные из скрина (fallback)
+const MOCK_DATA: Issue[] = [
+  {
+    id: '1',
+    question: 'Issue',
+    updates: [
+      { date: '23.февр', comment: '' },
+      { date: '26.февр', comment: '' },
+      { date: 'today', comment: '' },
+    ],
+  },
+  {
+    id: '2',
+    question: 'Ресурсы для ИИ',
+    updates: [
+      { date: '23.февр', comment: 'Должны были выдать ресурсы. АЕ должен был запустить.' },
+      { date: '26.февр', comment: 'Пред сам переговорит' },
+      { date: 'today', comment: '' },
+    ],
+  },
+  {
+    id: '3',
+    question: 'Переименование должностей зависло у финов',
+    updates: [
+      { date: '23.февр', comment: 'На Абильхане' },
+      { date: '26.февр', comment: 'Галымкан должен посмотреть' },
+      { date: 'today', comment: '' },
+    ],
+  },
+  {
+    id: '4',
+    question: 'ЕАБР данные под дох/расх части',
+    updates: [
+      { date: '23.февр', comment: 'Застряли на согласовании у Шынара. У ДМФО. После согласования нужен зум Ерқіном(Быш.дир ДЦГУ)' },
+      { date: '26.февр', comment: 'Закрыт' },
+      { date: 'today', comment: '' },
+    ],
+  },
+  {
+    id: '5',
+    question: 'СДФ интеграция',
+    updates: [
+      { date: '23.февр', comment: 'Нужна схема взаимодействия. Регламентов нет. Совещание с Жулдузу РП КГД' },
+      { date: '26.февр', comment: 'Нужно встретиться с Габиденом. Нужно чтобы Пред сам с ним назначил', highlight: 'yellow' },
+      { date: 'today', comment: 'Отработали последнюю итерацию. На стороне юристов. Доступ открыли.' },
+    ],
+  },
+  {
+    id: '6',
+    question: 'Приказ по ЦКФ не подписан.',
+    updates: [
+      { date: '23.февр', comment: 'ДТА Макси Борулько, ожидаем доступ' },
+      { date: '26.февр', comment: '' },
+      { date: 'today', comment: '' },
+    ],
+  },
+  {
+    id: '7',
+    question: 'Приказ по опыте ЦПГ запущен',
+    updates: [
+      { date: '23.февр', comment: 'Ожидаем согласование' },
+      { date: '26.февр', comment: 'У юристов. Приказ запущен' },
+      { date: 'today', comment: '' },
+    ],
+  },
+  {
+    id: '8',
+    question: 'БФД HR вопрос',
+    updates: [
+      { date: '23.февр', comment: 'Идет расчет необходимого количества людей от разработов Платформы' },
+      { date: '26.февр', comment: '' },
+      { date: 'today', comment: 'Ждем ресурсы.' },
+    ],
+  },
+  {
+    id: '9',
+    question: 'РГФ ИИ через ИШ (МНЭ)',
+    updates: [
+      { date: '23.февр', comment: 'В работе сервис. Заявку подали, чтобы добавили сервер в зоне ЕТС. (есть ДМЗ).' },
+      { date: '26.февр', comment: '' },
+      { date: 'today', comment: 'Ждем ДТА' },
+    ],
+  },
+  {
+    id: '10',
+    question: 'РГФ ИИ через ИШ (МФ)',
+    updates: [
+      { date: '23.февр', comment: 'Ожидаем протокол' },
+      { date: '26.февр', comment: '' },
+      { date: 'today', comment: '' },
+    ],
+  },
+];
+
+export default function ProjectDetailsPage() {
+  const navigate = useNavigate();
+  const { projectId } = useParams<{ projectId: string }>();
+  const { message } = AntApp.useApp();
+
+  const [issues, setIssues] = useState<Issue[]>(MOCK_DATA);
+  const [projectName, setProjectName] = useState<string>('');
+  const [projectPath, setProjectPath] = useState<Array<{ id: string; name: string }>>([]);
+  const [loading, setLoading] = useState(true);
+  const [showAutocomplete, setShowAutocomplete] = useState(false);
+  const [activeCellKey, setActiveCellKey] = useState<string | null>(null);
+  const [cursorPos, setCursorPos] = useState(0);
+  const [projectColumns, setProjectColumns] = useState<ProjectColumn[]>([]);
+  const [hiddenColumns, setHiddenColumns] = useState<Set<string>>(new Set());
+  const [editingCellKey, setEditingCellKey] = useState<string | null>(null);
+  const [selectedIssue, setSelectedIssue] = useState<Issue | null>(null);
+  const [editingDeadlineId, setEditingDeadlineId] = useState<string | null>(null);
+  const [editingResponsibleCellKey, setEditingResponsibleCellKey] = useState<string | null>(null);
+  const [responsibleSearchInput, setResponsibleSearchInput] = useState('');
+  const [responsibleSearchResults, setResponsibleSearchResults] = useState<any[]>([]);
+  const [hoveredCellKey, setHoveredCellKey] = useState<string | null>(null);
+  const [selectedResponsibleIndex, setSelectedResponsibleIndex] = useState<number>(-1);
+  const textareaRefs = useRef<Record<string, HTMLTextAreaElement | null>>({});
+  const originalQuestionRefs = useRef<Record<string, string>>({});
+
+  // Получаем сегодняшнюю дату один раз для использования везде
+  const today = new Date();
+  const todayStr = `${String(today.getDate()).padStart(2, '0')}.${String(today.getMonth() + 1).padStart(2, '0')}.${today.getFullYear()}`;
+
+  // Загрузим данные с бэкенда при монтировании
+  useEffect(() => {
+    const loadData = async () => {
+      try {
+        setLoading(true);
+        if (projectId) {
+          // Fetch project details to get the project name
+          const projectResponse = await projectAPI.getById(projectId);
+          setProjectName(projectResponse.data.name || '');
+
+          // Fetch project path (breadcrumb)
+          try {
+            const pathResponse = await projectAPI.getPath(projectId);
+            // Reverse path to get from root to current project
+            const path = (pathResponse.data || []).reverse().map((p: any) => ({
+              id: p.id,
+              name: p.name,
+            }));
+            setProjectPath(path);
+          } catch (error) {
+            console.error('Failed to fetch project path');
+            setProjectPath([{ id: projectId, name: projectResponse.data.name || '' }]);
+          }
+
+          // Fetch issues
+          const issuesResponse = await issueAPI.getByProjectWithUpdates(projectId);
+          const data = issuesResponse.data;
+
+          // Преобразуем данные в нужный формат
+          let transformedIssues = data.map((issue: any) => ({
+            id: issue.id,
+            question: issue.question,
+            due_date: issue.due_date,
+            updates: issue.updates.map((update: any) => ({
+              id: update.id, // Сохраняем ID обновления для последующих операций
+              date: update.date,
+              comment: update.comment,
+              statusType: update.statusType,
+              originalComment: update.comment, // Запоминаем исходный комментарий
+              responsibles: update.responsibles || [], // Сохраняем массив ответственных
+            })),
+          }));
+
+          // Если нет данных, создаем пустую строку
+          if (transformedIssues.length === 0) {
+            transformedIssues = [{
+              id: Math.random().toString(36).substr(2, 9),
+              question: '',
+              updates: [],
+              isTemporary: true,
+            }];
+          } else {
+            // Всегда добавляем пустую строку в конец
+            transformedIssues.push({
+              id: Math.random().toString(36).substr(2, 9),
+              question: '',
+              updates: [],
+              isTemporary: true,
+            });
+          }
+
+          setIssues(transformedIssues);
+
+          // Fetch project columns
+          try {
+            const columnsResponse = await projectColumnAPI.getAll(projectId);
+            setProjectColumns(columnsResponse.data);
+
+            // Загружаем скрытые столбцы из localStorage
+            const stored = localStorage.getItem(`hidden-columns-${projectId}`);
+            if (stored) {
+              setHiddenColumns(new Set(JSON.parse(stored)));
+            }
+          } catch (error) {
+            console.error('Failed to load project columns:', error);
+          }
+        }
+      } catch (error) {
+        console.error('Failed to load data:', error);
+        // Используем mock data если произойдет ошибка
+        setIssues(MOCK_DATA);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadData();
+  }, [projectId]);
+
+  // Генерируем заголовки столбцов на основе projectColumns и данных
+  const generateColumnHeaders = (): ColumnHeader[] => {
+    const headers: ColumnHeader[] = [
+      { date: null, label: 'Вопрос' },
+      { date: 'last', label: 'Предыдущие комментарии' },
+      { date: 'today', label: 'Сегодня' },
+      { date: 'deadline', label: 'Срок' },
+    ];
+
+    return headers;
+  };
+
+  const columnHeaders = generateColumnHeaders();
+
+  // Обработчик добавления нового столбца
+  const handleAddColumn = (date: string) => {
+    // Переобновляем столбцы
+    const loadColumns = async () => {
+      try {
+        const columnsResponse = await projectColumnAPI.getAll(projectId!);
+        setProjectColumns(columnsResponse.data);
+      } catch (error) {
+        console.error('Failed to reload columns:', error);
+      }
+    };
+    loadColumns();
+  };
+
+  // Обработчик скрытия/показа столбца
+  const handleToggleColumnVisibility = (columnId: string, isVisible: boolean) => {
+    const newHidden = new Set(hiddenColumns);
+    if (isVisible) {
+      newHidden.delete(columnId);
+    } else {
+      newHidden.add(columnId);
+    }
+    setHiddenColumns(newHidden);
+
+    // Сохраняем в localStorage
+    if (projectId) {
+      localStorage.setItem(`hidden-columns-${projectId}`, JSON.stringify(Array.from(newHidden)));
+    }
+  };
+
+  const getCellValue = (issue: Issue, columnDate: string | null): string => {
+    if (columnDate === null) {
+      return issue.question;
+    }
+
+    // Сначала проверяем если есть текущее значение в textarea рефе (для мгновенного отображения)
+    const cellKey = `${issue.id}-${columnDate}`;
+    const textareaElement = textareaRefs.current[cellKey];
+    if (textareaElement) {
+      return textareaElement.value || '';
+    }
+
+    // Иначе берем из состояния (для загрузки/инициализации)
+    let update: DailyUpdate | undefined;
+    if (columnDate === 'today' || columnDate === todayStr) {
+      update = issue.updates.find((u) => u.date === 'today' || u.date === todayStr);
+    } else if (columnDate === 'last') {
+      // Для колонки "Последний комментарий" получаем последний non-today комментарий
+      const lastComment = getLastComment(issue);
+      return lastComment?.comment || '';
+    } else {
+      update = issue.updates.find((u) => u.date === columnDate);
+    }
+
+    return update?.comment || '';
+  };
+
+  const getCellHighlight = (issue: Issue, columnDate: string | null): string | undefined => {
+    if (columnDate === null) return undefined;
+
+    // Для колонки "Сегодня" ищем по 'today' ИЛИ по сегодняшней дате
+    let update: DailyUpdate | undefined;
+    if (columnDate === 'today' || columnDate === todayStr) {
+      update = issue.updates.find((u) => u.date === 'today' || u.date === todayStr);
+    } else {
+      update = issue.updates.find((u) => u.date === columnDate);
+    }
+
+    return update?.highlight;
+  };
+
+  const getCellStatusType = (issue: Issue, columnDate: string | null): string | undefined => {
+    if (columnDate === null) return undefined;
+
+    // Для колонки "Сегодня" ищем по 'today' ИЛИ по сегодняшней дате
+    let update: DailyUpdate | undefined;
+    if (columnDate === 'today' || columnDate === todayStr) {
+      update = issue.updates.find((u) => u.date === 'today' || u.date === todayStr);
+    } else if (columnDate === 'last') {
+      // Для колонки "Последний комментарий" получаем statusType последнего non-today комментария
+      const lastComment = getLastComment(issue);
+      return lastComment?.statusType;
+    } else {
+      update = issue.updates.find((u) => u.date === columnDate);
+    }
+
+    return update?.statusType;
+  };
+
+  const getCellResponsibles = (issue: Issue, columnDate: string | null): { id: string; name: string; account: string }[] => {
+    if (columnDate === null) return [];
+
+    let update: DailyUpdate | undefined;
+    if (columnDate === 'today' || columnDate === todayStr) {
+      update = issue.updates.find((u) => u.date === 'today' || u.date === todayStr);
+    } else if (columnDate === 'last') {
+      const lastComment = getLastComment(issue);
+      return lastComment?.responsibles || [];
+    } else {
+      update = issue.updates.find((u) => u.date === columnDate);
+    }
+
+    return update?.responsibles || [];
+  };
+
+  const getStatusColor = (statusType: string | undefined): string => {
+    switch (statusType) {
+      case 'IMPROVEMENT':
+        return '#e3f2fd'; // синий фон (улучшение)
+      case 'DECLINE':
+        return '#fce8e6'; // красный фон
+      case 'CLOSED':
+        return '#e6f4ea'; // зеленый фон (done)
+      case 'FROZEN':
+        return '#e8eaed'; // серый фон (замороженный)
+      case 'NORMAL':
+      default:
+        return '#fff'; // белый фон по умолчанию
+    }
+  };
+
+  const getStatusBorderColor = (statusType: string | undefined): string => {
+    switch (statusType) {
+      case 'IMPROVEMENT':
+        return '#1f73e8'; // синяя рамка (улучшение)
+      case 'DECLINE':
+        return '#ea4335'; // красная рамка
+      case 'CLOSED':
+        return '#34a853'; // зеленая рамка (done)
+      case 'FROZEN':
+        return '#5f6368'; // серая рамка (замороженный)
+      case 'NORMAL':
+      default:
+        return 'transparent'; // без рамки
+    }
+  };
+
+  const getLastCommentStatus = (issue: Issue): string | undefined => {
+    if (issue.updates.length === 0) return undefined;
+
+    // Получаем самый новый комментарий
+    let latestUpdate: DailyUpdate | undefined;
+    let latestDate = new Date(0);
+
+    for (const update of issue.updates) {
+      const updateDate = new Date(update.date === 'today' ? todayStr : update.date);
+      if (updateDate > latestDate) {
+        latestDate = updateDate;
+        latestUpdate = update;
+      }
+    }
+
+    return latestUpdate?.statusType;
+  };
+
+  // Получить последний комментарий (исключая сегодняшний)
+  const getLastComment = (issue: Issue): DailyUpdate | null => {
+    if (issue.updates.length === 0) return null;
+
+    // Находим все комментарии кроме сегодняшних
+    const nonTodayUpdates = issue.updates.filter((u) => u.date !== 'today' && u.date !== todayStr);
+
+    if (nonTodayUpdates.length === 0) return null;
+
+    // Находим самый свежий из них
+    let latestUpdate = nonTodayUpdates[0];
+    let latestDate = new Date(latestUpdate.date);
+
+    for (let i = 1; i < nonTodayUpdates.length; i++) {
+      const updateDate = new Date(nonTodayUpdates[i].date);
+      if (updateDate > latestDate) {
+        latestDate = updateDate;
+        latestUpdate = nonTodayUpdates[i];
+      }
+    }
+
+    return latestUpdate;
+  };
+
+  const handleSetResponsible = async (issueId: string, columnDate: string | null, user: { id: string; name: string; account: string }) => {
+    try {
+      console.log('handleSetResponsible called:', { issueId, columnDate, user });
+
+      const issue = issues.find(i => i.id === issueId);
+      if (!issue) {
+        console.error('Issue not found:', issueId);
+        return;
+      }
+
+      // Находим нужное обновление
+      let update = null;
+      if (columnDate === 'last') {
+        update = getLastComment(issue);
+      } else {
+        const dateToUse = (columnDate === 'today' || columnDate === todayStr) ? 'today' : columnDate;
+        update = issue.updates.find((u) => u.date === dateToUse || u.date === columnDate || (columnDate === 'today' && u.date === todayStr));
+      }
+
+      if (!update || !update.id) {
+        console.error('Update not found or has no ID:', update);
+        return;
+      }
+
+      // Получаем текущих ответственных
+      const currentResponsibles = update.responsibles || [];
+
+      // Проверяем, не добавлен ли уже этот пользователь
+      if (currentResponsibles.some(r => r.id === user.id)) {
+        message.info('Этот пользователь уже в списке ответственных');
+        return;
+      }
+
+      // Добавляем нового ответственного в список
+      const updatedResponsibles = [...currentResponsibles, user];
+
+      console.log('Adding responsible:', { updateId: update.id, newResponsibles: updatedResponsibles });
+
+      // Отправляем на бэкенд - отправляем JSON со списком ответственных
+      const response = await taskStatusAPI.update(update.id, {
+        responsibles: updatedResponsibles,
+      });
+
+      console.log('Backend response:', response);
+
+      // Обновляем локальное состояние только после успешного ответа бэкенда
+      setIssues((prevIssues) => {
+        const updatedIssues = prevIssues.map((issue) => {
+          if (issue.id !== issueId) return issue;
+
+          return {
+            ...issue,
+            updates: issue.updates.map((upd) => {
+              if (upd.id === update.id) {
+                return { ...upd, responsibles: updatedResponsibles };
+              }
+              return upd;
+            }),
+          };
+        });
+
+        return updatedIssues;
+      });
+
+      message.success('Ответственный добавлен');
+    } catch (error) {
+      console.error('Failed to set responsible:', error);
+      message.error('Ошибка при добавлении ответственного');
+    }
+  };
+
+  const handleRemoveResponsible = async (issueId: string, columnDate: string | null, responsibleId: string) => {
+    try {
+      const issue = issues.find(i => i.id === issueId);
+      if (!issue) return;
+
+      // Находим нужное обновление
+      let update = null;
+      if (columnDate === 'last') {
+        update = getLastComment(issue);
+      } else {
+        const dateToUse = (columnDate === 'today' || columnDate === todayStr) ? 'today' : columnDate;
+        update = issue.updates.find((u) => u.date === dateToUse || u.date === columnDate || (columnDate === 'today' && u.date === todayStr));
+      }
+
+      if (!update || !update.id) {
+        console.error('Update not found or has no ID:', update);
+        return;
+      }
+
+      // Получаем текущих ответственных и удаляем одного
+      const currentResponsibles = update.responsibles || [];
+      const updatedResponsibles = currentResponsibles.filter(r => r.id !== responsibleId);
+
+      // Отправляем на бэкенд
+      await taskStatusAPI.update(update.id, {
+        responsibles: updatedResponsibles,
+      });
+
+      // Обновляем локальное состояние только после успешного ответа бэкенда
+      setIssues((prevIssues) => {
+        const updatedIssues = prevIssues.map((issue) => {
+          if (issue.id !== issueId) return issue;
+
+          return {
+            ...issue,
+            updates: issue.updates.map((upd) => {
+              if (upd.id === update.id) {
+                return { ...upd, responsibles: updatedResponsibles };
+              }
+              return upd;
+            }),
+          };
+        });
+
+        return updatedIssues;
+      });
+
+      message.success('Ответственный удален');
+    } catch (error) {
+      console.error('Failed to remove responsible:', error);
+      message.error('Ошибка при удалении ответственного');
+    }
+  };
+
+  const handleCellChange = (issueId: string, columnDate: string | null, value: string) => {
+    // Получаем сегодняшнюю дату в формате ДД.ММ.ГГГГ
+    const today = new Date();
+    const todayStr = `${String(today.getDate()).padStart(2, '0')}.${String(today.getMonth() + 1).padStart(2, '0')}.${today.getFullYear()}`;
+
+    // Если это сегодня и дата представлена реальной датой, используем 'today' для хранения
+    const dateToUse = (columnDate === 'today' || columnDate === todayStr) ? 'today' : columnDate;
+
+    if (columnDate === null) {
+      console.log('handleCellChange question:', { issueId, value, allIssueIds: issues.map(i => i.id) });
+    }
+
+    setIssues((prevIssues) => {
+      const updatedIssues = prevIssues.map((issue) => {
+        if (issue.id !== issueId) return issue;
+
+        if (columnDate === null) {
+          // Store the original value on first change for this cell
+          const cellKey = `${issueId}-null`;
+          if (!originalQuestionRefs.current[cellKey]) {
+            originalQuestionRefs.current[cellKey] = issue.question;
+          }
+          return { ...issue, question: value };
+        }
+
+        // Проверяем, существует ли уже обновление на эту дату (ищем и по 'today' и по реальной дате)
+        const existingUpdateIndex = issue.updates.findIndex((u) => u.date === dateToUse || u.date === columnDate);
+
+        if (existingUpdateIndex !== -1) {
+          // Обновляем существующее обновление
+          return {
+            ...issue,
+            updates: issue.updates.map((update, idx) =>
+              idx === existingUpdateIndex ? { ...update, comment: value } : update
+            ),
+          };
+        } else {
+          // Создаем новое обновление с использованием 'today' для сегодняшней даты
+          return {
+            ...issue,
+            updates: [
+              ...issue.updates,
+              {
+                date: dateToUse,
+                comment: value,
+                statusType: 'NORMAL',
+                originalComment: undefined, // Новое обновление - undefined означает, что оно новое
+              },
+            ],
+          };
+        }
+      });
+
+      // НЕ добавляем новую строку автоматически при редактировании
+      // Новая строка добавится только после успешного сохранения
+
+      return updatedIssues;
+    });
+  };
+
+  const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>, issueId: string, columnDate: string | null) => {
+    const pastedText = e.clipboardData.getData('text');
+
+    // Проверяем, содержит ли текст табуляцию или переносы (признак многоячейки из Excel)
+    if (pastedText.includes('\t') || pastedText.split('\n').length > 1) {
+      e.preventDefault();
+
+      // Разделяем на строки и столбцы
+      const rows = pastedText.split('\n').map(row => row.split('\t')).filter(row => row.some(cell => cell.trim()));
+
+      // Находим текущую позицию issue и column в таблице
+      const currentIssueIndex = issues.findIndex(i => i.id === issueId);
+      const currentColumnIndex = columnHeaders.findIndex(h => h.date === columnDate);
+
+      if (currentIssueIndex === -1 || currentColumnIndex === -1) return;
+
+      setIssues((prevIssues) => {
+        let updatedIssues = [...prevIssues];
+
+        // Создаем необходимое количество новых строк если недостаточно
+        const requiredRows = currentIssueIndex + rows.length;
+        const newRowsNeeded = Math.max(0, requiredRows - updatedIssues.length + 1); // +1 чтобы был буфер
+
+        for (let i = 0; i < newRowsNeeded; i++) {
+          updatedIssues.push({
+            id: Math.random().toString(36).substr(2, 9),
+            question: '',
+            updates: [],
+            isTemporary: true,
+          });
+        }
+
+        // Применяем данные из пасты в таблицу
+        rows.forEach((row, rowOffset) => {
+          const targetIssueIndex = currentIssueIndex + rowOffset;
+          if (targetIssueIndex >= updatedIssues.length) return;
+
+          const targetIssue = updatedIssues[targetIssueIndex];
+
+          row.forEach((cellValue, colOffset) => {
+            const targetColumnIndex = currentColumnIndex + colOffset;
+            if (targetColumnIndex >= columnHeaders.length || !cellValue.trim()) return;
+
+            const targetColumn = columnHeaders[targetColumnIndex];
+
+            // Обновляем значение ячейки напрямую (без handleCellChange чтобы не было множественных вызовов setIssues)
+            if (targetColumn.date === null) {
+              targetIssue.question = cellValue.trim();
+            } else {
+              const dateToUse = (targetColumn.date === 'today') ? 'today' : targetColumn.date;
+              const existingUpdateIndex = targetIssue.updates.findIndex((u) => u.date === dateToUse || u.date === targetColumn.date);
+
+              if (existingUpdateIndex !== -1) {
+                targetIssue.updates[existingUpdateIndex].comment = cellValue.trim();
+              } else {
+                targetIssue.updates.push({
+                  date: dateToUse,
+                  comment: cellValue.trim(),
+                  statusType: 'NORMAL',
+                  originalComment: undefined,
+                });
+              }
+            }
+          });
+        });
+
+        // Убеждаемся, что в конце есть пустая строка
+        // НЕ добавляем новую строку после paste
+        // Новая строка добавится только после успешного сохранения вопроса через handleCellBlur
+        return updatedIssues;
+      });
+    }
+  };
+
+  const handleCellBlurByKey = async (cellKey: string) => {
+    // Извлекаем issueId и columnDate из cellKey
+    // cellKey format: `${issue.id}-${header.date}`
+    // Возможные даты: 'null', 'today', 'DD.MM.YYYY'
+    // Проще всего - найти последний '-' и проверить, является ли то, что после него, датой
+
+    let columnDate: string | null = null;
+    let issueId = cellKey;
+
+    // Пытаемся найти последний разделитель
+    // Даты могут содержать точки (DD.MM.YYYY) или быть строками 'null', 'today', 'last'
+    const lastDashIndex = cellKey.lastIndexOf('-');
+
+    if (lastDashIndex !== -1) {
+      const potentialDate = cellKey.substring(lastDashIndex + 1);
+      // Проверяем, является ли это валидной датой или специальным значением
+      if (potentialDate === 'null' || potentialDate === 'today' || potentialDate === 'last' || /^\d{2}\.\d{2}\.\d{4}$/.test(potentialDate)) {
+        columnDate = potentialDate === 'null' ? null : potentialDate;
+        issueId = cellKey.substring(0, lastDashIndex);
+      }
+    }
+
+    console.log('handleCellBlurByKey extracted:', { cellKey, issueId, columnDate });
+    console.log('Available issues:', issues.map(i => ({ id: i.id, isTemporary: i.isTemporary, isNew: i.isNew })));
+
+    await handleCellBlur(issueId, columnDate);
+  };
+
+  const handleCellBlur = async (issueId: string, columnDate: string | null) => {
+    // Получаем текущее значение из textarea (это самый актуальный источник)
+    const cellKey = `${issueId}-${columnDate}`;
+    const textareaValue = textareaRefs.current[cellKey]?.value || '';
+
+    // Находим issue
+    const issue = issues.find((i) => i.id === issueId);
+    if (!issue) return;
+
+    // Проверяем, это сегодня или нет
+    const isToday = columnDate === 'today' || columnDate === todayStr;
+
+    let updateToSave = null;
+    let dateToSendToBackend = columnDate;
+    let updateDateInStore = null; // Дата, по которой искать обновление в store
+
+    if (isToday) {
+      // Пытаемся найти обновление либо по 'today' либо по реальной дате
+      updateToSave = issue.updates.find((u) => u.date === 'today' || u.date === todayStr);
+
+      // Если обновления нет, выходим
+      if (!updateToSave) return;
+
+      const isCommentEmpty = !textareaValue.trim();
+      const hadOriginalContent = updateToSave.originalComment !== undefined;
+
+      // Если комментарий пуст и это было новое обновление (не было originalComment) - удаляем и выходим
+      if (isCommentEmpty && !hadOriginalContent) {
+        setIssues(
+          issues.map((i) => {
+            if (i.id !== issueId) return i;
+            return {
+              ...i,
+              updates: i.updates.filter((u) => u !== updateToSave),
+            };
+          })
+        );
+        return;
+      }
+
+      // Если контент не изменился - выходим
+      if (hadOriginalContent && textareaValue.trim() === updateToSave.originalComment.trim()) {
+        return; // Контент не изменился, не отправляем на бэкенд
+      }
+
+      // Сохраняем реальную дату в переменную для последующего обновления store
+      updateDateInStore = updateToSave.date; // Запоминаем текущую дату в store
+      dateToSendToBackend = todayStr; // Для отправки на бэкенд используем реальную дату
+    } else if (columnDate === 'last') {
+      // Обработка колонки "Последний комментарий"
+      // Когда пользователь редактирует последний комментарий, мы должны обновить его
+      // но при сохранении использовать его оригинальную дату
+
+      const lastComment = getLastComment(issue);
+      if (!lastComment) return; // Если нет последнего комментария, ничего не делаем
+
+      // Проверяем, изменился ли текст
+      const hasChanged = textareaValue.trim() !== lastComment.comment.trim();
+      if (!hasChanged) return; // Не изменилось - ничего не делаем
+
+      // Используем оригинальную дату последнего комментария для сохранения
+      columnDate = lastComment.date;
+      updateToSave = issue.updates.find((u) => u.date === columnDate);
+      if (!updateToSave) return;
+
+      dateToSendToBackend = columnDate;
+
+    } else if (columnDate === null) {
+      // Сохраняем новый issue если это новый вопрос
+      const isNewIssue = issue.isTemporary === true;
+
+      console.log('Question blur event:', {
+        issueId,
+        textareaValue: textareaValue.trim(),
+        isNewIssue,
+        projectId,
+        issue,
+      });
+
+      if (textareaValue.trim() && isNewIssue && projectId) {
+        // Это новый issue - сохраняем в базу
+        try {
+          // Генерируем due_date на сегодня
+          const today = new Date();
+          const dueDateStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+
+          const response = await issueAPI.create({
+            project_id: projectId,
+            name: textareaValue.trim(),
+            due_date: dueDateStr,
+          });
+
+          // Сохраняем оригинальное значение вопроса для новосозданного issue с его новым ID
+          const newIssueId = response.data.issue.id;
+          // Удаляем старый ref с временным ID
+          delete originalQuestionRefs.current[`${issueId}-null`];
+          delete textareaRefs.current[`${issueId}-null`];
+          // Сохраняем новый ref с реальным ID
+          originalQuestionRefs.current[`${newIssueId}-null`] = textareaValue.trim();
+
+          // Обновляем ID в локальном состоянии, убираем isTemporary и добавляем isNew
+          // Затем добавляем новую пустую строку
+          setIssues((prevIssues) => {
+            const updatedIssues = prevIssues.map((i) => {
+              if (i.id === issueId) {
+                return { ...i, id: newIssueId, isTemporary: false, isNew: true };
+              }
+              return i;
+            });
+
+            // Добавляем новую пустую строку для следующего вопроса
+            updatedIssues.push({
+              id: Math.random().toString(36).substr(2, 9),
+              question: '',
+              updates: [],
+              isTemporary: true,
+            });
+
+            return updatedIssues;
+          });
+
+          // Устанавливаем фокус на textarea "Сегодня" для только что созданного issue
+          setTimeout(() => {
+            const cellKey = `${newIssueId}-today`;
+            setEditingCellKey(cellKey);
+            const textarea = textareaRefs.current[cellKey];
+            if (textarea) {
+              textarea.focus();
+            }
+          }, 100);
+
+          message.success({
+            content: '✓ Вопрос добавлен',
+            duration: 2,
+            style: { marginTop: '20px' },
+          });
+        } catch (error) {
+          console.error('Failed to create issue:', error);
+          message.error({
+            content: '✗ Ошибка при добавлении вопроса',
+            duration: 2,
+            style: { marginTop: '20px' },
+          });
+        }
+      } else if (!isNewIssue && textareaValue.trim()) {
+        // Это существующий issue (но не новый созданный) - проверяем, был ли он изменен
+        const cellKey = `${issueId}-null`;
+        const originalQuestion = originalQuestionRefs.current[cellKey] || issue.question;
+        const hasChanged = textareaValue.trim() !== originalQuestion;
+
+        if (hasChanged) {
+          // Вопрос был отредактирован - обновляем его
+          try {
+            const response = await issueAPI.update(issueId, {
+              name: textareaValue.trim(),
+            });
+
+            // Clear the stored original value after successful update
+            delete originalQuestionRefs.current[cellKey];
+
+            message.success({
+              content: '✓ Вопрос обновлен',
+              duration: 2,
+              style: { marginTop: '20px' },
+            });
+          } catch (error) {
+            message.error({
+              content: '✗ Ошибка при обновлении вопроса',
+              duration: 2,
+              style: { marginTop: '20px' },
+            });
+          }
+        } else {
+          // Clear the stored original value if no change was made
+          delete originalQuestionRefs.current[cellKey];
+        }
+      } else if (issue.isNew && textareaValue.trim()) {
+        // Это новосозданный issue - проверяем, был ли он отредактирован
+        const cellKey = `${issueId}-null`;
+        const originalQuestion = originalQuestionRefs.current[cellKey] || issue.question;
+        const hasChanged = textareaValue.trim() !== originalQuestion;
+
+        if (hasChanged) {
+          // Вопрос был отредактирован - обновляем его
+          try {
+            const response = await issueAPI.update(issueId, {
+              name: textareaValue.trim(),
+            });
+
+            // Clear the stored original value after successful update
+            delete originalQuestionRefs.current[cellKey];
+
+            message.success({
+              content: '✓ Вопрос обновлен',
+              duration: 2,
+              style: { marginTop: '20px' },
+            });
+          } catch (error) {
+            message.error({
+              content: '✗ Ошибка при обновлении вопроса',
+              duration: 2,
+              style: { marginTop: '20px' },
+            });
+          }
+        } else {
+          // Clear the stored original value if no change was made
+          delete originalQuestionRefs.current[cellKey];
+        }
+      }
+      return; // Вопросы обновляются отдельно
+    } else {
+      updateToSave = issue.updates.find((u) => u.date === columnDate);
+
+      // Если обновления нет, выходим
+      if (!updateToSave) return;
+
+      const isCommentEmpty = !textareaValue.trim();
+      const hadOriginalContent = updateToSave.originalComment !== undefined;
+
+      // Если комментарий пуст и это было новое обновление (не было originalComment) - удаляем и выходим
+      if (isCommentEmpty && !hadOriginalContent) {
+        setIssues(
+          issues.map((i) => {
+            if (i.id !== issueId) return i;
+            return {
+              ...i,
+              updates: i.updates.filter((u) => u !== updateToSave),
+            };
+          })
+        );
+        return;
+      }
+
+      // Если контент не изменился - выходим
+      if (hadOriginalContent && textareaValue.trim() === updateToSave.originalComment.trim()) {
+        return; // Контент не изменился, не отправляем на бэкенд
+      }
+
+      // Для не-сегодняшних дат отправляем дату как есть
+      dateToSendToBackend = columnDate;
+    }
+
+    // Сохраняем на бэкенд
+    try {
+      // TODO: получить из auth вместо hardcoded UUID
+      const authorId = localStorage.getItem('userId') || '1771003c-b89d-41ff-b613-206bb28d8f43';
+
+      // Парсим команду из комментария
+      const { text: cleanedComment, status: statusType } = parseCommand(textareaValue);
+
+      // If comment is empty after parsing, use the original comment with the command
+      // (the command will be shown as part of the comment)
+      const commentToSend = cleanedComment.trim() || textareaValue.trim();
+
+      if (!commentToSend) {
+        message.warning({
+          content: '⚠ Добавьте текст перед сохранением',
+          duration: 2,
+          style: { marginTop: '20px' },
+        });
+        setShowAutocomplete(false);
+        setActiveCellKey(null);
+        return;
+      }
+
+      const response = await taskStatusAPI.create({
+        issue_id: issueId,
+        author_id: authorId,
+        comment: commentToSend,
+        status_type: statusType,
+        date: dateToSendToBackend, // Отправляем дату на бэкенд
+      });
+
+      // Получаем обновленные данные из ответа бэкенда
+      const savedStatus = response.data?.status;
+      const finalComment = savedStatus?.comment || commentToSend;
+      const finalStatusType = savedStatus?.status_type || statusType;
+      const finalId = savedStatus?.id; // Получаем ID обновления из ответа бэкенда
+      const finalDate = savedStatus?.date || dateToSendToBackend; // Получаем дату из ответа бэкенда
+
+      console.log('Saved status from backend:', { finalId, finalComment, finalStatusType, finalDate });
+
+      // После успешного сохранения, обновляем дату и originalComment в памяти
+      if (isToday && updateDateInStore) {
+        setIssues(
+          issues.map((i) => {
+            if (i.id !== issueId) return i;
+            return {
+              ...i,
+              updates: i.updates.map((u) =>
+                u.date === updateDateInStore
+                  ? { ...u, id: finalId, date: finalDate, comment: finalComment, originalComment: finalComment, statusType: finalStatusType }
+                  : u
+              ),
+            };
+          })
+        );
+      } else {
+        // Для остальных дат обновляем comment и originalComment
+        setIssues(
+          issues.map((i) => {
+            if (i.id !== issueId) return i;
+            return {
+              ...i,
+              updates: i.updates.map((u) =>
+                u.date === columnDate
+                  ? { ...u, id: finalId, date: finalDate, comment: finalComment, originalComment: finalComment, statusType: finalStatusType }
+                  : u
+              ),
+            };
+          })
+        );
+      }
+
+      // Обновляем значение в textarea на очищенный комментарий (без команды)
+      const textarea = textareaRefs.current[cellKey];
+      if (textarea) {
+        textarea.value = finalComment;
+      }
+
+      // Show success notification
+      message.success({
+        content: '✓ Обновление сохранено',
+        duration: 2,
+        style: {
+          marginTop: '20px',
+        },
+      });
+    } catch (error) {
+      console.error('Failed to save update:', error);
+      // Show error notification
+      message.error({
+        content: '✗ Ошибка при сохранении',
+        duration: 2,
+        style: {
+          marginTop: '20px',
+        },
+      });
+    }
+
+    setShowAutocomplete(false);
+    setActiveCellKey(null);
+  };
+
+  const cellWidth = 450;
+  const questionColumnWidth = 525;
+
+  // Функция для получения ширины колонки в зависимости от типа
+  const getColumnWidth = (date: string | null): number => {
+    if (date === 'deadline') return 150;      // Узкая колонка для срока
+    if (date === 'last' || date === 'today') return undefined;   // Займут всю оставшуюся ширину поровну
+    return cellWidth;                          // Стандартная ширина для остальных
+  };
+
+  if (loading) {
+    return (
+      <div style={{ width: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh' }}>
+        <Spin size="large" />
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ width: '100%', display: 'flex', flexDirection: 'column', height: '100vh' }}>
+
+      {/* Сетка */}
+      <div style={{ flex: 1, overflow: 'auto', padding: '20px 20px 20px', display: 'flex', flexDirection: 'column' }}>
+        {/* Заголовки столбцов */}
+        <div style={{ display: 'flex', marginBottom: '0', position: 'sticky', top: 0, zIndex: 10, backgroundColor: '#fff' }}>
+          {/* Пустая ячейка для выравнивания */}
+          <div
+            style={{
+              width: `${questionColumnWidth}px`,
+              height: '70px',
+              borderRight: '2px solid #1890ff',
+              borderBottom: '2px solid #1890ff',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              fontWeight: 'bold',
+              backgroundColor: '#f0f2f5',
+              flexShrink: 0,
+              padding: '8px',
+              position: 'sticky',
+              left: 0,
+              zIndex: 11,
+            }}
+          >
+            <span>Вопрос</span>
+            <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
+              {projectId && <AddColumnButton projectId={projectId} onColumnAdded={handleAddColumn} />}
+              {projectId && <ColumnVisibilityMenu projectId={projectId} columns={projectColumns} hiddenColumns={hiddenColumns} onToggleVisibility={handleToggleColumnVisibility} />}
+            </div>
+          </div>
+
+          {/* Заголовки дат */}
+          {columnHeaders.slice(1).map((header) => {
+            // Скрываем колонку "Предыдущие комментарии" если она скрыта
+            if (header.date === 'last' && hiddenColumns.has('last')) {
+              return null;
+            }
+
+            return (
+              <div
+                key={header.label}
+                style={{
+                  ...(getColumnWidth(header.date) !== undefined
+                    ? { width: `${getColumnWidth(header.date)}px`, flexShrink: 0 }
+                    : { flex: 1, minWidth: 0 }
+                  ),
+                  height: '70px',
+                  borderRight: '2px solid #1890ff',
+                  borderBottom: '2px solid #1890ff',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontWeight: 'bold',
+                  backgroundColor: '#f0f2f5',
+                  fontSize: '16px',
+                  padding: '8px',
+                  textAlign: 'center',
+                  position: 'relative',
+                }}
+              >
+                {header.label}
+              </div>
+            );
+          })}
+
+        </div>
+
+        {/* Строки с данными */}
+        {[...issues]
+          .sort((a, b) => {
+            // Временные задачи (не сохранены) - в начало
+            if (a.isTemporary && !b.isTemporary) return -1;
+            if (!a.isTemporary && b.isTemporary) return 1;
+
+            // Новые созданные задачи (isNew) - после временных, но в начало
+            if (a.isNew && !b.isNew) return -1;
+            if (!a.isNew && b.isNew) return 1;
+
+            // Остальные в обратном порядке (новые сверху)
+            return issues.indexOf(b) - issues.indexOf(a);
+          })
+          .map((issue) => {
+            const lastStatus = getLastCommentStatus(issue);
+            const issueBackgroundColor = getStatusColor(lastStatus);
+            const issueBorderColor = getStatusBorderColor(lastStatus);
+
+            return (
+          <div key={issue.id} style={{ display: 'flex', borderBottom: '1px solid #d9d9d9' }}>
+            {/* Столбец "Вопрос" */}
+            <div
+              style={{
+                width: `${questionColumnWidth}px`,
+                borderRight: '2px solid #1890ff',
+                display: 'flex',
+                alignItems: 'flex-start',
+                padding: '8px',
+                flexShrink: 0,
+                backgroundColor: issueBackgroundColor,
+                cursor: 'text',
+                borderLeft: issueBorderColor !== 'transparent' ? `4px solid ${issueBorderColor}` : 'none',
+                position: 'sticky',
+                left: 0,
+                zIndex: 9,
+              }}
+              onClick={(e) => {
+                const textarea = (e.currentTarget.querySelector('textarea') as HTMLTextAreaElement);
+                if (textarea) textarea.focus();
+              }}
+            >
+              <div style={{ display: 'flex', width: '100%', gap: '8px', alignItems: 'flex-start' }}>
+                <div style={{ flex: 1 }}>
+              <Input.TextArea
+                ref={(el) => {
+                  if (el) {
+                    const textareaEl = el?.resizableTextArea?.textArea || null;
+                    if (textareaEl) {
+                      textareaRefs.current[`${issue.id}-null`] = textareaEl;
+                      // Сохраняем привязку между textarea и issue.id
+                      (textareaEl as any).__issueId = issue.id;
+                    }
+                  }
+                }}
+                value={issue.question}
+                placeholder="Добавить вопрос"
+                onChange={(e) => {
+                  // Получаем ID из ссылки на textarea, если доступна
+                  let issueId = issue.id;
+                  if ((e.target as any).__issueId) {
+                    issueId = (e.target as any).__issueId;
+                  }
+                  console.log('TextField onChange:', { issueId, issueQuestion: issue.question, newValue: e.target.value });
+                  handleCellChange(issueId, null, e.target.value);
+                }}
+                onPaste={(e) => {
+                  handlePaste(e, issue.id, null);
+                }}
+                autoSize={{ minRows: 1 }}
+                style={{
+                  border: 'none',
+                  outline: 'none',
+                  width: '100%',
+                  padding: '8px',
+                  fontSize: '16px',
+                  resize: 'none',
+                  backgroundColor: 'transparent',
+                  lineHeight: '1.5',
+                }}
+                onFocus={(e) => {
+                  e.target.style.outline = 'none';
+                  e.target.style.boxShadow = 'none';
+                  // Move cursor to end of text
+                  setTimeout(() => {
+                    e.target.selectionStart = e.target.value.length;
+                    e.target.selectionEnd = e.target.value.length;
+                  }, 0);
+                }}
+                onBlur={(e) => {
+                  // Получаем ID из ссылки на textarea
+                  let issueId = issue.id;
+                  if ((e.target as any).__issueId) {
+                    issueId = (e.target as any).__issueId;
+                  }
+                  const cellKey = `${issueId}-null`;
+                  handleCellBlurByKey(cellKey);
+                }}
+              />
+                </div>
+                <Button
+                  type="text"
+                  icon={<SearchOutlined />}
+                  onClick={() => setSelectedIssue(issue)}
+                  style={{
+                    padding: '4px 8px',
+                    minWidth: '32px',
+                    height: '32px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                />
+              </div>
+            </div>
+
+            {/* Столбцы дат */}
+            {columnHeaders.slice(1).map((header) => {
+              // Скрываем колонку "Предыдущие комментарии" если она скрыта
+              if (header.date === 'last' && hiddenColumns.has('last')) {
+                return null;
+              }
+
+              const cellValue = getCellValue(issue, header.date);
+              const highlight = getCellHighlight(issue, header.date);
+              const statusType = getCellStatusType(issue, header.date);
+              const backgroundColor = getStatusColor(statusType);
+              const borderColor = getStatusBorderColor(statusType);
+              const isQuestionEmpty = !issue.question.trim();
+
+              // Для колонки "Последний комментарий" получаем дату последнего комментария
+              const lastCommentDate = header.date === 'last' ? getLastComment(issue)?.date : null;
+              const isLastCommentEmpty = header.date === 'last' && !cellValue.trim();
+              const textareaElement = textareaRefs.current[`${issue.id}-${header.date}`];
+              const isFocused = document.activeElement === textareaElement;
+
+              // Special rendering for deadline column
+              if (header.date === 'deadline') {
+                const dueDateStr = issue.due_date;
+                const dueDate = dueDateStr ? dayjs(dueDateStr) : null;
+
+                return (
+                  <div
+                    key={`${issue.id}-deadline`}
+                    style={{
+                      width: `${getColumnWidth('deadline')}px`,
+                      borderRight: '1px solid #d9d9d9',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      padding: '8px',
+                      flexShrink: 0,
+                      backgroundColor: '#fff',
+                      cursor: isQuestionEmpty ? 'not-allowed' : 'pointer',
+                      opacity: isQuestionEmpty ? 0.5 : 1,
+                      minHeight: '40px',
+                      position: 'relative',
+                    }}
+                    onClick={() => {
+                      if (!isQuestionEmpty) {
+                        setEditingDeadlineId(issue.id);
+                      }
+                    }}
+                  >
+                    {editingDeadlineId === issue.id ? (
+                      <DatePicker
+                        autoFocus
+                        open
+                        value={dueDate}
+                        onChange={async (date) => {
+                          if (date) {
+                            const dateStr = date.format('YYYY-MM-DD');
+                            try {
+                              await issueAPI.update(issue.id, { due_date: dateStr });
+                              // Update issue in local state
+                              setIssues(issues.map(i =>
+                                i.id === issue.id ? { ...i, due_date: dateStr } : i
+                              ));
+                              message.success('Срок обновлен');
+                            } catch (error) {
+                              message.error('Ошибка при обновлении срока');
+                            }
+                          }
+                          setEditingDeadlineId(null);
+                        }}
+                        onOpenChange={(open) => {
+                          if (!open) {
+                            setEditingDeadlineId(null);
+                          }
+                        }}
+                        format="DD.MM.YYYY"
+                        style={{
+                          position: 'absolute',
+                          zIndex: 1000,
+                          border: 'none',
+                          outline: 'none',
+                          boxShadow: 'none',
+                          padding: '0',
+                          margin: '0',
+                        }}
+                      />
+                    ) : (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
+                        {dueDate ? (
+                          <span style={{ fontSize: '14px' }}>{dueDate.format('DD.MM.YY')}</span>
+                        ) : (
+                          <CalendarOutlined style={{ fontSize: '18px', color: '#999' }} />
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              }
+
+
+              return (
+                <div
+                  key={`${issue.id}-${header.label}`}
+                  style={{
+                    ...(getColumnWidth(header.date) !== undefined
+                      ? { width: `${getColumnWidth(header.date)}px`, flexShrink: 0 }
+                      : { flex: 1, minWidth: 0 }
+                    ),
+                    borderRight: '1px solid #d9d9d9',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'flex-start',
+                    padding: '8px',
+                    backgroundColor: isQuestionEmpty ? '#f5f5f5' : (highlight === 'yellow' ? '#fffbe6' : backgroundColor),
+                    cursor: isQuestionEmpty ? 'not-allowed' : 'text',
+                    borderLeft: borderColor !== 'transparent' ? `4px solid ${borderColor}` : 'none',
+                    opacity: isQuestionEmpty ? 0.5 : 1,
+                  }}
+                  onClick={(e) => {
+                    if (!isQuestionEmpty) {
+                      const cellKey = `${issue.id}-${header.date}`;
+                      setEditingCellKey(cellKey);
+                      setTimeout(() => {
+                        const textarea = textareaRefs.current[cellKey];
+                        if (textarea) textarea.focus();
+                      }, 0);
+                    }
+                  }}
+                  onMouseEnter={() => {
+                    const cellKey = `${issue.id}-${header.date}`;
+                    setHoveredCellKey(cellKey);
+                  }}
+                  onMouseLeave={() => {
+                    setHoveredCellKey(null);
+                  }}
+                >
+                  <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '4px', position: 'relative' }}>
+                    {/* Показываем текст когда не редактируем и есть содержимое */}
+                    {editingCellKey !== `${issue.id}-${header.date}` && cellValue.trim() && (
+                      <div style={{
+                        padding: '8px',
+                        fontSize: '16px',
+                        lineHeight: '1.5',
+                        whiteSpace: 'pre-wrap',
+                        wordBreak: 'break-word',
+                        cursor: 'text',
+                      }}>
+                        {cellValue}
+                        {header.date !== 'today' && (
+                          <span style={{ color: '#999', fontSize: '12px', marginLeft: '4px' }}>
+                            ({header.date === 'last' ? lastCommentDate : header.date})
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Показываем плейсхолдер когда пусто и не редактируем */}
+                    {editingCellKey !== `${issue.id}-${header.date}` && !cellValue.trim() && (
+                      <div style={{
+                        color: '#999',
+                        fontSize: '14px',
+                        fontStyle: 'italic',
+                        padding: '8px',
+                        width: '100%',
+                      }}>
+                        Нет комментариев
+                      </div>
+                    )}
+
+                    {/* Показываем textarea когда в фокусе */}
+                    {editingCellKey === `${issue.id}-${header.date}` && (
+                      <Input.TextArea
+                        disabled={isQuestionEmpty}
+                        ref={(el) => {
+                          if (el) textareaRefs.current[`${issue.id}-${header.date}`] = el?.resizableTextArea?.textArea || null;
+                        }}
+                        value={cellValue}
+                        onChange={(e) => {
+                          handleCellChange(issue.id, header.date, e.target.value);
+
+                          // Show autocomplete if typing a slash command
+                          const cellKey = `${issue.id}-${header.date}`;
+                          const commandSuggestion = getCommandSuggestions(e.target.value, e.target.selectionStart);
+                          if (commandSuggestion !== null) {
+                            setShowAutocomplete(true);
+                            setActiveCellKey(cellKey);
+                            setCursorPos(e.target.selectionStart);
+                          } else {
+                            setShowAutocomplete(false);
+                          }
+                        }}
+                        onKeyDown={(e) => {
+                          // If autocomplete is visible and user presses Enter, the CommandAutocomplete will handle it
+                          // Otherwise, allow normal textarea behavior
+                          if (e.key === 'Escape') {
+                            e.preventDefault();
+                            const cellKey = `${issue.id}-${header.date}`;
+                            const textarea = textareaRefs.current[cellKey];
+                            if (textarea) {
+                              textarea.blur();
+                            }
+                          }
+                        }}
+                        onPaste={(e) => {
+                          handlePaste(e, issue.id, header.date);
+                        }}
+                        onBlur={() => {
+                          const cellKey = `${issue.id}-${header.date}`;
+                          handleCellBlurByKey(cellKey);
+                          setTimeout(() => setShowAutocomplete(false), 200);
+                          setEditingCellKey(null);
+                        }}
+                        autoSize={{ minRows: 1 }}
+                        style={{
+                          border: 'none',
+                          outline: 'none',
+                          width: '100%',
+                          padding: '8px',
+                          fontSize: '16px',
+                          resize: 'none',
+                          backgroundColor: 'transparent',
+                          lineHeight: '1.5',
+                        }}
+                        onFocus={(e) => {
+                          e.target.style.outline = 'none';
+                          e.target.style.boxShadow = 'none';
+                          // Move cursor to end of text
+                          setTimeout(() => {
+                            e.target.selectionStart = e.target.value.length;
+                            e.target.selectionEnd = e.target.value.length;
+                          }, 0);
+                        }}
+                      />
+                    )}
+
+                    {/* Ответственные - показываются всегда */}
+                    <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', paddingLeft: '8px', marginTop: '4px', flexWrap: 'wrap', width: '100%' }}>
+                      {(() => {
+                        const responsibles = getCellResponsibles(issue, header.date);
+                        const cellKey = `${issue.id}-${header.date}`;
+                        const isEditingResponsible = editingResponsibleCellKey === cellKey;
+
+                        return (
+                          <>
+                            {/* Показываем выбранных ответственных */}
+                            {responsibles.map((responsible) => (
+                              <div key={responsible.id} style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                                <span style={{ fontSize: '12px', color: '#666', whiteSpace: 'nowrap' }}>{responsible.name}</span>
+                                <Button
+                                  type="text"
+                                  size="small"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleRemoveResponsible(issue.id, header.date, responsible.id);
+                                  }}
+                                  style={{ padding: '0 4px', minWidth: 'auto', height: 'auto', color: '#999' }}
+                                >
+                                  ✕
+                                </Button>
+                              </div>
+                            ))}
+
+                            {/* Поле поиска или кнопка добавления */}
+                            {isEditingResponsible ? (
+                              <div style={{ position: 'relative', width: '200px', flexShrink: 0 }}>
+                                <Input
+                                  autoFocus
+                                  placeholder="Поиск..."
+                                  prefix={<UserOutlined />}
+                                  value={responsibleSearchInput}
+                                  onChange={async (e) => {
+                                    const query = e.target.value;
+                                    setResponsibleSearchInput(query);
+                                    setSelectedResponsibleIndex(-1);
+
+                                    if (query.trim()) {
+                                      try {
+                                        const response = await userAPI.search(query);
+                                        // Фильтруем пользователей, которые уже добавлены
+                                        const filtered = response.data.filter((u: any) =>
+                                          !responsibles.find(r => r.id === u.id)
+                                        );
+                                        setResponsibleSearchResults(filtered);
+                                      } catch (error) {
+                                        console.error('Failed to search users:', error);
+                                      }
+                                    } else {
+                                      setResponsibleSearchResults([]);
+                                    }
+                                  }}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'ArrowDown') {
+                                      e.preventDefault();
+                                      setSelectedResponsibleIndex(prev =>
+                                        prev < responsibleSearchResults.length - 1 ? prev + 1 : prev
+                                      );
+                                    } else if (e.key === 'ArrowUp') {
+                                      e.preventDefault();
+                                      setSelectedResponsibleIndex(prev => (prev > 0 ? prev - 1 : -1));
+                                    } else if (e.key === 'Enter') {
+                                      e.preventDefault();
+                                      if (selectedResponsibleIndex >= 0 && selectedResponsibleIndex < responsibleSearchResults.length) {
+                                        const user = responsibleSearchResults[selectedResponsibleIndex];
+                                        handleSetResponsible(issue.id, header.date, {
+                                          id: user.id,
+                                          name: user.name,
+                                          account: user.account,
+                                        });
+                                        setResponsibleSearchInput('');
+                                        setResponsibleSearchResults([]);
+                                        setSelectedResponsibleIndex(-1);
+                                      }
+                                    } else if (e.key === 'Escape') {
+                                      e.preventDefault();
+                                      setEditingResponsibleCellKey(null);
+                                      setResponsibleSearchInput('');
+                                      setResponsibleSearchResults([]);
+                                      setSelectedResponsibleIndex(-1);
+                                    }
+                                  }}
+                                  onBlur={() => setTimeout(() => {
+                                    setEditingResponsibleCellKey(null);
+                                    setResponsibleSearchInput('');
+                                    setResponsibleSearchResults([]);
+                                    setSelectedResponsibleIndex(-1);
+                                  }, 200)}
+                                  style={{
+                                    backgroundColor: 'transparent',
+                                    border: 'none',
+                                    outline: 'none',
+                                    boxShadow: 'none',
+                                    borderRadius: '0',
+                                    padding: '0',
+                                    margin: '0',
+                                    width: '100%',
+                                  }}
+                                />
+
+                                {responsibleSearchResults.length > 0 && (
+                                  <div
+                                    style={{
+                                      position: 'absolute',
+                                      top: '100%',
+                                      left: 0,
+                                      right: 0,
+                                      backgroundColor: '#fff',
+                                      border: '1px solid #d9d9d9',
+                                      borderRadius: '4px',
+                                      marginTop: '4px',
+                                      zIndex: 1000,
+                                      boxShadow: '0 2px 8px rgba(0,0,0,0.15)',
+                                      maxHeight: '200px',
+                                      overflowY: 'auto',
+                                    }}
+                                  >
+                                    {responsibleSearchResults.map((user: any, index: number) => (
+                                      <div
+                                        key={user.id}
+                                        onClick={async (e) => {
+                                          e.stopPropagation();
+                                          try {
+                                            await handleSetResponsible(issue.id, header.date, {
+                                              id: user.id,
+                                              name: user.name,
+                                              account: user.account,
+                                            });
+                                            // Не закрываем поле поиска, чтобы можно было добавить еще одного
+                                            setResponsibleSearchInput('');
+                                            setResponsibleSearchResults([]);
+                                            setSelectedResponsibleIndex(-1);
+                                          } catch (error) {
+                                            console.error('Error setting responsible:', error);
+                                          }
+                                        }}
+                                        style={{
+                                          padding: '8px 12px',
+                                          cursor: 'pointer',
+                                          borderBottom: '1px solid #f0f0f0',
+                                          backgroundColor: selectedResponsibleIndex === index ? '#e6f7ff' : '#fff',
+                                        }}
+                                        onMouseEnter={(e) => {
+                                          setSelectedResponsibleIndex(index);
+                                        }}
+                                        onMouseLeave={() => {
+                                          setSelectedResponsibleIndex(-1);
+                                        }}
+                                      >
+                                        <div style={{ fontWeight: 500, fontSize: '14px' }}>{user.name}</div>
+                                        <div style={{ fontSize: '12px', color: '#999' }}>@{user.account}</div>
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            ) : (
+                              <Button
+                                type="text"
+                                size="small"
+                                icon={<UserAddOutlined />}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setEditingResponsibleCellKey(cellKey);
+                                }}
+                                style={{
+                                  padding: '2px',
+                                  minWidth: '20px',
+                                  height: '20px',
+                                  width: '20px',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  borderRadius: '50%',
+                                  fontSize: '12px',
+                                  color: '#fff',
+                                  border: 'none',
+                                  backgroundColor: '#1890ff',
+                                  opacity: hoveredCellKey === cellKey ? 1 : 0.15,
+                                  transition: 'opacity 0.2s ease',
+                                }}
+                              />
+                            )}
+                          </>
+                        );
+                      })()}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+
+          </div>
+            );
+          })}
+
+        {/* Command Autocomplete Tooltip */}
+        {showAutocomplete && activeCellKey && (
+          <CommandAutocomplete
+            isVisible={showAutocomplete}
+            inputValue={textareaRefs.current[activeCellKey]?.value || ''}
+            cursorPosition={cursorPos}
+            onCommandSelect={(cmd, completedText) => {
+              // activeCellKey format: `${issue.id}-${header.date}`
+              // But issue.id can contain dashes (it's a UUID), so split from the end
+              const parts = activeCellKey.split('-');
+              // The last part is either the date or 'today', rest is issueId
+              const dateStr = parts[parts.length - 1];
+              const issueId = parts.slice(0, -1).join('-');
+
+              // Update the textarea value directly first
+              const textarea = textareaRefs.current[activeCellKey];
+              if (textarea) {
+                textarea.value = completedText;
+              }
+
+              // Then update state
+              handleCellChange(issueId, dateStr === 'null' ? null : dateStr, completedText);
+              setShowAutocomplete(false);
+              setActiveCellKey(null);
+
+              // Focus back on textarea and move cursor to end
+              if (textarea) {
+                setTimeout(() => {
+                  textarea.focus();
+                  textarea.selectionStart = completedText.length;
+                  textarea.selectionEnd = completedText.length;
+                }, 0);
+              }
+            }}
+            textareaRef={{
+              current: textareaRefs.current[activeCellKey] || null,
+            }}
+          />
+        )}
+
+        {/* Модалка с полной историей комментариев */}
+        {selectedIssue && (
+          <Modal
+            title={`Вопрос: ${selectedIssue.question}`}
+            open={!!selectedIssue}
+            onCancel={() => setSelectedIssue(null)}
+            width={700}
+            footer={[
+              <Button key="close" onClick={() => setSelectedIssue(null)}>
+                Закрыть
+              </Button>,
+            ]}
+          >
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              {/* Панель с деталями issue */}
+              <IssueDetailsPanel
+                issueId={selectedIssue.id}
+                dueDateStr={selectedIssue.due_date}
+                onDueDateChange={(date) => {
+                  setSelectedIssue({ ...selectedIssue, due_date: date });
+                }}
+              />
+
+              {/* История комментариев */}
+              <div style={{ borderTop: '1px solid #f0f0f0', paddingTop: '16px' }}>
+                <h4 style={{ marginBottom: '12px', fontWeight: 600 }}>История комментариев</h4>
+                <div style={{ maxHeight: '400px', overflowY: 'auto' }}>
+              {selectedIssue.updates.length === 0 ? (
+                <p style={{ color: '#999', textAlign: 'center', padding: '20px' }}>
+                  Нет комментариев
+                </p>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                  {[...selectedIssue.updates]
+                    .sort((a, b) => {
+                      // Сортируем от новых к старым
+                      const dateA = a.date === 'today' ? todayStr : a.date;
+                      const dateB = b.date === 'today' ? todayStr : b.date;
+                      return dateB.localeCompare(dateA);
+                    })
+                    .map((update, index) => (
+                      <div
+                        key={index}
+                        style={{
+                          padding: '12px',
+                          backgroundColor: '#f5f5f5',
+                          borderRadius: '4px',
+                          borderLeft: `4px solid ${
+                            update.statusType === 'IMPROVEMENT'
+                              ? '#52c41a'
+                              : update.statusType === 'DECLINE'
+                              ? '#f5222d'
+                              : update.statusType === 'CLOSED'
+                              ? '#1890ff'
+                              : '#d4380d'
+                          }`,
+                        }}
+                      >
+                        <div
+                          style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            marginBottom: '8px',
+                          }}
+                        >
+                          <span style={{ fontWeight: 'bold', fontSize: '14px' }}>
+                            {update.date === 'today' ? todayStr : update.date}
+                          </span>
+                          <span
+                            style={{
+                              fontSize: '12px',
+                              padding: '2px 8px',
+                              backgroundColor: '#fff',
+                              borderRadius: '3px',
+                            }}
+                          >
+                            {update.statusType || 'NORMAL'}
+                          </span>
+                        </div>
+                        <p
+                          style={{
+                            margin: 0,
+                            whiteSpace: 'pre-wrap',
+                            wordBreak: 'break-word',
+                            color: '#333',
+                            fontSize: '14px',
+                            lineHeight: '1.5',
+                          }}
+                        >
+                          {update.comment}
+                        </p>
+                      </div>
+                    ))}
+                </div>
+              )}
+                </div>
+              </div>
+            </div>
+          </Modal>
+        )}
+      </div>
+    </div>
+  );
+}
