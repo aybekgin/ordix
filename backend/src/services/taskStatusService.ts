@@ -37,6 +37,8 @@ export class TaskStatusService {
 
     // Ищем существующий статус ДЛЯ ЭТОЙ ДАТЫ
     const existingStatus = await this.statusRepository.createQueryBuilder('tsu')
+      .leftJoinAndSelect('tsu.responsibles', 'responsibles')
+      .leftJoinAndSelect('responsibles.user', 'user')
       .where('tsu.issue_id = :issue_id', { issue_id: dto.issue_id })
       .andWhere('DATE(tsu.created_at) = :targetDate', {
         targetDate: this.formatDateForSQL(targetDateStr),
@@ -50,6 +52,9 @@ export class TaskStatusService {
       // @ts-ignore
       existingStatus.status_type = dto.status_type;
       existingStatus.author_id = dto.author_id;
+      if (dto.due_date !== undefined) {
+        existingStatus.due_date = dto.due_date || null;
+      }
 
       const updated = await this.statusRepository.save(existingStatus);
       return new TaskStatusUpdateResponseDTO(updated);
@@ -64,6 +69,7 @@ export class TaskStatusService {
       author_id: dto.author_id,
       comment: dto.comment,
       status_type: dto.status_type,
+      due_date: dto.due_date || null,
       created_at: targetDate,
     });
 
@@ -84,6 +90,7 @@ export class TaskStatusService {
   async getIssueStatusHistory(issueId: string): Promise<TaskStatusUpdateResponseDTO[]> {
     const statuses = await this.statusRepository.find({
       where: { issue_id: issueId },
+      relations: ['responsibles', 'responsibles.user'],
       order: { created_at: 'DESC' },
     });
 
@@ -99,6 +106,7 @@ export class TaskStatusService {
 
     const statuses = await this.statusRepository.find({
       where: { issue_id: issueId },
+      relations: ['responsibles', 'responsibles.user'],
       order: { created_at: 'DESC' },
       take: 1,
     });
@@ -127,6 +135,7 @@ export class TaskStatusService {
   ): Promise<TaskStatusUpdateResponseDTO | null> {
     const status = await this.statusRepository.findOne({
       where: { id: statusId },
+      relations: ['responsibles', 'responsibles.user'],
     });
 
     if (!status) {
@@ -139,6 +148,9 @@ export class TaskStatusService {
     if (dto.status_type) {
       // @ts-ignore
       status.status_type = dto.status_type;
+    }
+    if (dto.due_date !== undefined) {
+      status.due_date = dto.due_date || null;
     }
 
     const updated = await this.statusRepository.save(status);

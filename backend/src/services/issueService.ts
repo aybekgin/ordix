@@ -1,10 +1,11 @@
 import { AppDataSource } from '../config/database';
 import { Issue } from '../entities/Issue';
-import { TaskStatusUpdate } from '../entities/TaskStatusUpdate';
+import { TaskStatusUpdate, StatusType } from '../entities/TaskStatusUpdate';
 import { CreateIssueDTO, UpdateIssueDTO, IssueResponseDTO } from '../dtos/IssueDTO';
 
 export class IssueService {
   private issueRepository = AppDataSource.getRepository(Issue);
+  private taskStatusRepository = AppDataSource.getRepository(TaskStatusUpdate);
 
   /**
    * Создать новый issue
@@ -78,6 +79,8 @@ export class IssueService {
       return null;
     }
 
+    const wasDueDateChanged = dto.due_date && dto.due_date !== issue.due_date;
+
     if (dto.name) {
       issue.name = dto.name;
     }
@@ -89,6 +92,52 @@ export class IssueService {
     }
 
     const updatedIssue = await this.issueRepository.save(issue);
+
+    // Если срок был изменен и указан author_id, создаем комментарий на сегодня
+    if (wasDueDateChanged && dto.author_id && dto.create_status_update) {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      // Проверяем, есть ли уже комментарий на сегодня
+      const todayStatus = await this.taskStatusRepository.findOne({
+        where: { issue_id: issueId },
+        order: { created_at: 'DESC' },
+      });
+
+      if (todayStatus) {
+        const createdDate = new Date(todayStatus.created_at);
+        createdDate.setHours(0, 0, 0, 0);
+
+        // Если есть комментарий на сегодня, обновляем его due_date
+        if (createdDate.getTime() === today.getTime()) {
+          todayStatus.due_date = dto.due_date;
+          await this.taskStatusRepository.save(todayStatus);
+        } else {
+          // Создаем новый комментарий на сегодня с due_date
+          const newStatus = this.taskStatusRepository.create({
+            issue_id: issueId,
+            author_id: dto.author_id,
+            comment: '',
+            status_type: StatusType.NORMAL,
+            due_date: dto.due_date,
+            created_at: today,
+          });
+          await this.taskStatusRepository.save(newStatus);
+        }
+      } else {
+        // Создаем новый комментарий на сегодня с due_date
+        const newStatus = this.taskStatusRepository.create({
+          issue_id: issueId,
+          author_id: dto.author_id,
+          comment: '',
+          status_type: StatusType.NORMAL,
+          due_date: dto.due_date,
+          created_at: today,
+        });
+        await this.taskStatusRepository.save(newStatus);
+      }
+    }
+
     return new IssueResponseDTO(updatedIssue);
   }
 

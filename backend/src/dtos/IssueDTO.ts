@@ -9,6 +9,8 @@ export class UpdateIssueDTO {
   name?: string;
   due_date?: string;
   assignee_id?: string;
+  author_id?: string; // для создания комментария при обновлении due_date
+  create_status_update?: boolean; // флаг для создания TaskStatusUpdate с due_date
 }
 
 export class IssueResponseDTO {

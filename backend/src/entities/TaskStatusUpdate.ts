@@ -13,11 +13,16 @@ import { User } from './User';
 import { TaskStatusUpdateResponsible } from './TaskStatusUpdateResponsible';
 
 export enum StatusType {
-  IMPROVEMENT = 'IMPROVEMENT',
-  DECLINE = 'DECLINE',
-  NORMAL = 'NORMAL',
-  CLOSED = 'CLOSED',
-  FROZEN = 'FROZEN',
+  IMPROVEMENT = 'IMPROVEMENT',  // Улучшение
+  DECLINE = 'DECLINE',          // Снижение
+  NORMAL = 'NORMAL',            // Обычный
+  CLOSED = 'CLOSED',            // Закрыто
+  FROZEN = 'FROZEN',            // Заморожено
+  DONE = 'DONE',                // Исполнено
+  REVIEW = 'REVIEW',            // На рассмотрение
+  TEST = 'TEST',                // На тестировании
+  PROGRESS = 'PROGRESS',        // В работе
+  BACKLOG = 'BACKLOG',          // Бэклог
 }
 
 @Entity('task_status_updates')
@@ -34,6 +39,9 @@ export class TaskStatusUpdate {
   @Column({ type: 'text' })
   comment!: string;
 
+  @Column({ type: 'date', nullable: true })
+  due_date!: string | null;
+
   @Column({ type: 'enum', enum: StatusType })
   status_type!: StatusType;
 
@@ -48,7 +56,7 @@ export class TaskStatusUpdate {
   @OneToMany(
     () => TaskStatusUpdateResponsible,
     (responsible) => responsible.taskStatusUpdate,
-    { eager: true, cascade: true }
+    { cascade: true }
   )
   responsibles?: TaskStatusUpdateResponsible[];
 

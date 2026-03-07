@@ -1,13 +1,13 @@
 import { useState, useEffect, useRef } from 'react';
 import { Button, Input, Spin, App as AntApp, Breadcrumb, Modal, DatePicker, Tag, Avatar } from 'antd';
-import { SearchOutlined, CalendarOutlined, PlusOutlined, DeleteOutlined, UserOutlined, UserAddOutlined } from '@ant-design/icons';
+import { SearchOutlined, CalendarOutlined, PlusOutlined, DeleteOutlined, UserOutlined, UserAddOutlined, ArrowUpOutlined, ArrowDownOutlined, CheckOutlined, PauseOutlined, RightOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { useNavigate, useParams } from 'react-router-dom';
 import { issueAPI, taskStatusAPI, projectAPI, projectColumnAPI, userAPI } from '../services/api';
 import CommandAutocomplete from '../components/CommandAutocomplete';
-import AddColumnButton from '../components/AddColumnButton';
 import ColumnVisibilityMenu from '../components/ColumnVisibilityMenu';
 import IssueDetailsPanel from '../components/IssueDetailsPanel';
+import IssueChartPanel from '../components/IssueChartPanel';
 import { parseCommand, getCommandSuggestions } from '../utils/commandParser';
 import type { ProjectColumn } from '../types';
 
@@ -151,12 +151,40 @@ export default function ProjectDetailsPage() {
   const [responsibleSearchResults, setResponsibleSearchResults] = useState<any[]>([]);
   const [hoveredCellKey, setHoveredCellKey] = useState<string | null>(null);
   const [selectedResponsibleIndex, setSelectedResponsibleIndex] = useState<number>(-1);
+  const [statusMenuCellKey, setStatusMenuCellKey] = useState<string | null>(null);
   const textareaRefs = useRef<Record<string, HTMLTextAreaElement | null>>({});
   const originalQuestionRefs = useRef<Record<string, string>>({});
 
   // Получаем сегодняшнюю дату один раз для использования везде
   const today = new Date();
   const todayStr = `${String(today.getDate()).padStart(2, '0')}.${String(today.getMonth() + 1).padStart(2, '0')}.${today.getFullYear()}`;
+
+  // Закрываем меню статусов при нажатии Escape или клике снаружи
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && statusMenuCellKey) {
+        setStatusMenuCellKey(null);
+      }
+    };
+
+    const handleClickOutside = (e: MouseEvent) => {
+      if (statusMenuCellKey) {
+        const target = e.target as HTMLElement;
+        // Проверяем, был ли клик на элемент меню или его содержимое
+        if (!target.closest('[data-status-menu]')) {
+          setStatusMenuCellKey(null);
+        }
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('mousedown', handleClickOutside);
+
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [statusMenuCellKey]);
 
   // Загрузим данные с бэкенда при монтировании
   useEffect(() => {
@@ -261,20 +289,6 @@ export default function ProjectDetailsPage() {
 
   const columnHeaders = generateColumnHeaders();
 
-  // Обработчик добавления нового столбца
-  const handleAddColumn = (date: string) => {
-    // Переобновляем столбцы
-    const loadColumns = async () => {
-      try {
-        const columnsResponse = await projectColumnAPI.getAll(projectId!);
-        setProjectColumns(columnsResponse.data);
-      } catch (error) {
-        console.error('Failed to reload columns:', error);
-      }
-    };
-    loadColumns();
-  };
-
   // Обработчик скрытия/показа столбца
   const handleToggleColumnVisibility = (columnId: string, isVisible: boolean) => {
     const newHidden = new Set(hiddenColumns);
@@ -373,9 +387,19 @@ export default function ProjectDetailsPage() {
       case 'DECLINE':
         return '#fce8e6'; // красный фон
       case 'CLOSED':
-        return '#e6f4ea'; // зеленый фон (done)
+        return '#e6f4ea'; // зеленый фон (закрыто)
       case 'FROZEN':
         return '#e8eaed'; // серый фон (замороженный)
+      case 'DONE':
+        return '#c8e6c9'; // темно-зеленый фон (исполнено)
+      case 'REVIEW':
+        return '#fff3e0'; // оранжевый фон (на рассмотрение)
+      case 'TEST':
+        return '#f3e5f5'; // фиолетовый фон (на тестировании)
+      case 'PROGRESS':
+        return '#e1f5fe'; // голубой фон (в работе)
+      case 'BACKLOG':
+        return '#f5f5f5'; // светло-серый фон (бэклог)
       case 'NORMAL':
       default:
         return '#fff'; // белый фон по умолчанию
@@ -389,13 +413,101 @@ export default function ProjectDetailsPage() {
       case 'DECLINE':
         return '#ea4335'; // красная рамка
       case 'CLOSED':
-        return '#34a853'; // зеленая рамка (done)
+        return '#34a853'; // зеленая рамка (закрыто)
       case 'FROZEN':
         return '#5f6368'; // серая рамка (замороженный)
+      case 'DONE':
+        return '#27ae60'; // темно-зеленая рамка (исполнено)
+      case 'REVIEW':
+        return '#e65100'; // оранжевая рамка (на рассмотрение)
+      case 'TEST':
+        return '#6a1b9a'; // фиолетовая рамка (на тестировании)
+      case 'PROGRESS':
+        return '#01579b'; // темно-голубая рамка (в работе)
+      case 'BACKLOG':
+        return '#424242'; // темно-серая рамка (бэклог)
       case 'NORMAL':
       default:
         return 'transparent'; // без рамки
     }
+  };
+
+  // Функция для получения информации о статусе (иконка, цвет, название)
+  const getStatusInfo = (statusType: string | undefined) => {
+    const statusMap: Record<string, { label: string; icon: any; bgColor: string; iconColor: string; borderColor: string }> = {
+      'IMPROVEMENT': {
+        label: 'Улучшение',
+        icon: ArrowUpOutlined,
+        bgColor: '#e3f2fd',
+        iconColor: '#1976d2',
+        borderColor: '#1f73e8',
+      },
+      'DECLINE': {
+        label: 'Снижение',
+        icon: ArrowDownOutlined,
+        bgColor: '#fce8e6',
+        iconColor: '#d32f2f',
+        borderColor: '#ea4335',
+      },
+      'CLOSED': {
+        label: 'Закрыто',
+        icon: CheckOutlined,
+        bgColor: '#e6f4ea',
+        iconColor: '#388e3c',
+        borderColor: '#34a853',
+      },
+      'FROZEN': {
+        label: 'Заморожено',
+        icon: PauseOutlined,
+        bgColor: '#e8eaed',
+        iconColor: '#5f6368',
+        borderColor: '#5f6368',
+      },
+      'NORMAL': {
+        label: 'Обычный',
+        icon: RightOutlined,
+        bgColor: '#fff',
+        iconColor: '#999',
+        borderColor: '#999',
+      },
+      'DONE': {
+        label: 'Исполнено',
+        icon: CheckOutlined,
+        bgColor: '#c8e6c9',
+        iconColor: '#2e7d32',
+        borderColor: '#27ae60',
+      },
+      'REVIEW': {
+        label: 'На рассмотрение',
+        icon: RightOutlined,
+        bgColor: '#fff3e0',
+        iconColor: '#f57c00',
+        borderColor: '#e65100',
+      },
+      'TEST': {
+        label: 'На тестировании',
+        icon: RightOutlined,
+        bgColor: '#f3e5f5',
+        iconColor: '#7b1fa2',
+        borderColor: '#6a1b9a',
+      },
+      'PROGRESS': {
+        label: 'В работе',
+        icon: RightOutlined,
+        bgColor: '#e1f5fe',
+        iconColor: '#0277bd',
+        borderColor: '#01579b',
+      },
+      'BACKLOG': {
+        label: 'Бэклог',
+        icon: RightOutlined,
+        bgColor: '#f5f5f5',
+        iconColor: '#616161',
+        borderColor: '#424242',
+      },
+    };
+
+    return statusMap[statusType || 'NORMAL'] || statusMap['NORMAL'];
   };
 
   const getLastCommentStatus = (issue: Issue): string | undefined => {
@@ -508,6 +620,57 @@ export default function ProjectDetailsPage() {
     } catch (error) {
       console.error('Failed to set responsible:', error);
       message.error('Ошибка при добавлении ответственного');
+    }
+  };
+
+  const handleChangeStatus = async (issueId: string, columnDate: string | null, newStatus: string) => {
+    try {
+      const issue = issues.find(i => i.id === issueId);
+      if (!issue) return;
+
+      // Находим нужное обновление
+      let update = null;
+      if (columnDate === 'last') {
+        update = getLastComment(issue);
+      } else {
+        const dateToUse = (columnDate === 'today' || columnDate === todayStr) ? 'today' : columnDate;
+        update = issue.updates.find((u) => u.date === dateToUse || u.date === columnDate || (columnDate === 'today' && u.date === todayStr));
+      }
+
+      if (!update || !update.id) {
+        console.error('Update not found or has no ID:', update);
+        return;
+      }
+
+      // Отправляем на бэкенд для обновления статуса
+      await taskStatusAPI.update(update.id, {
+        status_type: newStatus,
+      });
+
+      // Обновляем локальное состояние
+      setIssues((prevIssues) => {
+        const updatedIssues = prevIssues.map((issue) => {
+          if (issue.id !== issueId) return issue;
+
+          return {
+            ...issue,
+            updates: issue.updates.map((upd) => {
+              if (upd.id === update.id) {
+                return { ...upd, statusType: newStatus };
+              }
+              return upd;
+            }),
+          };
+        });
+
+        return updatedIssues;
+      });
+
+      setStatusMenuCellKey(null);
+      message.success('Статус обновлен');
+    } catch (error) {
+      console.error('Failed to change status:', error);
+      message.error('Ошибка при изменении статуса');
     }
   };
 
@@ -975,7 +1138,7 @@ export default function ProjectDetailsPage() {
       const authorId = localStorage.getItem('userId') || '1771003c-b89d-41ff-b613-206bb28d8f43';
 
       // Парсим команду из комментария
-      const { text: cleanedComment, status: statusType } = parseCommand(textareaValue);
+      const { text: cleanedComment, status: statusType, hasCommand } = parseCommand(textareaValue);
 
       // If comment is empty after parsing, use the original comment with the command
       // (the command will be shown as part of the comment)
@@ -992,22 +1155,25 @@ export default function ProjectDetailsPage() {
         return;
       }
 
+      // Отправляем статус только если есть команда с слешом
+      const statusToSend = hasCommand ? statusType : 'NORMAL';
+
       const response = await taskStatusAPI.create({
         issue_id: issueId,
         author_id: authorId,
         comment: commentToSend,
-        status_type: statusType,
+        status_type: statusToSend,
         date: dateToSendToBackend, // Отправляем дату на бэкенд
       });
 
       // Получаем обновленные данные из ответа бэкенда
       const savedStatus = response.data?.status;
       const finalComment = savedStatus?.comment || commentToSend;
-      const finalStatusType = savedStatus?.status_type || statusType;
+      const finalStatusTypeFromBackend = savedStatus?.status_type || statusToSend;
       const finalId = savedStatus?.id; // Получаем ID обновления из ответа бэкенда
       const finalDate = savedStatus?.date || dateToSendToBackend; // Получаем дату из ответа бэкенда
 
-      console.log('Saved status from backend:', { finalId, finalComment, finalStatusType, finalDate });
+      console.log('Saved status from backend:', { finalId, finalComment, finalStatusTypeFromBackend, finalDate });
 
       // После успешного сохранения, обновляем дату и originalComment в памяти
       if (isToday && updateDateInStore) {
@@ -1018,7 +1184,7 @@ export default function ProjectDetailsPage() {
               ...i,
               updates: i.updates.map((u) =>
                 u.date === updateDateInStore
-                  ? { ...u, id: finalId, date: finalDate, comment: finalComment, originalComment: finalComment, statusType: finalStatusType }
+                  ? { ...u, id: finalId, date: finalDate, comment: finalComment, originalComment: finalComment, statusType: finalStatusTypeFromBackend }
                   : u
               ),
             };
@@ -1033,7 +1199,7 @@ export default function ProjectDetailsPage() {
               ...i,
               updates: i.updates.map((u) =>
                 u.date === columnDate
-                  ? { ...u, id: finalId, date: finalDate, comment: finalComment, originalComment: finalComment, statusType: finalStatusType }
+                  ? { ...u, id: finalId, date: finalDate, comment: finalComment, originalComment: finalComment, statusType: finalStatusTypeFromBackend }
                   : u
               ),
             };
@@ -1093,7 +1259,7 @@ export default function ProjectDetailsPage() {
     <div style={{ width: '100%', display: 'flex', flexDirection: 'column', height: '100vh' }}>
 
       {/* Сетка */}
-      <div style={{ flex: 1, overflow: 'auto', padding: '20px 20px 20px', display: 'flex', flexDirection: 'column' }}>
+      <div style={{ flex: 1, overflow: 'auto', padding: '0', display: 'flex', flexDirection: 'column' }}>
         {/* Заголовки столбцов */}
         <div style={{ display: 'flex', marginBottom: '0', position: 'sticky', top: 0, zIndex: 10, backgroundColor: '#fff' }}>
           {/* Пустая ячейка для выравнивания */}
@@ -1115,9 +1281,8 @@ export default function ProjectDetailsPage() {
               zIndex: 11,
             }}
           >
-            <span>Вопрос</span>
+            <span>Вопрос {projectName && `${projectName}`}</span>
             <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
-              {projectId && <AddColumnButton projectId={projectId} onColumnAdded={handleAddColumn} />}
               {projectId && <ColumnVisibilityMenu projectId={projectId} columns={projectColumns} hiddenColumns={hiddenColumns} onToggleVisibility={handleToggleColumnVisibility} />}
             </div>
           </div>
@@ -1188,9 +1353,9 @@ export default function ProjectDetailsPage() {
                 alignItems: 'flex-start',
                 padding: '8px',
                 flexShrink: 0,
-                backgroundColor: issueBackgroundColor,
+                backgroundColor: '#fff',
                 cursor: 'text',
-                borderLeft: issueBorderColor !== 'transparent' ? `4px solid ${issueBorderColor}` : 'none',
+                borderLeft: 'none',
                 position: 'sticky',
                 left: 0,
                 zIndex: 9,
@@ -1332,7 +1497,12 @@ export default function ProjectDetailsPage() {
                           if (date) {
                             const dateStr = date.format('YYYY-MM-DD');
                             try {
-                              await issueAPI.update(issue.id, { due_date: dateStr });
+                              const authorId = localStorage.getItem('userId') || '1771003c-b89d-41ff-b613-206bb28d8f43';
+                              await issueAPI.update(issue.id, {
+                                due_date: dateStr,
+                                author_id: authorId,
+                                create_status_update: true,
+                              });
                               // Update issue in local state
                               setIssues(issues.map(i =>
                                 i.id === issue.id ? { ...i, due_date: dateStr } : i
@@ -1387,9 +1557,9 @@ export default function ProjectDetailsPage() {
                     flexDirection: 'column',
                     alignItems: 'flex-start',
                     padding: '8px',
-                    backgroundColor: isQuestionEmpty ? '#f5f5f5' : (highlight === 'yellow' ? '#fffbe6' : backgroundColor),
+                    backgroundColor: isQuestionEmpty ? '#f5f5f5' : (highlight === 'yellow' ? '#fffbe6' : '#fff'),
                     cursor: isQuestionEmpty ? 'not-allowed' : 'text',
-                    borderLeft: borderColor !== 'transparent' ? `4px solid ${borderColor}` : 'none',
+                    borderLeft: 'none',
                     opacity: isQuestionEmpty ? 0.5 : 1,
                   }}
                   onClick={(e) => {
@@ -1509,15 +1679,111 @@ export default function ProjectDetailsPage() {
                       />
                     )}
 
-                    {/* Ответственные - показываются всегда */}
+                    {/* Ответственные и статус - показываются всегда */}
                     <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', paddingLeft: '8px', marginTop: '4px', flexWrap: 'wrap', width: '100%' }}>
                       {(() => {
                         const responsibles = getCellResponsibles(issue, header.date);
                         const cellKey = `${issue.id}-${header.date}`;
                         const isEditingResponsible = editingResponsibleCellKey === cellKey;
+                        const statusType = getCellStatusType(issue, header.date);
+                        const statusInfo = getStatusInfo(statusType);
+                        const IconComponent = statusInfo.icon;
 
                         return (
                           <>
+                            {/* Кружок со статусом в начале */}
+                            {statusType && (
+                              <div style={{ position: 'relative' }} data-status-menu="true">
+                                <div
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setStatusMenuCellKey(statusMenuCellKey === cellKey ? null : cellKey);
+                                  }}
+                                  style={{
+                                    width: '20px',
+                                    height: '20px',
+                                    borderRadius: '50%',
+                                    backgroundColor: statusInfo.bgColor,
+                                    border: `2px solid ${statusInfo.borderColor}`,
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    flexShrink: 0,
+                                    cursor: 'pointer',
+                                    opacity: statusType === 'NORMAL' ? (hoveredCellKey === cellKey ? 1 : 0.15) : 1,
+                                    transition: 'opacity 0.2s ease',
+                                  }}
+                                  title={statusInfo.label}
+                                  data-status-menu="true"
+                                >
+                                  <IconComponent style={{ fontSize: '10px', color: statusInfo.iconColor }} />
+                                </div>
+
+                                {/* Меню выбора статуса */}
+                                {statusMenuCellKey === cellKey && (
+                                  <div
+                                    data-status-menu="true"
+                                    style={{
+                                      position: 'absolute',
+                                      top: '25px',
+                                      left: 0,
+                                      backgroundColor: '#fff',
+                                      border: '1px solid #d9d9d9',
+                                      borderRadius: '4px',
+                                      zIndex: 1000,
+                                      boxShadow: '0 2px 8px rgba(0,0,0,0.15)',
+                                      minWidth: '150px',
+                                      maxHeight: '400px',
+                                      overflowY: 'auto',
+                                    }}
+                                    onClick={(e) => e.stopPropagation()}
+                                  >
+                                    {(['NORMAL', 'IMPROVEMENT', 'DECLINE', 'CLOSED', 'FROZEN', 'DONE', 'REVIEW', 'TEST', 'PROGRESS', 'BACKLOG'] as const).map((st) => {
+                                      const stInfo = getStatusInfo(st);
+                                      const StIcon = stInfo.icon;
+                                      return (
+                                        <div
+                                          key={st}
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            handleChangeStatus(issue.id, header.date, st);
+                                          }}
+                                          style={{
+                                            padding: '8px 12px',
+                                            cursor: 'pointer',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            gap: '8px',
+                                            borderBottom: '1px solid #f0f0f0',
+                                            backgroundColor: statusType === st ? '#e6f7ff' : '#fff',
+                                          }}
+                                          onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#f5f5f5')}
+                                          onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = statusType === st ? '#e6f7ff' : '#fff')}
+                                        >
+                                          <div
+                                            style={{
+                                              width: '16px',
+                                              height: '16px',
+                                              borderRadius: '50%',
+                                              backgroundColor: stInfo.bgColor,
+                                              border: `2px solid ${stInfo.borderColor}`,
+                                              display: 'flex',
+                                              alignItems: 'center',
+                                              justifyContent: 'center',
+                                              flexShrink: 0,
+                                            }}
+                                          >
+                                            <StIcon style={{ fontSize: '8px', color: stInfo.iconColor }} />
+                                          </div>
+                                          <span style={{ fontSize: '12px', whiteSpace: 'nowrap' }}>{stInfo.label}</span>
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                )}
+                              </div>
+                            )}
+
                             {/* Показываем выбранных ответственных */}
                             {responsibles.map((responsible) => (
                               <div key={responsible.id} style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
@@ -1669,31 +1935,33 @@ export default function ProjectDetailsPage() {
                                 )}
                               </div>
                             ) : (
-                              <Button
-                                type="text"
-                                size="small"
-                                icon={<UserAddOutlined />}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setEditingResponsibleCellKey(cellKey);
-                                }}
-                                style={{
-                                  padding: '2px',
-                                  minWidth: '20px',
-                                  height: '20px',
-                                  width: '20px',
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'center',
-                                  borderRadius: '50%',
-                                  fontSize: '12px',
-                                  color: '#fff',
-                                  border: 'none',
-                                  backgroundColor: '#1890ff',
-                                  opacity: hoveredCellKey === cellKey ? 1 : 0.15,
-                                  transition: 'opacity 0.2s ease',
-                                }}
-                              />
+                              <>
+                                <Button
+                                  type="text"
+                                  size="small"
+                                  icon={<UserAddOutlined />}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setEditingResponsibleCellKey(cellKey);
+                                  }}
+                                  style={{
+                                    padding: '2px',
+                                    minWidth: '20px',
+                                    height: '20px',
+                                    width: '20px',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    borderRadius: '50%',
+                                    fontSize: '12px',
+                                    color: '#fff',
+                                    border: 'none',
+                                    backgroundColor: '#1890ff',
+                                    opacity: hoveredCellKey === cellKey ? 1 : 0.15,
+                                    transition: 'opacity 0.2s ease',
+                                  }}
+                                />
+                              </>
                             )}
                           </>
                         );
@@ -1707,6 +1975,35 @@ export default function ProjectDetailsPage() {
           </div>
             );
           })}
+
+        {/* Легенда статусов */}
+        <div style={{ padding: '16px', backgroundColor: '#f9f9f9', borderTop: '1px solid #d9d9d9', display: 'flex', gap: '24px', flexWrap: 'wrap', alignItems: 'center' }}>
+          <span style={{ fontWeight: 600, fontSize: '14px', color: '#333' }}>Легенда статусов:</span>
+          <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap', alignItems: 'center' }}>
+            {(['IMPROVEMENT', 'DECLINE', 'CLOSED', 'FROZEN', 'NORMAL', 'DONE', 'REVIEW', 'TEST', 'PROGRESS', 'BACKLOG'] as const).map((statusType) => {
+              const info = getStatusInfo(statusType);
+              const IconComponent = info.icon;
+              return (
+                <div key={statusType} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <div style={{
+                    width: '28px',
+                    height: '28px',
+                    borderRadius: '50%',
+                    backgroundColor: info.bgColor,
+                    border: `2px solid ${info.borderColor}`,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
+                  }}>
+                    <IconComponent style={{ fontSize: '14px', color: info.iconColor }} />
+                  </div>
+                  <span style={{ fontSize: '13px', color: '#666', whiteSpace: 'nowrap' }}>{info.label}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
 
         {/* Command Autocomplete Tooltip */}
         {showAutocomplete && activeCellKey && (
@@ -1770,6 +2067,12 @@ export default function ProjectDetailsPage() {
                   setSelectedIssue({ ...selectedIssue, due_date: date });
                 }}
               />
+
+              {/* График динамики вопроса */}
+              <div style={{ borderTop: '1px solid #f0f0f0', paddingTop: '16px' }}>
+                <h4 style={{ marginBottom: '12px', fontWeight: 600 }}>Динамика вопроса</h4>
+                <IssueChartPanel updates={selectedIssue.updates} />
+              </div>
 
               {/* История комментариев */}
               <div style={{ borderTop: '1px solid #f0f0f0', paddingTop: '16px' }}>

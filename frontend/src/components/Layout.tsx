@@ -68,7 +68,7 @@ export default function Layout() {
         </div>
       </Header>
 
-      <Content style={{ padding: '20px', width: '100%', display: 'flex', flexDirection: 'column', flex: 1 }}>
+      <Content style={{ padding: '0', width: '100%', display: 'flex', flexDirection: 'column', flex: 1 }}>
         <Outlet />
       </Content>
     </AntLayout>

@@ -1,9 +1,14 @@
 export enum StatusTypeDTO {
-  IMPROVEMENT = 'IMPROVEMENT',
-  DECLINE = 'DECLINE',
-  NORMAL = 'NORMAL',
-  CLOSED = 'CLOSED',
-  FROZEN = 'FROZEN',
+  IMPROVEMENT = 'IMPROVEMENT',  // Улучшение
+  DECLINE = 'DECLINE',          // Снижение
+  NORMAL = 'NORMAL',            // Обычный
+  CLOSED = 'CLOSED',            // Закрыто
+  FROZEN = 'FROZEN',            // Заморожено
+  DONE = 'DONE',                // Исполнено
+  REVIEW = 'REVIEW',            // На рассмотрение
+  TEST = 'TEST',                // На тестировании
+  PROGRESS = 'PROGRESS',        // В работе
+  BACKLOG = 'BACKLOG',          // Бэклог
 }
 
 export class CreateTaskStatusUpdateDTO {
@@ -13,6 +18,7 @@ export class CreateTaskStatusUpdateDTO {
   status_type!: StatusTypeDTO;
   date?: string; // опциональная дата в формате ДД.ММ.ГГГГ
   responsible_id?: string; // опциональный ID ответственного
+  due_date?: string | null; // опциональный срок в формате YYYY-MM-DD
 }
 
 export class UpdateTaskStatusUpdateDTO {
@@ -20,6 +26,7 @@ export class UpdateTaskStatusUpdateDTO {
   status_type?: StatusTypeDTO;
   responsible_id?: string | null; // может быть null для удаления ответственного
   responsibles?: { id: string; name: string; account: string }[]; // массив ответственных
+  due_date?: string | null; // опциональный срок в формате YYYY-MM-DD
 }
 
 export class TaskStatusUpdateResponseDTO {
@@ -29,6 +36,7 @@ export class TaskStatusUpdateResponseDTO {
   comment!: string;
   status_type!: StatusTypeDTO;
   date?: string; // дата в формате ДД.ММ.ГГГГ
+  due_date?: string | null; // срок в формате YYYY-MM-DD
   created_at!: Date;
   updated_at!: Date;
   responsibles?: { id: string; name: string; account: string }[];
@@ -39,6 +47,7 @@ export class TaskStatusUpdateResponseDTO {
     this.author_id = data.author_id;
     this.comment = data.comment;
     this.status_type = data.status_type;
+    this.due_date = data.due_date || null;
     this.created_at = data.created_at;
     this.updated_at = data.updated_at;
 

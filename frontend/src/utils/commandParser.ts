@@ -8,34 +8,70 @@ export interface ParsedCommand {
 
 export const AVAILABLE_COMMANDS = [
   {
+    command: '/normal',
+    status: StatusType.NORMAL,
+    description: 'Обычный',
+    shortcut: 'normal',
+  },
+  {
+    command: '/improve',
+    status: StatusType.IMPROVEMENT,
+    description: 'Улучшение',
+    shortcut: 'improve',
+  },
+  {
+    command: '/decline',
+    status: StatusType.DECLINE,
+    description: 'Снижение',
+    shortcut: 'decline',
+  },
+  {
     command: '/done',
-    status: StatusType.CLOSED,
-    description: 'Close the task',
+    status: StatusType.DONE,
+    description: 'Исполнено',
     shortcut: 'done',
   },
   {
-    command: '/up',
-    status: StatusType.IMPROVEMENT,
-    description: 'Mark as improvement',
-    shortcut: 'up',
+    command: '/review',
+    status: StatusType.REVIEW,
+    description: 'На рассмотрение',
+    shortcut: 'review',
   },
   {
-    command: '/down',
-    status: StatusType.DECLINE,
-    description: 'Mark as decline',
-    shortcut: 'down',
+    command: '/test',
+    status: StatusType.TEST,
+    description: 'На тестировании',
+    shortcut: 'test',
   },
   {
-    command: '/hold',
+    command: '/progress',
+    status: StatusType.PROGRESS,
+    description: 'В работе',
+    shortcut: 'progress',
+  },
+  {
+    command: '/backlog',
+    status: StatusType.BACKLOG,
+    description: 'Бэклог',
+    shortcut: 'backlog',
+  },
+  {
+    command: '/closed',
+    status: StatusType.CLOSED,
+    description: 'Закрыто',
+    shortcut: 'closed',
+  },
+  {
+    command: '/frozen',
     status: StatusType.FROZEN,
-    description: 'Freeze/pause the task',
-    shortcut: 'hold',
+    description: 'Заморожено',
+    shortcut: 'frozen',
   },
 ];
 
 /**
  * Parses comment text to extract slash commands
- * Supports: /done, /up, /down, /hold
+ * Supports: /normal, /improve, /decline, /done, /review, /test, /progress, /backlog, /closed, /frozen
  * Default status is NORMAL if no command found
  */
 export function parseCommand(text: string): ParsedCommand {
