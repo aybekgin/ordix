@@ -759,10 +759,6 @@ export default function ProjectDetailsPage() {
     // Если это сегодня и дата представлена реальной датой, используем 'today' для хранения
     const dateToUse = (columnDate === 'today' || columnDate === todayStr) ? 'today' : columnDate;
 
-    if (columnDate === null) {
-      console.log('handleCellChange question:', { issueId, value, allIssueIds: issues.map(i => i.id) });
-    }
-
     setIssues((prevIssues) => {
       const updatedIssues = prevIssues.map((issue) => {
         if (issue.id !== issueId) return issue;
@@ -1572,7 +1568,6 @@ export default function ProjectDetailsPage() {
                       if ((e.target as any).__issueId) {
                         issueId = (e.target as any).__issueId;
                       }
-                      console.log('TextField onChange:', { issueId, issueQuestion: issue.question, newValue: e.target.value });
                       handleCellChange(issueId, null, e.target.value);
                     }}
                     onPaste={(e) => {
