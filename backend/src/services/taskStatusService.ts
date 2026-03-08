@@ -49,12 +49,12 @@ export class TaskStatusService {
     if (existingStatus) {
       console.log(`[TaskStatusService] Found existing status for this date, updating it`);
       existingStatus.comment = dto.comment;
-      // Only update status_type if it was explicitly provided
-      if (dto.status_type !== undefined) {
+      // Only update status_type if it was explicitly provided and not null
+      // If status_type is null or undefined, ignore it (keep existing)
+      if (dto.status_type) {
         // @ts-ignore
         existingStatus.status_type = dto.status_type;
       }
-      // If status_type is not provided, keep the existing status unchanged
       existingStatus.author_id = dto.author_id;
       if (dto.due_date !== undefined) {
         existingStatus.due_date = dto.due_date || null;
