@@ -162,6 +162,9 @@ export default function ProjectDetailsPage() {
   const [focusIssueId, setFocusIssueId] = useState<string | null>(null);
   const textareaRefs = useRef<Record<string, HTMLTextAreaElement | null>>({});
   const originalQuestionRefs = useRef<Record<string, string>>({});
+  const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const commandSuggestionTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const pendingCellChangeRef = useRef<{ issueId: string; columnDate: string | null; value: string } | null>(null);
 
   // Получаем сегодняшнюю дату один раз для использования везде
   const today = new Date();
@@ -752,59 +755,74 @@ export default function ProjectDetailsPage() {
   };
 
   const handleCellChange = (issueId: string, columnDate: string | null, value: string) => {
-    // Получаем сегодняшнюю дату в формате ДД.ММ.ГГГГ
-    const today = new Date();
-    const todayStr = `${String(today.getDate()).padStart(2, '0')}.${String(today.getMonth() + 1).padStart(2, '0')}.${today.getFullYear()}`;
+    // Сохраняем pending изменение
+    pendingCellChangeRef.current = { issueId, columnDate, value };
 
-    // Если это сегодня и дата представлена реальной датой, используем 'today' для хранения
-    const dateToUse = (columnDate === 'today' || columnDate === todayStr) ? 'today' : columnDate;
+    // Очищаем предыдущий debounce timer
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+    }
 
-    setIssues((prevIssues) => {
-      const updatedIssues = prevIssues.map((issue) => {
-        if (issue.id !== issueId) return issue;
+    // Устанавливаем новый debounce timer (300ms)
+    debounceTimerRef.current = setTimeout(() => {
+      const pending = pendingCellChangeRef.current;
+      if (!pending) return;
 
-        if (columnDate === null) {
-          // Store the original value on first change for this cell
-          const cellKey = `${issueId}-null`;
-          if (!originalQuestionRefs.current[cellKey]) {
-            originalQuestionRefs.current[cellKey] = issue.question;
+      const { issueId: pendingIssueId, columnDate: pendingColumnDate, value: pendingValue } = pending;
+
+      // Используем глобально вычисленную todayStr (уже вычислена выше в компоненте)
+      // Если это сегодня и дата представлена реальной датой, используем 'today' для хранения
+      const dateToUse = (pendingColumnDate === 'today' || pendingColumnDate === todayStr) ? 'today' : pendingColumnDate;
+
+      setIssues((prevIssues) => {
+        const updatedIssues = prevIssues.map((issue) => {
+          if (issue.id !== pendingIssueId) return issue;
+
+          if (pendingColumnDate === null) {
+            // Store the original value on first change for this cell
+            const cellKey = `${pendingIssueId}-null`;
+            if (!originalQuestionRefs.current[cellKey]) {
+              originalQuestionRefs.current[cellKey] = issue.question;
+            }
+            return { ...issue, question: pendingValue };
           }
-          return { ...issue, question: value };
-        }
 
-        // Проверяем, существует ли уже обновление на эту дату (ищем и по 'today' и по реальной дате)
-        const existingUpdateIndex = issue.updates.findIndex((u) => u.date === dateToUse || u.date === columnDate);
+          // Проверяем, существует ли уже обновление на эту дату (ищем и по 'today' и по реальной дате)
+          const existingUpdateIndex = issue.updates.findIndex((u) => u.date === dateToUse || u.date === pendingColumnDate);
 
-        if (existingUpdateIndex !== -1) {
-          // Обновляем существующее обновление
-          return {
-            ...issue,
-            updates: issue.updates.map((update, idx) =>
-              idx === existingUpdateIndex ? { ...update, comment: value } : update
-            ),
-          };
-        } else {
-          // Создаем новое обновление с использованием 'today' для сегодняшней даты
-          return {
-            ...issue,
-            updates: [
-              ...issue.updates,
-              {
-                date: dateToUse,
-                comment: value,
-                statusType: 'NORMAL',
-                originalComment: undefined, // Новое обновление - undefined означает, что оно новое
-              },
-            ],
-          };
-        }
+          if (existingUpdateIndex !== -1) {
+            // Обновляем существующее обновление
+            return {
+              ...issue,
+              updates: issue.updates.map((update, idx) =>
+                idx === existingUpdateIndex ? { ...update, comment: pendingValue } : update
+              ),
+            };
+          } else {
+            // Создаем новое обновление с использованием 'today' для сегодняшней даты
+            return {
+              ...issue,
+              updates: [
+                ...issue.updates,
+                {
+                  date: dateToUse,
+                  comment: pendingValue,
+                  statusType: 'NORMAL',
+                  originalComment: undefined, // Новое обновление - undefined означает, что оно новое
+                },
+              ],
+            };
+          }
+        });
+
+        // НЕ добавляем новую строку автоматически при редактировании
+        // Новая строка добавится только после успешного сохранения
+
+        return updatedIssues;
       });
 
-      // НЕ добавляем новую строку автоматически при редактировании
-      // Новая строка добавится только после успешного сохранения
-
-      return updatedIssues;
-    });
+      pendingCellChangeRef.current = null;
+    }, 300);
   };
 
   const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>, issueId: string, columnDate: string | null) => {
