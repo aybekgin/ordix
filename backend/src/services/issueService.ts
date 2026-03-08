@@ -1,10 +1,12 @@
 import { AppDataSource } from '../config/database';
 import { Issue } from '../entities/Issue';
+import { IssueProject, IssueLinkType } from '../entities/IssueProject';
 import { TaskStatusUpdate, StatusType } from '../entities/TaskStatusUpdate';
 import { CreateIssueDTO, UpdateIssueDTO, IssueResponseDTO } from '../dtos/IssueDTO';
 
 export class IssueService {
   private issueRepository = AppDataSource.getRepository(Issue);
+  private issueProjectRepository = AppDataSource.getRepository(IssueProject);
   private taskStatusRepository = AppDataSource.getRepository(TaskStatusUpdate);
 
   /**
@@ -13,7 +15,6 @@ export class IssueService {
    */
   async createIssue(dto: CreateIssueDTO): Promise<IssueResponseDTO> {
     const issue = this.issueRepository.create({
-      project_id: dto.project_id,
       name: dto.name,
       due_date: dto.due_date,
       assignee_id: dto.assignee_id || null,
@@ -22,6 +23,16 @@ export class IssueService {
     });
 
     const savedIssue = await this.issueRepository.save(issue);
+
+    // Создаем связь issue-project с типом ORIGIN
+    if (dto.project_id) {
+      const issueProject = this.issueProjectRepository.create({
+        issue_id: savedIssue.id,
+        project_id: dto.project_id,
+        link_type: IssueLinkType.ORIGIN,
+      });
+      await this.issueProjectRepository.save(issueProject);
+    }
 
     // Reload the issue to get the number assigned by the trigger
     const reloadedIssue = await this.issueRepository.findOne({
@@ -58,11 +69,12 @@ export class IssueService {
    * Получить issues проекта
    */
   async getIssuesByProject(projectId: string): Promise<IssueResponseDTO[]> {
-    const issues = await this.issueRepository.find({
+    const issueProjects = await this.issueProjectRepository.find({
       where: { project_id: projectId },
+      relations: ['issue'],
     });
 
-    return issues.map((i) => new IssueResponseDTO(i));
+    return issueProjects.map((ip) => new IssueResponseDTO(ip.issue));
   }
 
   /**
@@ -200,12 +212,14 @@ export class IssueService {
    * Получить только задачи верхнего уровня проекта (без родителей)
    */
   async getRootIssuesByProject(projectId: string): Promise<IssueResponseDTO[]> {
-    const issues = await this.issueRepository.find({
-      where: {
-        project_id: projectId,
-        parent_id: null,
-      },
+    const issueProjects = await this.issueProjectRepository.find({
+      where: { project_id: projectId },
+      relations: ['issue'],
     });
+
+    const issues = issueProjects
+      .map((ip) => ip.issue)
+      .filter((issue) => issue.parent_id === null);
 
     return issues.map((i) => new IssueResponseDTO(i));
   }
@@ -214,10 +228,12 @@ export class IssueService {
    * Получить issues проекта с их дневными обновлениями
    */
   async getIssuesByProjectWithUpdates(projectId: string): Promise<any[]> {
-    const issues = await this.issueRepository.find({
+    const issueProjects = await this.issueProjectRepository.find({
       where: { project_id: projectId },
-      relations: ['statusUpdates', 'statusUpdates.responsibles', 'statusUpdates.responsibles.user'],
+      relations: ['issue', 'issue.statusUpdates', 'issue.statusUpdates.responsibles', 'issue.statusUpdates.responsibles.user'],
     });
+
+    const issues = issueProjects.map((ip) => ip.issue);
 
     console.log(`[IssueService] Fetching issues for project ${projectId}, found ${issues.length} issues`);
 

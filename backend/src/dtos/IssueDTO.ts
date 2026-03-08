@@ -17,7 +17,6 @@ export class UpdateIssueDTO {
 
 export class IssueResponseDTO {
   id!: string;
-  project_id!: string;
   name!: string;
   due_date!: string;
   assignee_id?: string;
@@ -28,7 +27,6 @@ export class IssueResponseDTO {
 
   constructor(data: any) {
     this.id = data.id;
-    this.project_id = data.project_id;
     this.name = data.name;
     this.due_date = data.due_date;
     this.assignee_id = data.assignee_id;

@@ -3,33 +3,42 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.IssueService = void 0;
 const database_1 = require("../config/database");
 const Issue_1 = require("../entities/Issue");
+const IssueProject_1 = require("../entities/IssueProject");
 const TaskStatusUpdate_1 = require("../entities/TaskStatusUpdate");
 const IssueDTO_1 = require("../dtos/IssueDTO");
 class IssueService {
     constructor() {
         this.issueRepository = database_1.AppDataSource.getRepository(Issue_1.Issue);
+        this.issueProjectRepository = database_1.AppDataSource.getRepository(IssueProject_1.IssueProject);
         this.taskStatusRepository = database_1.AppDataSource.getRepository(TaskStatusUpdate_1.TaskStatusUpdate);
     }
     /**
      * Создать новый issue
+     * Номер автоматически генерируется триггером БД при INSERT
      */
     async createIssue(dto) {
-        // Получить максимальный номер для этого проекта
-        const lastIssue = await this.issueRepository.findOne({
-            where: { project_id: dto.project_id },
-            order: { number: 'DESC' },
-        });
-        const nextNumber = (lastIssue?.number || 0) + 1;
         const issue = this.issueRepository.create({
-            project_id: dto.project_id,
             name: dto.name,
             due_date: dto.due_date,
             assignee_id: dto.assignee_id || null,
             parent_id: dto.parent_id || null,
-            number: nextNumber,
+            // number будет установлен триггером БД, не передаём его
         });
         const savedIssue = await this.issueRepository.save(issue);
-        return new IssueDTO_1.IssueResponseDTO(savedIssue);
+        // Создаем связь issue-project с типом ORIGIN
+        if (dto.project_id) {
+            const issueProject = this.issueProjectRepository.create({
+                issue_id: savedIssue.id,
+                project_id: dto.project_id,
+                link_type: IssueProject_1.IssueLinkType.ORIGIN,
+            });
+            await this.issueProjectRepository.save(issueProject);
+        }
+        // Reload the issue to get the number assigned by the trigger
+        const reloadedIssue = await this.issueRepository.findOne({
+            where: { id: savedIssue.id },
+        });
+        return new IssueDTO_1.IssueResponseDTO(reloadedIssue || savedIssue);
     }
     /**
      * Получить все issues
@@ -54,10 +63,11 @@ class IssueService {
      * Получить issues проекта
      */
     async getIssuesByProject(projectId) {
-        const issues = await this.issueRepository.find({
+        const issueProjects = await this.issueProjectRepository.find({
             where: { project_id: projectId },
+            relations: ['issue'],
         });
-        return issues.map((i) => new IssueDTO_1.IssueResponseDTO(i));
+        return issueProjects.map((ip) => new IssueDTO_1.IssueResponseDTO(ip.issue));
     }
     /**
      * Получить issues исполнителя
@@ -177,22 +187,24 @@ class IssueService {
      * Получить только задачи верхнего уровня проекта (без родителей)
      */
     async getRootIssuesByProject(projectId) {
-        const issues = await this.issueRepository.find({
-            where: {
-                project_id: projectId,
-                parent_id: null,
-            },
+        const issueProjects = await this.issueProjectRepository.find({
+            where: { project_id: projectId },
+            relations: ['issue'],
         });
+        const issues = issueProjects
+            .map((ip) => ip.issue)
+            .filter((issue) => issue.parent_id === null);
         return issues.map((i) => new IssueDTO_1.IssueResponseDTO(i));
     }
     /**
      * Получить issues проекта с их дневными обновлениями
      */
     async getIssuesByProjectWithUpdates(projectId) {
-        const issues = await this.issueRepository.find({
+        const issueProjects = await this.issueProjectRepository.find({
             where: { project_id: projectId },
-            relations: ['statusUpdates', 'statusUpdates.responsibles', 'statusUpdates.responsibles.user'],
+            relations: ['issue', 'issue.statusUpdates', 'issue.statusUpdates.responsibles', 'issue.statusUpdates.responsibles.user'],
         });
+        const issues = issueProjects.map((ip) => ip.issue);
         console.log(`[IssueService] Fetching issues for project ${projectId}, found ${issues.length} issues`);
         // Преобразуем данные в формат для фронтенда
         return issues.map((issue) => {

@@ -10,7 +10,6 @@ exports.UpdateIssueDTO = UpdateIssueDTO;
 class IssueResponseDTO {
     constructor(data) {
         this.id = data.id;
-        this.project_id = data.project_id;
         this.name = data.name;
         this.due_date = data.due_date;
         this.assignee_id = data.assignee_id;

@@ -19,7 +19,7 @@ export declare class TaskStatusUpdate {
     author_id: string;
     comment: string;
     due_date: string | null;
-    status_type: StatusType;
+    status_type: StatusType | null;
     issue: Issue;
     author: User;
     responsibles?: TaskStatusUpdateResponsible[];

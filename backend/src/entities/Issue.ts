@@ -10,18 +10,15 @@ import {
   ManyToMany,
   JoinTable,
 } from 'typeorm';
-import { Project } from './Project';
 import { User } from './User';
 import { TaskStatusUpdate } from './TaskStatusUpdate';
 import { IssueResponsible } from './IssueResponsible';
+import { IssueProject } from './IssueProject';
 
 @Entity('issues')
 export class Issue {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
-
-  @Column({ type: 'uuid' })
-  project_id!: string;
 
   @Column({ type: 'varchar', length: 255 })
   name!: string;
@@ -37,10 +34,6 @@ export class Issue {
 
   @Column({ type: 'int', nullable: true })
   number!: number | null;
-
-  @ManyToOne(() => Project, (project) => project.issues, { eager: true })
-  @JoinColumn({ name: 'project_id' })
-  project!: Project;
 
   @ManyToOne(() => User, { eager: false })
   @JoinColumn({ name: 'assignee_id' })
@@ -58,6 +51,9 @@ export class Issue {
 
   @OneToMany(() => IssueResponsible, (responsible) => responsible.issue)
   responsibles!: IssueResponsible[];
+
+  @OneToMany(() => IssueProject, (issueProject) => issueProject.issue)
+  projectLinks!: IssueProject[];
 
   @CreateDateColumn()
   created_at!: Date;

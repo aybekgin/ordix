@@ -12,7 +12,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.Project = void 0;
 const typeorm_1 = require("typeorm");
 const User_1 = require("./User");
-const Issue_1 = require("./Issue");
+const IssueProject_1 = require("./IssueProject");
 let Project = class Project {
 };
 exports.Project = Project;
@@ -55,9 +55,9 @@ __decorate([
     __metadata("design:type", Array)
 ], Project.prototype, "children", void 0);
 __decorate([
-    (0, typeorm_1.OneToMany)(() => Issue_1.Issue, (issue) => issue.project),
+    (0, typeorm_1.OneToMany)(() => IssueProject_1.IssueProject, (issueProject) => issueProject.project),
     __metadata("design:type", Array)
-], Project.prototype, "issues", void 0);
+], Project.prototype, "issueLinks", void 0);
 __decorate([
     (0, typeorm_1.CreateDateColumn)(),
     __metadata("design:type", Date)

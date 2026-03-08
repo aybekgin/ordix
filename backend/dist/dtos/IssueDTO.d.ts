@@ -15,7 +15,6 @@ export declare class UpdateIssueDTO {
 }
 export declare class IssueResponseDTO {
     id: string;
-    project_id: string;
     name: string;
     due_date: string;
     assignee_id?: string;

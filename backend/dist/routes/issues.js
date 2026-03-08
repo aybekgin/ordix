@@ -66,6 +66,38 @@ router.get('/:id', async (req, res) => {
     }
 });
 /**
+ * GET /api/issues/:id/hierarchy
+ * Получить задачу со всей её иерархией (рекурсивно)
+ */
+router.get('/:id/hierarchy', async (req, res) => {
+    try {
+        const { id } = req.params;
+        const issue = await issueService.getIssueWithHierarchy(id);
+        if (!issue) {
+            res.status(404).json({ error: 'Issue not found' });
+            return;
+        }
+        res.json(issue);
+    }
+    catch (error) {
+        res.status(500).json({ error: error.message || 'Failed to fetch issue hierarchy' });
+    }
+});
+/**
+ * GET /api/issues/:parentId/children
+ * Получить все вложенные задачи по ID родителя
+ */
+router.get('/:parentId/children', async (req, res) => {
+    try {
+        const { parentId } = req.params;
+        const issues = await issueService.getChildrenIssues(parentId);
+        res.json(issues);
+    }
+    catch (error) {
+        res.status(500).json({ error: error.message || 'Failed to fetch child issues' });
+    }
+});
+/**
  * GET /api/issues/project/:projectId/with-updates
  * Получить issues проекта с их дневными обновлениями
  */
@@ -127,38 +159,6 @@ router.put('/:id', async (req, res) => {
     }
     catch (error) {
         res.status(500).json({ error: error.message || 'Failed to update issue' });
-    }
-});
-/**
- * GET /api/issues/:id/hierarchy
- * Получить задачу со всей её иерархией (рекурсивно)
- */
-router.get('/:id/hierarchy', async (req, res) => {
-    try {
-        const { id } = req.params;
-        const issue = await issueService.getIssueWithHierarchy(id);
-        if (!issue) {
-            res.status(404).json({ error: 'Issue not found' });
-            return;
-        }
-        res.json(issue);
-    }
-    catch (error) {
-        res.status(500).json({ error: error.message || 'Failed to fetch issue hierarchy' });
-    }
-});
-/**
- * GET /api/issues/:parentId/children
- * Получить все вложенные задачи по ID родителя
- */
-router.get('/:parentId/children', async (req, res) => {
-    try {
-        const { parentId } = req.params;
-        const issues = await issueService.getChildrenIssues(parentId);
-        res.json(issues);
-    }
-    catch (error) {
-        res.status(500).json({ error: error.message || 'Failed to fetch child issues' });
     }
 });
 /**

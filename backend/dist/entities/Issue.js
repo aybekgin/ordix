@@ -11,10 +11,10 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Issue = void 0;
 const typeorm_1 = require("typeorm");
-const Project_1 = require("./Project");
 const User_1 = require("./User");
 const TaskStatusUpdate_1 = require("./TaskStatusUpdate");
 const IssueResponsible_1 = require("./IssueResponsible");
+const IssueProject_1 = require("./IssueProject");
 let Issue = class Issue {
 };
 exports.Issue = Issue;
@@ -22,10 +22,6 @@ __decorate([
     (0, typeorm_1.PrimaryGeneratedColumn)('uuid'),
     __metadata("design:type", String)
 ], Issue.prototype, "id", void 0);
-__decorate([
-    (0, typeorm_1.Column)({ type: 'uuid' }),
-    __metadata("design:type", String)
-], Issue.prototype, "project_id", void 0);
 __decorate([
     (0, typeorm_1.Column)({ type: 'varchar', length: 255 }),
     __metadata("design:type", String)
@@ -46,11 +42,6 @@ __decorate([
     (0, typeorm_1.Column)({ type: 'int', nullable: true }),
     __metadata("design:type", Number)
 ], Issue.prototype, "number", void 0);
-__decorate([
-    (0, typeorm_1.ManyToOne)(() => Project_1.Project, (project) => project.issues, { eager: true }),
-    (0, typeorm_1.JoinColumn)({ name: 'project_id' }),
-    __metadata("design:type", Project_1.Project)
-], Issue.prototype, "project", void 0);
 __decorate([
     (0, typeorm_1.ManyToOne)(() => User_1.User, { eager: false }),
     (0, typeorm_1.JoinColumn)({ name: 'assignee_id' }),
@@ -73,6 +64,10 @@ __decorate([
     (0, typeorm_1.OneToMany)(() => IssueResponsible_1.IssueResponsible, (responsible) => responsible.issue),
     __metadata("design:type", Array)
 ], Issue.prototype, "responsibles", void 0);
+__decorate([
+    (0, typeorm_1.OneToMany)(() => IssueProject_1.IssueProject, (issueProject) => issueProject.issue),
+    __metadata("design:type", Array)
+], Issue.prototype, "projectLinks", void 0);
 __decorate([
     (0, typeorm_1.CreateDateColumn)(),
     __metadata("design:type", Date)

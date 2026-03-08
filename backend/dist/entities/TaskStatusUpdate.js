@@ -51,7 +51,7 @@ __decorate([
     __metadata("design:type", String)
 ], TaskStatusUpdate.prototype, "due_date", void 0);
 __decorate([
-    (0, typeorm_1.Column)({ type: 'enum', enum: StatusType }),
+    (0, typeorm_1.Column)({ type: 'enum', enum: StatusType, nullable: true }),
     __metadata("design:type", String)
 ], TaskStatusUpdate.prototype, "status_type", void 0);
 __decorate([

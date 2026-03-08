@@ -1,5 +1,5 @@
 import { User } from './User';
-import { Issue } from './Issue';
+import { IssueProject } from './IssueProject';
 export declare class Project {
     id: string;
     name: string;
@@ -10,7 +10,7 @@ export declare class Project {
     manager: User;
     parent: Project | null;
     children: Project[];
-    issues: Issue[];
+    issueLinks: IssueProject[];
     created_at: Date;
     updated_at: Date;
 }

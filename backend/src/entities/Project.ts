@@ -9,7 +9,7 @@ import {
   JoinColumn,
 } from 'typeorm';
 import { User } from './User';
-import { Issue } from './Issue';
+import { IssueProject } from './IssueProject';
 
 @Entity('projects')
 export class Project {
@@ -42,8 +42,8 @@ export class Project {
   @OneToMany(() => Project, (project) => project.parent)
   children!: Project[];
 
-  @OneToMany(() => Issue, (issue) => issue.project)
-  issues!: Issue[];
+  @OneToMany(() => IssueProject, (issueProject) => issueProject.project)
+  issueLinks!: IssueProject[];
 
   @CreateDateColumn()
   created_at!: Date;

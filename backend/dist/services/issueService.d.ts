@@ -1,9 +1,11 @@
 import { CreateIssueDTO, UpdateIssueDTO, IssueResponseDTO } from '../dtos/IssueDTO';
 export declare class IssueService {
     private issueRepository;
+    private issueProjectRepository;
     private taskStatusRepository;
     /**
      * Создать новый issue
+     * Номер автоматически генерируется триггером БД при INSERT
      */
     createIssue(dto: CreateIssueDTO): Promise<IssueResponseDTO>;
     /**

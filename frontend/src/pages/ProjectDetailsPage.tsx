@@ -30,6 +30,7 @@ interface Issue {
   parent_id?: string | null; // ID родительской задачи для подзадач
   isTemporary?: boolean; // Флаг для отслеживания новых issue (не сохранены)
   isNew?: boolean; // Флаг для отслеживания недавно созданных issue (сохранены, но новые)
+  parentIssueId?: string | null; // ID issue, после которого была добавлена эта временная строка
 }
 
 interface ColumnHeader {
@@ -158,6 +159,7 @@ export default function ProjectDetailsPage() {
   const [showAddIssueRow, setShowAddIssueRow] = useState(false);
   const [hoverTableHeader, setHoverTableHeader] = useState(false);
   const [hoverButton, setHoverButton] = useState(false);
+  const [focusIssueId, setFocusIssueId] = useState<string | null>(null);
   const textareaRefs = useRef<Record<string, HTMLTextAreaElement | null>>({});
   const originalQuestionRefs = useRef<Record<string, string>>({});
 
@@ -191,6 +193,23 @@ export default function ProjectDetailsPage() {
       document.removeEventListener('mousedown', handleClickOutside);
     };
   }, [statusMenuCellKey]);
+
+  // Устанавливаем фокус на поле "Вопрос" новой задачи
+  useEffect(() => {
+    if (focusIssueId) {
+      const cellKey = `${focusIssueId}-null`;
+      const textarea = textareaRefs.current[cellKey];
+      if (textarea) {
+        textarea.focus();
+        // Переместить курсор в конец текста
+        setTimeout(() => {
+          textarea.selectionStart = textarea.value.length;
+          textarea.selectionEnd = textarea.value.length;
+        }, 0);
+      }
+      setFocusIssueId(null);
+    }
+  }, [focusIssueId]);
 
   // Загрузим данные с бэкенда при монтировании
   useEffect(() => {
@@ -987,17 +1006,18 @@ export default function ProjectDetailsPage() {
 
           // Сохраняем оригинальное значение вопроса для новосозданного issue с его новым ID
           const newIssueId = response.data.issue.id;
+          const newIssueNumber = response.data.issue.number; // Получаем номер вопроса из ответа
           // Удаляем старый ref с временным ID
           delete originalQuestionRefs.current[`${issueId}-null`];
           delete textareaRefs.current[`${issueId}-null`];
           // Сохраняем новый ref с реальным ID
           originalQuestionRefs.current[`${newIssueId}-null`] = textareaValue.trim();
 
-          // Обновляем ID в локальном состоянии, убираем isTemporary и добавляем isNew
+          // Обновляем ID в локальном состоянии, убираем isTemporary и добавляем isNew, и сохраняем номер
           setIssues((prevIssues) => {
             const updatedIssues = prevIssues.map((i) => {
               if (i.id === issueId) {
-                return { ...i, id: newIssueId, isTemporary: false, isNew: true };
+                return { ...i, id: newIssueId, number: newIssueNumber, isTemporary: false, isNew: true };
               }
               return i;
             });
@@ -1434,18 +1454,6 @@ export default function ProjectDetailsPage() {
 
         {/* Строки с данными */}
         {[...issues]
-          .sort((a, b) => {
-            // Временные задачи (не сохранены) - в начало
-            if (a.isTemporary && !b.isTemporary) return -1;
-            if (!a.isTemporary && b.isTemporary) return 1;
-
-            // Новые созданные задачи (isNew) - после временных, но в начало
-            if (a.isNew && !b.isNew) return -1;
-            if (!a.isNew && b.isNew) return 1;
-
-            // Остальные в обратном порядке (новые сверху)
-            return issues.indexOf(b) - issues.indexOf(a);
-          })
           .map((issue, issueIndex, sortedIssues) => {
             const lastStatus = getLastCommentStatus(issue);
             const issueBackgroundColor = getStatusColor(lastStatus);
@@ -1569,6 +1577,43 @@ export default function ProjectDetailsPage() {
                     }}
                     onPaste={(e) => {
                       handlePaste(e, issue.id, null);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Escape') {
+                        e.currentTarget.blur();
+                      }
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        const currentValue = e.currentTarget.value.trim();
+
+                        if (currentValue) {
+                          // Если есть текст - сохраняем и добавляем новую строку
+                          const newEmptyIssue = {
+                            id: Math.random().toString(36).substr(2, 9),
+                            question: '',
+                            updates: [],
+                            isTemporary: true,
+                            parentIssueId: issue.id, // Сохраняем ID текущей задачи
+                          };
+
+                          setIssues((prevIssues) => {
+                            // Вставляем новую строку прямо после текущей
+                            const currentIndex = prevIssues.findIndex(i => i.id === issue.id);
+                            if (currentIndex !== -1) {
+                              const updated = [...prevIssues];
+                              updated.splice(currentIndex + 1, 0, newEmptyIssue);
+                              return updated;
+                            }
+                            return prevIssues;
+                          });
+
+                          // Устанавливаем фокус на новую задачу
+                          setFocusIssueId(newEmptyIssue.id);
+                        } else {
+                          // Если поле пусто - просто теряем фокус
+                          e.currentTarget.blur();
+                        }
+                      }
                     }}
                     autoSize={{ minRows: 1 }}
                     style={{
