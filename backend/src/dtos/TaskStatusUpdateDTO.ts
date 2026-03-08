@@ -15,7 +15,7 @@ export class CreateTaskStatusUpdateDTO {
   issue_id!: string;
   author_id!: string;
   comment!: string;
-  status_type!: StatusTypeDTO;
+  status_type?: StatusTypeDTO; // опциональный статус - оставляется без изменения если не предоставлен
   date?: string; // опциональная дата в формате ДД.ММ.ГГГГ
   responsible_id?: string; // опциональный ID ответственного
   due_date?: string | null; // опциональный срок в формате YYYY-MM-DD
