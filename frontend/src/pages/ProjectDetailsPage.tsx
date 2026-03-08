@@ -156,6 +156,8 @@ export default function ProjectDetailsPage() {
   const [selectedResponsibleIndex, setSelectedResponsibleIndex] = useState<number>(-1);
   const [statusMenuCellKey, setStatusMenuCellKey] = useState<string | null>(null);
   const [showAddIssueRow, setShowAddIssueRow] = useState(false);
+  const [hoverTableHeader, setHoverTableHeader] = useState(false);
+  const [hoverButton, setHoverButton] = useState(false);
   const textareaRefs = useRef<Record<string, HTMLTextAreaElement | null>>({});
   const originalQuestionRefs = useRef<Record<string, string>>({});
 
@@ -1262,9 +1264,13 @@ export default function ProjectDetailsPage() {
       {/* Сетка */}
       <div style={{ flex: 1, overflow: 'auto', padding: '16px', display: 'flex', flexDirection: 'column', backgroundColor: '#fff' }}>
         {/* Таблица с скругленными углами */}
-        <div style={{ borderRadius: '8px', overflow: 'hidden' }}>
+        <div style={{ position: 'relative' }}>
         {/* Заголовки столбцов */}
-        <div style={{ display: 'flex', marginBottom: '0', position: 'sticky', top: 0, zIndex: 10, backgroundColor: '#fff' }}>
+        <div
+          style={{ display: 'flex', marginBottom: '0', position: 'sticky', top: 0, zIndex: 10, backgroundColor: '#fff' }}
+          onMouseEnter={() => setHoverTableHeader(true)}
+          onMouseLeave={() => setHoverTableHeader(false)}
+        >
           {/* Колонка с кодом задачи */}
           {!hiddenColumns.has('code') && (
             <div
@@ -1284,13 +1290,14 @@ export default function ProjectDetailsPage() {
                 left: 0,
                 zIndex: 11,
                 fontSize: '12px',
+                borderTopLeftRadius: '8px',
               }}
             >
               <span>№</span>
             </div>
           )}
 
-          {/* Колонка "Вопрос" с кнопкой плюс */}
+          {/* Колонка "Вопрос" */}
           <div
             style={{
               ...(hiddenColumns.has('last') && hiddenColumns.has('today')
@@ -1309,49 +1316,11 @@ export default function ProjectDetailsPage() {
               position: 'sticky',
               left: hiddenColumns.has('code') ? 0 : `${codeColumnWidth}px`,
               zIndex: 11,
+              borderTopLeftRadius: hiddenColumns.has('code') ? '8px' : '0px',
             }}
           >
             <span>Вопрос {projectName && `${projectName}`}</span>
             <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
-              <Button
-                type="text"
-                size="small"
-                icon={<PlusOutlined />}
-                onClick={() => {
-                  if (!showAddIssueRow) {
-                    // Добавляем пустую строку для добавления нового вопроса
-                    setIssues((prevIssues) => {
-                      const newEmptyIssue = {
-                        id: Math.random().toString(36).substr(2, 9),
-                        question: '',
-                        updates: [],
-                        isTemporary: true,
-                      };
-                      return [newEmptyIssue, ...prevIssues];
-                    });
-                    setShowAddIssueRow(true);
-                    // Устанавливаем фокус на новую строку после её добавления
-                    setTimeout(() => {
-                      // Найдем новый input и установим фокус
-                      const textareas = document.querySelectorAll('textarea');
-                      if (textareas.length > 0) {
-                        (textareas[0] as HTMLTextAreaElement).focus();
-                      }
-                    }, 100);
-                  } else {
-                    // Скрываем строку добавления
-                    setIssues((prevIssues) => prevIssues.filter((i) => !i.isTemporary));
-                    setShowAddIssueRow(false);
-                  }
-                }}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  cursor: 'pointer',
-                }}
-                title={showAddIssueRow ? 'Скрыть строку добавления' : 'Добавить новый вопрос'}
-              />
               {projectId && <ColumnVisibilityMenu projectId={projectId} columns={projectColumns} hiddenColumns={hiddenColumns} onToggleVisibility={handleToggleColumnVisibility} />}
             </div>
           </div>
@@ -1389,6 +1358,7 @@ export default function ProjectDetailsPage() {
                   padding: '8px',
                   textAlign: 'center',
                   position: 'relative',
+                  borderTopRightRadius: isLastColumn ? '8px' : '0px',
                 }}
               >
                 {header.label}
@@ -1396,6 +1366,70 @@ export default function ProjectDetailsPage() {
             );
           })}
 
+        </div>
+
+        {/* Кнопка плюс в нижнем левом углу (пересечение заголовков и первой ячейки) */}
+        <div
+          style={{
+            position: 'absolute',
+            top: '70px',
+            left: hiddenColumns.has('code') ? '0px' : `${codeColumnWidth / 2 + 50}px`,
+            transform: 'translate(-50%, -50%)',
+            zIndex: 100,
+            pointerEvents: 'auto',
+            transition: 'opacity 0.2s ease',
+            opacity: hoverTableHeader || hoverButton ? 1 : 0.45,
+          }}
+          onMouseEnter={() => setHoverButton(true)}
+          onMouseLeave={() => setHoverButton(false)}
+        >
+          <Button
+            type="text"
+            shape="circle"
+            size="large"
+            icon={showAddIssueRow ? <DeleteOutlined /> : <PlusOutlined />}
+            onClick={() => {
+              if (!showAddIssueRow) {
+                // Добавляем пустую строку для добавления нового вопроса
+                setIssues((prevIssues) => {
+                  const newEmptyIssue = {
+                    id: Math.random().toString(36).substr(2, 9),
+                    question: '',
+                    updates: [],
+                    isTemporary: true,
+                  };
+                  return [newEmptyIssue, ...prevIssues];
+                });
+                setShowAddIssueRow(true);
+                // Устанавливаем фокус на новую строку после её добавления
+                setTimeout(() => {
+                  // Найдем новый input и установим фокус
+                  const textareas = document.querySelectorAll('textarea');
+                  if (textareas.length > 0) {
+                    (textareas[0] as HTMLTextAreaElement).focus();
+                  }
+                }, 100);
+              } else {
+                // Скрываем строку добавления
+                setIssues((prevIssues) => prevIssues.filter((i) => !i.isTemporary));
+                setShowAddIssueRow(false);
+              }
+            }}
+            title={showAddIssueRow ? 'Скрыть строку добавления' : 'Добавить новый вопрос'}
+            style={{
+              backgroundColor: 'rgb(38 151 255 / 77%)',
+              color: 'rgb(255 255 255)',
+              fontSize: '18px',
+              width: '40px',
+              height: '40px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              borderRadius: '50%',
+              transition: 'all 0.3s ease',
+              transform: 'scale(0.85)',
+            }}
+          />
         </div>
 
         {/* Строки с данными */}
@@ -1420,12 +1454,21 @@ export default function ProjectDetailsPage() {
             const nextIssueIsSubtask = !isLastIssue && sortedIssues[issueIndex + 1].parent_id;
             const prevIssueIsSubtask = issueIndex > 0 && sortedIssues[issueIndex - 1].parent_id;
 
+            const isFirstRow = issueIndex === 0;
+
             return (
-          <div key={issue.id} style={{
-            display: 'flex',
-            borderBottom: isLastIssue || nextIssueIsSubtask ? 'none' : '1px solid #d9d9d9',
-            position: 'relative',
-          }}>
+          <div
+            key={issue.id}
+            style={{
+              display: 'flex',
+              borderBottom: isLastIssue || nextIssueIsSubtask ? 'none' : '1px solid #d9d9d9',
+              position: 'relative',
+            }}
+            {...(isFirstRow && {
+              onMouseEnter: () => setHoverTableHeader(true),
+              onMouseLeave: () => setHoverTableHeader(false),
+            })}
+          >
             {/* Дополнительная ячейка для подзадач */}
             {issue.parent_id && (
               <div
