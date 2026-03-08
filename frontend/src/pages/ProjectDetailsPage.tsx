@@ -23,9 +23,11 @@ interface DailyUpdate {
 
 interface Issue {
   id: string;
+  number?: number | null; // Номер задачи в проекте
   question: string;
   updates: DailyUpdate[];
   due_date?: string; // YYYY-MM-DD format
+  parent_id?: string | null; // ID родительской задачи для подзадач
   isTemporary?: boolean; // Флаг для отслеживания новых issue (не сохранены)
   isNew?: boolean; // Флаг для отслеживания недавно созданных issue (сохранены, но новые)
 }
@@ -136,6 +138,7 @@ export default function ProjectDetailsPage() {
 
   const [issues, setIssues] = useState<Issue[]>(MOCK_DATA);
   const [projectName, setProjectName] = useState<string>('');
+  const [projectCode, setProjectCode] = useState<string>('');
   const [projectPath, setProjectPath] = useState<Array<{ id: string; name: string }>>([]);
   const [loading, setLoading] = useState(true);
   const [showAutocomplete, setShowAutocomplete] = useState(false);
@@ -152,6 +155,7 @@ export default function ProjectDetailsPage() {
   const [hoveredCellKey, setHoveredCellKey] = useState<string | null>(null);
   const [selectedResponsibleIndex, setSelectedResponsibleIndex] = useState<number>(-1);
   const [statusMenuCellKey, setStatusMenuCellKey] = useState<string | null>(null);
+  const [showAddIssueRow, setShowAddIssueRow] = useState(false);
   const textareaRefs = useRef<Record<string, HTMLTextAreaElement | null>>({});
   const originalQuestionRefs = useRef<Record<string, string>>({});
 
@@ -192,9 +196,10 @@ export default function ProjectDetailsPage() {
       try {
         setLoading(true);
         if (projectId) {
-          // Fetch project details to get the project name
+          // Fetch project details to get the project name and code
           const projectResponse = await projectAPI.getById(projectId);
           setProjectName(projectResponse.data.name || '');
+          setProjectCode(projectResponse.data.code || '');
 
           // Fetch project path (breadcrumb)
           try {
@@ -217,8 +222,10 @@ export default function ProjectDetailsPage() {
           // Преобразуем данные в нужный формат
           let transformedIssues = data.map((issue: any) => ({
             id: issue.id,
+            number: issue.number, // Номер задачи для отображения в коде
             question: issue.question,
             due_date: issue.due_date,
+            parent_id: issue.parent_id, // Добавляем parent_id для отличия подзадач
             updates: issue.updates.map((update: any) => ({
               id: update.id, // Сохраняем ID обновления для последующих операций
               date: update.date,
@@ -229,23 +236,7 @@ export default function ProjectDetailsPage() {
             })),
           }));
 
-          // Если нет данных, создаем пустую строку
-          if (transformedIssues.length === 0) {
-            transformedIssues = [{
-              id: Math.random().toString(36).substr(2, 9),
-              question: '',
-              updates: [],
-              isTemporary: true,
-            }];
-          } else {
-            // Всегда добавляем пустую строку в конец
-            transformedIssues.push({
-              id: Math.random().toString(36).substr(2, 9),
-              question: '',
-              updates: [],
-              isTemporary: true,
-            });
-          }
+          // Не добавляем пустую строку по умолчанию - она будет показана только при нажатии кнопки плюс
 
           setIssues(transformedIssues);
 
@@ -305,8 +296,19 @@ export default function ProjectDetailsPage() {
     }
   };
 
-  const getCellValue = (issue: Issue, columnDate: string | null): string => {
+  const getCellValue = (issue: Issue, columnDate: string | null): string | React.ReactNode => {
     if (columnDate === null) {
+      // Добавляем визуальный индикатор для подзадач
+      if (issue.parent_id) {
+        return (
+          <span style={{ paddingLeft: '20px', position: 'relative' }}>
+            <span style={{ position: 'absolute', left: 0, color: '#999', fontSize: '12px' }}>
+              └─
+            </span>
+            {issue.question}
+          </span>
+        );
+      }
       return issue.question;
     }
 
@@ -854,7 +856,6 @@ export default function ProjectDetailsPage() {
           });
         });
 
-        // Убеждаемся, что в конце есть пустая строка
         // НЕ добавляем новую строку после paste
         // Новая строка добавится только после успешного сохранения вопроса через handleCellBlur
         return updatedIssues;
@@ -991,7 +992,6 @@ export default function ProjectDetailsPage() {
           originalQuestionRefs.current[`${newIssueId}-null`] = textareaValue.trim();
 
           // Обновляем ID в локальном состоянии, убираем isTemporary и добавляем isNew
-          // Затем добавляем новую пустую строку
           setIssues((prevIssues) => {
             const updatedIssues = prevIssues.map((i) => {
               if (i.id === issueId) {
@@ -1000,16 +1000,11 @@ export default function ProjectDetailsPage() {
               return i;
             });
 
-            // Добавляем новую пустую строку для следующего вопроса
-            updatedIssues.push({
-              id: Math.random().toString(36).substr(2, 9),
-              question: '',
-              updates: [],
-              isTemporary: true,
-            });
-
             return updatedIssues;
           });
+
+          // Скрываем строку добавления после успешного создания
+          setShowAddIssueRow(false);
 
           // Устанавливаем фокус на textarea "Сегодня" для только что созданного issue
           setTimeout(() => {
@@ -1098,6 +1093,10 @@ export default function ProjectDetailsPage() {
           // Clear the stored original value if no change was made
           delete originalQuestionRefs.current[cellKey];
         }
+      } else if (isNewIssue && !textareaValue.trim()) {
+        // Это временная пустая строка для добавления - удаляем её если ничего не было написано
+        setIssues((prevIssues) => prevIssues.filter((i) => i.id !== issueId));
+        setShowAddIssueRow(false);
       }
       return; // Вопросы обновляются отдельно
     } else {
@@ -1240,6 +1239,7 @@ export default function ProjectDetailsPage() {
 
   const cellWidth = 450;
   const questionColumnWidth = 525;
+  const codeColumnWidth = 100;
 
   // Функция для получения ширины колонки в зависимости от типа
   const getColumnWidth = (date: string | null): number => {
@@ -1265,10 +1265,38 @@ export default function ProjectDetailsPage() {
         <div style={{ borderRadius: '8px', overflow: 'hidden' }}>
         {/* Заголовки столбцов */}
         <div style={{ display: 'flex', marginBottom: '0', position: 'sticky', top: 0, zIndex: 10, backgroundColor: '#fff' }}>
-          {/* Пустая ячейка для выравнивания */}
+          {/* Колонка с кодом задачи */}
+          {!hiddenColumns.has('code') && (
+            <div
+              style={{
+                width: `${codeColumnWidth}px`,
+                height: '70px',
+                borderRight: '1px solid #d9d9d9',
+                borderBottom: '1px solid #d9d9d9',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontWeight: 'bold',
+                backgroundColor: '#f0f2f5',
+                flexShrink: 0,
+                padding: '8px',
+                position: 'sticky',
+                left: 0,
+                zIndex: 11,
+                fontSize: '12px',
+              }}
+            >
+              <span>№</span>
+            </div>
+          )}
+
+          {/* Колонка "Вопрос" с кнопкой плюс */}
           <div
             style={{
-              width: `${questionColumnWidth}px`,
+              ...(hiddenColumns.has('last') && hiddenColumns.has('today')
+                ? { flex: 1, minWidth: 0 }
+                : { width: `${questionColumnWidth}px`, flexShrink: 0 }
+              ),
               height: '70px',
               borderRight: '1px solid #d9d9d9',
               borderBottom: '1px solid #d9d9d9',
@@ -1277,15 +1305,53 @@ export default function ProjectDetailsPage() {
               justifyContent: 'space-between',
               fontWeight: 'bold',
               backgroundColor: '#f0f2f5',
-              flexShrink: 0,
               padding: '8px',
               position: 'sticky',
-              left: 0,
+              left: hiddenColumns.has('code') ? 0 : `${codeColumnWidth}px`,
               zIndex: 11,
             }}
           >
             <span>Вопрос {projectName && `${projectName}`}</span>
             <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
+              <Button
+                type="text"
+                size="small"
+                icon={<PlusOutlined />}
+                onClick={() => {
+                  if (!showAddIssueRow) {
+                    // Добавляем пустую строку для добавления нового вопроса
+                    setIssues((prevIssues) => {
+                      const newEmptyIssue = {
+                        id: Math.random().toString(36).substr(2, 9),
+                        question: '',
+                        updates: [],
+                        isTemporary: true,
+                      };
+                      return [newEmptyIssue, ...prevIssues];
+                    });
+                    setShowAddIssueRow(true);
+                    // Устанавливаем фокус на новую строку после её добавления
+                    setTimeout(() => {
+                      // Найдем новый input и установим фокус
+                      const textareas = document.querySelectorAll('textarea');
+                      if (textareas.length > 0) {
+                        (textareas[0] as HTMLTextAreaElement).focus();
+                      }
+                    }, 100);
+                  } else {
+                    // Скрываем строку добавления
+                    setIssues((prevIssues) => prevIssues.filter((i) => !i.isTemporary));
+                    setShowAddIssueRow(false);
+                  }
+                }}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                }}
+                title={showAddIssueRow ? 'Скрыть строку добавления' : 'Добавить новый вопрос'}
+              />
               {projectId && <ColumnVisibilityMenu projectId={projectId} columns={projectColumns} hiddenColumns={hiddenColumns} onToggleVisibility={handleToggleColumnVisibility} />}
             </div>
           </div>
@@ -1294,6 +1360,10 @@ export default function ProjectDetailsPage() {
           {columnHeaders.slice(1).map((header, index, visibleHeaders) => {
             // Скрываем колонку "Предыдущие комментарии" если она скрыта
             if (header.date === 'last' && hiddenColumns.has('last')) {
+              return null;
+            }
+            // Скрываем колонку "Сегодня" если она скрыта
+            if (header.date === 'today' && hiddenColumns.has('today')) {
               return null;
             }
 
@@ -1347,23 +1417,82 @@ export default function ProjectDetailsPage() {
             const issueBackgroundColor = getStatusColor(lastStatus);
             const issueBorderColor = getStatusBorderColor(lastStatus);
             const isLastIssue = issueIndex === sortedIssues.length - 1;
+            const nextIssueIsSubtask = !isLastIssue && sortedIssues[issueIndex + 1].parent_id;
+            const prevIssueIsSubtask = issueIndex > 0 && sortedIssues[issueIndex - 1].parent_id;
 
             return (
-          <div key={issue.id} style={{ display: 'flex', borderBottom: isLastIssue ? 'none' : '1px solid #d9d9d9' }}>
+          <div key={issue.id} style={{
+            display: 'flex',
+            borderBottom: isLastIssue || nextIssueIsSubtask ? 'none' : '1px solid #d9d9d9',
+            position: 'relative',
+          }}>
+            {/* Дополнительная ячейка для подзадач */}
+            {issue.parent_id && (
+              <div
+                style={{
+                  width: '30px',
+                  borderRight: '1px solid #d9d9d9',
+                  borderLeft: 'none',
+                  borderTop: 'none',
+                  borderBottom: 'none',
+                  backgroundColor: '#fff',
+                  flexShrink: 0,
+                  position: 'sticky',
+                  left: 0,
+                  zIndex: 9,
+                }}
+              />
+            )}
+
+            {/* Столбец с кодом задачи */}
+            {!hiddenColumns.has('code') && (
+              <div
+                style={{
+                  width: `${codeColumnWidth}px`,
+                  borderRight: '1px solid #d9d9d9',
+                  borderTop: issue.parent_id ? '1px solid #d9d9d9' : 'none',
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  justifyContent: 'center',
+                  padding: '8px',
+                  paddingTop: '16px',
+                  flexShrink: 0,
+                  backgroundColor: '#fff',
+                  position: 'sticky',
+                  left: issue.parent_id ? '30px' : 0,
+                  zIndex: 9,
+                  fontSize: '16px',
+                  fontWeight: '400',
+                  color: '#000',
+                  textAlign: 'center',
+                }}
+              >
+                {projectCode && issue.number ? `${projectCode}-${issue.number}` : ''}
+              </div>
+            )}
+
             {/* Столбец "Вопрос" */}
             <div
               style={{
-                width: `${questionColumnWidth}px`,
+                ...(hiddenColumns.has('last') && hiddenColumns.has('today')
+                  ? { flex: 1, minWidth: 0 }
+                  : {
+                      width: issue.parent_id ? `${questionColumnWidth - 30}px` : `${questionColumnWidth}px`,
+                      flexShrink: 0,
+                    }
+                ),
                 borderRight: '1px solid #d9d9d9',
+                borderTop: issue.parent_id ? '1px solid #d9d9d9' : 'none',
                 display: 'flex',
                 alignItems: 'flex-start',
                 padding: '8px',
-                flexShrink: 0,
                 backgroundColor: '#fff',
                 cursor: 'text',
-                borderLeft: 'none',
+                borderLeft: !issue.parent_id ? 'none' : 'none',
                 position: 'sticky',
-                left: 0,
+                left: hiddenColumns.has('code')
+                  ? (issue.parent_id ? '30px' : 0)
+                  : (issue.parent_id ? `${codeColumnWidth + 30}px` : `${codeColumnWidth}px`),
                 zIndex: 9,
               }}
               onClick={(e) => {
@@ -1373,82 +1502,86 @@ export default function ProjectDetailsPage() {
             >
               <div style={{ display: 'flex', width: '100%', gap: '8px', alignItems: 'flex-start' }}>
                 <div style={{ flex: 1 }}>
-              <Input.TextArea
-                ref={(el) => {
-                  if (el) {
-                    const textareaEl = el?.resizableTextArea?.textArea || null;
-                    if (textareaEl) {
-                      textareaRefs.current[`${issue.id}-null`] = textareaEl;
-                      // Сохраняем привязку между textarea и issue.id
-                      (textareaEl as any).__issueId = issue.id;
-                    }
-                  }
-                }}
-                value={issue.question}
-                placeholder="Добавить вопрос"
-                onChange={(e) => {
-                  // Получаем ID из ссылки на textarea, если доступна
-                  let issueId = issue.id;
-                  if ((e.target as any).__issueId) {
-                    issueId = (e.target as any).__issueId;
-                  }
-                  console.log('TextField onChange:', { issueId, issueQuestion: issue.question, newValue: e.target.value });
-                  handleCellChange(issueId, null, e.target.value);
-                }}
-                onPaste={(e) => {
-                  handlePaste(e, issue.id, null);
-                }}
-                autoSize={{ minRows: 1 }}
+                  <Input.TextArea
+                    ref={(el) => {
+                      if (el) {
+                        const textareaEl = el?.resizableTextArea?.textArea || null;
+                        if (textareaEl) {
+                          textareaRefs.current[`${issue.id}-null`] = textareaEl;
+                          // Сохраняем привязку между textarea и issue.id
+                          (textareaEl as any).__issueId = issue.id;
+                        }
+                      }
+                    }}
+                    value={issue.question}
+                    placeholder="Добавить вопрос"
+                    onChange={(e) => {
+                      // Получаем ID из ссылки на textarea, если доступна
+                      let issueId = issue.id;
+                      if ((e.target as any).__issueId) {
+                        issueId = (e.target as any).__issueId;
+                      }
+                      console.log('TextField onChange:', { issueId, issueQuestion: issue.question, newValue: e.target.value });
+                      handleCellChange(issueId, null, e.target.value);
+                    }}
+                    onPaste={(e) => {
+                      handlePaste(e, issue.id, null);
+                    }}
+                    autoSize={{ minRows: 1 }}
+                    style={{
+                      border: 'none',
+                      outline: 'none',
+                      width: '100%',
+                      padding: '8px',
+                      fontSize: '16px',
+                      resize: 'none',
+                      backgroundColor: 'transparent',
+                      lineHeight: '1.5',
+                    }}
+                    onFocus={(e) => {
+                      e.target.style.outline = 'none';
+                      e.target.style.boxShadow = 'none';
+                      // Move cursor to end of text
+                      setTimeout(() => {
+                        e.target.selectionStart = e.target.value.length;
+                        e.target.selectionEnd = e.target.value.length;
+                      }, 0);
+                    }}
+                    onBlur={(e) => {
+                      // Получаем ID из ссылки на textarea
+                      let issueId = issue.id;
+                      if ((e.target as any).__issueId) {
+                        issueId = (e.target as any).__issueId;
+                      }
+                      const cellKey = `${issueId}-null`;
+                      handleCellBlurByKey(cellKey);
+                    }}
+                  />
+                </div>
+              </div>
+              <Button
+                type="text"
+                icon={<SearchOutlined />}
+                onClick={() => setSelectedIssue(issue)}
                 style={{
-                  border: 'none',
-                  outline: 'none',
-                  width: '100%',
-                  padding: '8px',
-                  fontSize: '16px',
-                  resize: 'none',
-                  backgroundColor: 'transparent',
-                  lineHeight: '1.5',
-                }}
-                onFocus={(e) => {
-                  e.target.style.outline = 'none';
-                  e.target.style.boxShadow = 'none';
-                  // Move cursor to end of text
-                  setTimeout(() => {
-                    e.target.selectionStart = e.target.value.length;
-                    e.target.selectionEnd = e.target.value.length;
-                  }, 0);
-                }}
-                onBlur={(e) => {
-                  // Получаем ID из ссылки на textarea
-                  let issueId = issue.id;
-                  if ((e.target as any).__issueId) {
-                    issueId = (e.target as any).__issueId;
-                  }
-                  const cellKey = `${issueId}-null`;
-                  handleCellBlurByKey(cellKey);
+                  padding: '4px 8px',
+                  minWidth: '32px',
+                  height: '32px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
                 }}
               />
-                </div>
-                <Button
-                  type="text"
-                  icon={<SearchOutlined />}
-                  onClick={() => setSelectedIssue(issue)}
-                  style={{
-                    padding: '4px 8px',
-                    minWidth: '32px',
-                    height: '32px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                />
-              </div>
             </div>
 
             {/* Столбцы дат */}
             {columnHeaders.slice(1).map((header, index, visibleHeaders) => {
               // Скрываем колонку "Предыдущие комментарии" если она скрыта
               if (header.date === 'last' && hiddenColumns.has('last')) {
+                return null;
+              }
+              // Скрываем колонку "Сегодня" если она скрыта
+              if (header.date === 'today' && hiddenColumns.has('today')) {
                 return null;
               }
 
@@ -1983,7 +2116,6 @@ export default function ProjectDetailsPage() {
             );
           })}
         </div>
-        {/* Конец таблицы с скругленными углами */}
 
 
         {/* Command Autocomplete Tooltip */}

@@ -11,7 +11,7 @@ const issueService = new IssueService();
  */
 router.post('/', async (req: Request, res: Response) => {
   try {
-    const { project_id, name, due_date, assignee_id } = req.body;
+    const { project_id, name, due_date, assignee_id, parent_id } = req.body;
 
     if (!project_id || !name || !due_date) {
       res.status(400).json({
@@ -25,6 +25,7 @@ router.post('/', async (req: Request, res: Response) => {
       name,
       due_date,
       assignee_id,
+      parent_id,
     };
 
     const issue = await issueService.createIssue(dto);
@@ -135,6 +136,54 @@ router.put('/:id', async (req: Request, res: Response) => {
     });
   } catch (error: any) {
     res.status(500).json({ error: error.message || 'Failed to update issue' });
+  }
+});
+
+/**
+ * GET /api/issues/:id/hierarchy
+ * Получить задачу со всей её иерархией (рекурсивно)
+ */
+router.get('/:id/hierarchy', async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params as any;
+    const issue = await issueService.getIssueWithHierarchy(id);
+
+    if (!issue) {
+      res.status(404).json({ error: 'Issue not found' });
+      return;
+    }
+
+    res.json(issue);
+  } catch (error: any) {
+    res.status(500).json({ error: error.message || 'Failed to fetch issue hierarchy' });
+  }
+});
+
+/**
+ * GET /api/issues/:parentId/children
+ * Получить все вложенные задачи по ID родителя
+ */
+router.get('/:parentId/children', async (req: Request, res: Response) => {
+  try {
+    const { parentId } = req.params as any;
+    const issues = await issueService.getChildrenIssues(parentId);
+    res.json(issues);
+  } catch (error: any) {
+    res.status(500).json({ error: error.message || 'Failed to fetch child issues' });
+  }
+});
+
+/**
+ * GET /api/issues/project/:projectId/root
+ * Получить только задачи верхнего уровня проекта (без родителей)
+ */
+router.get('/project/:projectId/root', async (req: Request, res: Response) => {
+  try {
+    const { projectId } = req.params as any;
+    const issues = await issueService.getRootIssuesByProject(projectId);
+    res.json(issues);
+  } catch (error: any) {
+    res.status(500).json({ error: error.message || 'Failed to fetch root issues' });
   }
 });
 

@@ -9,6 +9,7 @@ export class IssueService {
 
   /**
    * Создать новый issue
+   * Номер автоматически генерируется триггером БД при INSERT
    */
   async createIssue(dto: CreateIssueDTO): Promise<IssueResponseDTO> {
     const issue = this.issueRepository.create({
@@ -16,10 +17,18 @@ export class IssueService {
       name: dto.name,
       due_date: dto.due_date,
       assignee_id: dto.assignee_id || null,
+      parent_id: dto.parent_id || null,
+      // number будет установлен триггером БД, не передаём его
     });
 
     const savedIssue = await this.issueRepository.save(issue);
-    return new IssueResponseDTO(savedIssue);
+
+    // Reload the issue to get the number assigned by the trigger
+    const reloadedIssue = await this.issueRepository.findOne({
+      where: { id: savedIssue.id },
+    });
+
+    return new IssueResponseDTO(reloadedIssue || savedIssue);
   }
 
   /**
@@ -90,6 +99,9 @@ export class IssueService {
     if (dto.assignee_id !== undefined) {
       issue.assignee_id = dto.assignee_id;
     }
+    if (dto.parent_id !== undefined) {
+      issue.parent_id = dto.parent_id || null;
+    }
 
     const updatedIssue = await this.issueRepository.save(issue);
 
@@ -147,6 +159,55 @@ export class IssueService {
   async deleteIssue(issueId: string): Promise<boolean> {
     const result = await this.issueRepository.delete(issueId);
     return result.affected ? result.affected > 0 : false;
+  }
+
+  /**
+   * Получить вложенные задачи по ID родителя
+   */
+  async getChildrenIssues(parentId: string): Promise<IssueResponseDTO[]> {
+    const issues = await this.issueRepository.find({
+      where: { parent_id: parentId },
+    });
+
+    return issues.map((i) => new IssueResponseDTO(i));
+  }
+
+  /**
+   * Получить задачу со всеми её потомками (рекурсивно)
+   */
+  async getIssueWithHierarchy(issueId: string): Promise<any | null> {
+    const issue = await this.issueRepository.findOne({
+      where: { id: issueId },
+    });
+
+    if (!issue) {
+      return null;
+    }
+
+    const children = await this.issueRepository.find({
+      where: { parent_id: issueId },
+    });
+
+    return {
+      ...new IssueResponseDTO(issue),
+      children: children.length > 0
+        ? await Promise.all(children.map((child) => this.getIssueWithHierarchy(child.id)))
+        : [],
+    };
+  }
+
+  /**
+   * Получить только задачи верхнего уровня проекта (без родителей)
+   */
+  async getRootIssuesByProject(projectId: string): Promise<IssueResponseDTO[]> {
+    const issues = await this.issueRepository.find({
+      where: {
+        project_id: projectId,
+        parent_id: null,
+      },
+    });
+
+    return issues.map((i) => new IssueResponseDTO(i));
   }
 
   /**
@@ -209,7 +270,9 @@ export class IssueService {
 
       return {
         id: issue.id,
+        number: issue.number,
         question: issue.name,
+        parent_id: issue.parent_id,
         updates,
       };
     });

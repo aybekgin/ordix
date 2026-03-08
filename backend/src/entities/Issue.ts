@@ -32,6 +32,12 @@ export class Issue {
   @Column({ type: 'uuid', nullable: true })
   assignee_id!: string | null;
 
+  @Column({ type: 'uuid', nullable: true })
+  parent_id!: string | null;
+
+  @Column({ type: 'int', nullable: true })
+  number!: number | null;
+
   @ManyToOne(() => Project, (project) => project.issues, { eager: true })
   @JoinColumn({ name: 'project_id' })
   project!: Project;
@@ -39,6 +45,13 @@ export class Issue {
   @ManyToOne(() => User, { eager: false })
   @JoinColumn({ name: 'assignee_id' })
   assignee!: User | null;
+
+  @ManyToOne(() => Issue, (issue) => issue.children, { eager: false })
+  @JoinColumn({ name: 'parent_id' })
+  parent!: Issue | null;
+
+  @OneToMany(() => Issue, (issue) => issue.parent)
+  children!: Issue[];
 
   @OneToMany(() => TaskStatusUpdate, (status) => status.issue)
   statusUpdates!: TaskStatusUpdate[];

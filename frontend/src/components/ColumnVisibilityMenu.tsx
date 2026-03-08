@@ -28,8 +28,8 @@ export default function ColumnVisibilityMenu({
   const [loading, setLoading] = useState(false);
 
   const handleToggle = async (columnId: string, newVisibility: boolean) => {
-    // "last" это виртуальная колонка для "Предыдущие комментарии", не требует API запроса
-    if (columnId === 'last') {
+    // Виртуальные колонки ("last", "code", "today") не требуют API запроса
+    if (columnId === 'last' || columnId === 'code' || columnId === 'today') {
       onToggleVisibility(columnId, newVisibility);
       return;
     }
@@ -59,6 +59,22 @@ export default function ColumnVisibilityMenu({
         Видимость столбцов
       </div>
       <Space orientation="vertical" style={{ width: '100%' }}>
+        <Checkbox
+          key="code"
+          checked={!hiddenColumns.has('code')}
+          onChange={(e) => handleToggle('code', e.target.checked)}
+          disabled={loading}
+        >
+          №
+        </Checkbox>
+        <Checkbox
+          key="today"
+          checked={!hiddenColumns.has('today')}
+          onChange={(e) => handleToggle('today', e.target.checked)}
+          disabled={loading}
+        >
+          Сегодня
+        </Checkbox>
         <Checkbox
           key="last"
           checked={!hiddenColumns.has('last')}

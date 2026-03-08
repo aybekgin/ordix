@@ -1,0 +1,1 @@
+{"version":3,"file":"1772431700000-AddParentIdToProjects.d.ts","sourceRoot":"","sources":["../../src/migrations/1772431700000-AddParentIdToProjects.ts"],"names":[],"mappings":"AAAA,OAAO,EAAE,kBAAkB,EAAE,WAAW,EAAgC,MAAM,SAAS,CAAC;AAExF,qBAAa,kCAAmC,YAAW,kBAAkB;IAC9D,EAAE,CAAC,WAAW,EAAE,WAAW,GAAG,OAAO,CAAC,IAAI,CAAC;IA4B3C,IAAI,CAAC,WAAW,EAAE,WAAW,GAAG,OAAO,CAAC,IAAI,CAAC;CAc3D"}

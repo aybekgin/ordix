@@ -42,8 +42,8 @@ export class TaskStatusUpdate {
   @Column({ type: 'date', nullable: true })
   due_date!: string | null;
 
-  @Column({ type: 'enum', enum: StatusType })
-  status_type!: StatusType;
+  @Column({ type: 'enum', enum: StatusType, nullable: true })
+  status_type!: StatusType | null;
 
   @ManyToOne(() => Issue, (issue) => issue.statusUpdates, { eager: true })
   @JoinColumn({ name: 'issue_id' })
