@@ -45,7 +45,7 @@ export default function Layout() {
 
   return (
     <AntLayout style={{ minHeight: '100vh', width: '100vw', overflowX: 'hidden' }}>
-      <Header style={{ background: '#fff', padding: '0 20px', boxShadow: '0 2px 8px rgba(0,0,0,0.1)', width: '100%' }}>
+      <Header style={{ background: '#fff', padding: '0 20px', boxShadow: '0 2px 8px rgba(0,0,0,0.1)', width: '100%', position: 'sticky', top: 0, zIndex: 1000 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <Link to="/projects" style={{ fontSize: '20px', fontWeight: 'bold', color: '#667eea' }}>
             Ordix

@@ -42,6 +42,12 @@ export class IssueProject {
   @JoinColumn({ name: 'project_id' })
   project!: Project;
 
+  @Column({ type: 'integer', default: 0, nullable: true })
+  display_order?: number; // Оставляем для обратной совместимости
+
+  @Column({ type: 'bigint', default: 0 })
+  rank!: number; // Новое поле для BIGINT ранга (Jira-style)
+
   @CreateDateColumn()
   created_at!: Date;
 }

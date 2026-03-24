@@ -4,6 +4,7 @@ export class CreateIssueDTO {
   due_date!: string; // YYYY-MM-DD
   assignee_id?: string;
   parent_id?: string; // UUID родительской задачи для поддержки иерархии
+  insert_after_id?: string; // ID вопроса ДО которого вставляем (если не указан, добавляем в конец)
 }
 
 export class UpdateIssueDTO {

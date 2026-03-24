@@ -14,7 +14,7 @@ export declare class CreateTaskStatusUpdateDTO {
     issue_id: string;
     author_id: string;
     comment: string;
-    status_type: StatusTypeDTO;
+    status_type?: StatusTypeDTO;
     date?: string;
     responsible_id?: string;
     due_date?: string | null;

@@ -48,5 +48,9 @@ export declare class IssueService {
      * Получить issues проекта с их дневными обновлениями
      */
     getIssuesByProjectWithUpdates(projectId: string): Promise<any[]>;
+    /**
+     * Обновить порядок отображения issues в проекте (BIGINT rank-based)
+     */
+    updateIssueOrder(projectId: string, issueId: string, newPosition: number): Promise<void>;
 }
 //# sourceMappingURL=issueService.d.ts.map

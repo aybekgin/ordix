@@ -11,7 +11,7 @@ const issueService = new IssueService();
  */
 router.post('/', async (req: Request, res: Response) => {
   try {
-    const { project_id, name, due_date, assignee_id, parent_id } = req.body;
+    const { project_id, name, due_date, assignee_id, parent_id, insert_after_id } = req.body;
 
     if (!project_id || !name || !due_date) {
       res.status(400).json({
@@ -26,6 +26,7 @@ router.post('/', async (req: Request, res: Response) => {
       due_date,
       assignee_id,
       parent_id,
+      insert_after_id,
     };
 
     const issue = await issueService.createIssue(dto);
@@ -184,6 +185,30 @@ router.get('/project/:projectId/root', async (req: Request, res: Response) => {
     res.json(issues);
   } catch (error: any) {
     res.status(500).json({ error: error.message || 'Failed to fetch root issues' });
+  }
+});
+
+/**
+ * PATCH /api/issues/:projectId/:issueId/order
+ * Обновить порядок отображения issue в проекте
+ */
+router.patch('/:projectId/:issueId/order', async (req: Request, res: Response) => {
+  try {
+    const { projectId, issueId } = req.params as any;
+    const { new_position } = req.body;
+
+    if (new_position === undefined || new_position < 0) {
+      res.status(400).json({
+        error: 'new_position is required and must be >= 0',
+      });
+      return;
+    }
+
+    await issueService.updateIssueOrder(projectId, issueId, new_position);
+
+    res.json({ message: 'Issue order updated successfully' });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message || 'Failed to update issue order' });
   }
 });
 

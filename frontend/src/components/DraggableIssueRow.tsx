@@ -1,0 +1,71 @@
+import React from 'react';
+import { useSortable } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+
+interface DraggableIssueRowProps {
+  issueId: string;
+  children: React.ReactNode;
+  isFirstRow?: boolean;
+  isLastIssue?: boolean;
+  nextIssueIsSubtask?: boolean;
+  onMouseEnter?: () => void;
+  onMouseLeave?: () => void;
+  onDragListenersChange?: (listeners: any, attributes: any) => void;
+}
+
+export const DraggableIssueRow: React.FC<DraggableIssueRowProps> = ({
+  issueId,
+  children,
+  isFirstRow = false,
+  isLastIssue = false,
+  nextIssueIsSubtask = false,
+  onMouseEnter,
+  onMouseLeave,
+  onDragListenersChange,
+}) => {
+  const {
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+    isOver,
+    listeners,
+    attributes,
+  } = useSortable({ id: issueId });
+
+  // Notify parent of drag listeners/attributes so they can apply to code column
+  // Only run once on mount to get initial listeners
+  React.useEffect(() => {
+    if (onDragListenersChange) {
+      onDragListenersChange(listeners, attributes);
+    }
+  }, [issueId]);
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition: transition || 'none',
+    opacity: isDragging ? 0.5 : 1,
+    backgroundColor: isOver ? '#f0f7ff' : 'transparent',
+    boxShadow: isDragging ? '0 8px 16px rgba(0, 0, 0, 0.15)' : 'none',
+  };
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={{
+        display: 'flex',
+        borderBottom: isLastIssue || nextIssueIsSubtask ? 'none' : '1px solid #d9d9d9',
+        position: 'relative',
+        ...style,
+      }}
+      {...(isFirstRow && {
+        onMouseEnter,
+        onMouseLeave,
+      })}
+    >
+      {children}
+    </div>
+  );
+};
+
+export default DraggableIssueRow;

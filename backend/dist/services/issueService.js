@@ -27,10 +27,69 @@ class IssueService {
         const savedIssue = await this.issueRepository.save(issue);
         // Создаем связь issue-project с типом ORIGIN
         if (dto.project_id) {
+            let rank;
+            // Если указан ID вопроса, после которого вставляем
+            if (dto.insert_after_id) {
+                // Получаем вопрос, после которого вставляем
+                const issueAfterProject = await this.issueProjectRepository.findOne({
+                    where: {
+                        issue_id: dto.insert_after_id,
+                        project_id: dto.project_id,
+                    },
+                });
+                if (issueAfterProject) {
+                    // Получаем вопрос, который находится после issueAfterProject
+                    const issueNextProject = await this.issueProjectRepository
+                        .createQueryBuilder('ip')
+                        .where('ip.project_id = :project_id', { project_id: dto.project_id })
+                        .andWhere('ip.rank > :rank', { rank: issueAfterProject.rank })
+                        .orderBy('ip.rank', 'ASC')
+                        .take(1)
+                        .getOne();
+                    const rankAfter = issueAfterProject.rank;
+                    let rankBefore;
+                    if (issueNextProject) {
+                        // Есть вопрос после - вставляем между ними
+                        rankBefore = typeof rankAfter === 'bigint' ? rankAfter : BigInt(rankAfter);
+                        const rankBeforeBigInt = typeof issueNextProject.rank === 'bigint'
+                            ? issueNextProject.rank
+                            : BigInt(issueNextProject.rank);
+                        rank = Number((rankBefore + rankBeforeBigInt) / BigInt(2));
+                    }
+                    else {
+                        // Нет вопроса после - добавляем в конец
+                        const rankAfterBigInt = typeof rankAfter === 'bigint' ? rankAfter : BigInt(rankAfter);
+                        rank = Number(rankAfterBigInt + BigInt(1000000000));
+                    }
+                }
+                else {
+                    // Вопрос не найден, добавляем в конец
+                    const maxRankResult = await this.issueProjectRepository
+                        .createQueryBuilder('ip')
+                        .select('MAX(ip.rank)', 'max_rank')
+                        .where('ip.project_id = :project_id', { project_id: dto.project_id })
+                        .getRawOne();
+                    const maxRank = maxRankResult?.max_rank ?? 0;
+                    const maxRankBigInt = typeof maxRank === 'bigint' ? maxRank : BigInt(maxRank);
+                    rank = Number(maxRankBigInt + BigInt(1000000000));
+                }
+            }
+            else {
+                // Если ID не указан, добавляем в конец
+                const maxRankResult = await this.issueProjectRepository
+                    .createQueryBuilder('ip')
+                    .select('MAX(ip.rank)', 'max_rank')
+                    .where('ip.project_id = :project_id', { project_id: dto.project_id })
+                    .getRawOne();
+                const maxRank = maxRankResult?.max_rank ?? 0;
+                const maxRankBigInt = typeof maxRank === 'bigint' ? maxRank : BigInt(maxRank);
+                rank = Number(maxRankBigInt + BigInt(1000000000));
+            }
             const issueProject = this.issueProjectRepository.create({
                 issue_id: savedIssue.id,
                 project_id: dto.project_id,
                 link_type: IssueProject_1.IssueLinkType.ORIGIN,
+                rank: rank,
             });
             await this.issueProjectRepository.save(issueProject);
         }
@@ -200,10 +259,16 @@ class IssueService {
      * Получить issues проекта с их дневными обновлениями
      */
     async getIssuesByProjectWithUpdates(projectId) {
-        const issueProjects = await this.issueProjectRepository.find({
-            where: { project_id: projectId },
-            relations: ['issue', 'issue.statusUpdates', 'issue.statusUpdates.responsibles', 'issue.statusUpdates.responsibles.user'],
-        });
+        const issueProjects = await this.issueProjectRepository
+            .createQueryBuilder('ip')
+            .leftJoinAndSelect('ip.issue', 'issue')
+            .leftJoinAndSelect('issue.statusUpdates', 'statusUpdates')
+            .leftJoinAndSelect('statusUpdates.responsibles', 'responsibles')
+            .leftJoinAndSelect('responsibles.user', 'user')
+            .where('ip.project_id = :project_id', { project_id: projectId })
+            .orderBy('ip.rank', 'ASC') // Используем rank вместо display_order
+            .addOrderBy('statusUpdates.created_at', 'ASC')
+            .getMany();
         const issues = issueProjects.map((ip) => ip.issue);
         console.log(`[IssueService] Fetching issues for project ${projectId}, found ${issues.length} issues`);
         // Преобразуем данные в формат для фронтенда
@@ -252,6 +317,67 @@ class IssueService {
                 updates,
             };
         });
+    }
+    /**
+     * Обновить порядок отображения issues в проекте (BIGINT rank-based)
+     */
+    async updateIssueOrder(projectId, issueId, newPosition) {
+        // Получаем информацию о перемещаемом вопросе
+        const currentIssueProject = await this.issueProjectRepository.findOne({
+            where: {
+                issue_id: issueId,
+                project_id: projectId,
+            },
+        });
+        if (!currentIssueProject) {
+            throw new Error('Issue not found in this project');
+        }
+        // Получаем все вопросы проекта, отсортированные по rank
+        const allIssues = await this.issueProjectRepository.find({
+            where: { project_id: projectId },
+            order: { rank: 'ASC' },
+        });
+        // Находим текущую позицию вопроса
+        const currentPosition = allIssues.findIndex(ip => ip.id === currentIssueProject.id);
+        // Если позиция не изменилась, выходим
+        if (currentPosition === newPosition) {
+            return;
+        }
+        // Получаем соседей для новой позиции
+        const issueBefore = newPosition > 0 ? allIssues[newPosition - 1] : null;
+        const issueAfter = newPosition < allIssues.length - 1 ? allIssues[newPosition] : null;
+        let newRank;
+        if (issueBefore && issueAfter) {
+            // Есть соседи с обеих сторон - берём среднее
+            const rankBeforeBigInt = typeof issueBefore.rank === 'bigint'
+                ? issueBefore.rank
+                : BigInt(issueBefore.rank);
+            const rankAfterBigInt = typeof issueAfter.rank === 'bigint'
+                ? issueAfter.rank
+                : BigInt(issueAfter.rank);
+            newRank = Number((rankBeforeBigInt + rankAfterBigInt) / BigInt(2));
+        }
+        else if (issueBefore) {
+            // Есть только сосед до - добавляем после него
+            const rankBeforeBigInt = typeof issueBefore.rank === 'bigint'
+                ? issueBefore.rank
+                : BigInt(issueBefore.rank);
+            newRank = Number(rankBeforeBigInt + BigInt(1000000000));
+        }
+        else if (issueAfter) {
+            // Есть только сосед после - добавляем перед ним
+            const rankAfterBigInt = typeof issueAfter.rank === 'bigint'
+                ? issueAfter.rank
+                : BigInt(issueAfter.rank);
+            newRank = Number(rankAfterBigInt / BigInt(2));
+        }
+        else {
+            // Нет соседей (только один вопрос) - даём стандартный ранг
+            newRank = 1000000000;
+        }
+        // Обновляем ранг вопроса
+        currentIssueProject.rank = newRank;
+        await this.issueProjectRepository.save(currentIssueProject);
     }
 }
 exports.IssueService = IssueService;

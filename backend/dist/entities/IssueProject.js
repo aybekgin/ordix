@@ -52,6 +52,14 @@ __decorate([
     __metadata("design:type", Project_1.Project)
 ], IssueProject.prototype, "project", void 0);
 __decorate([
+    (0, typeorm_1.Column)({ type: 'integer', default: 0, nullable: true }),
+    __metadata("design:type", Number)
+], IssueProject.prototype, "display_order", void 0);
+__decorate([
+    (0, typeorm_1.Column)({ type: 'bigint', default: 0 }),
+    __metadata("design:type", Number)
+], IssueProject.prototype, "rank", void 0);
+__decorate([
     (0, typeorm_1.CreateDateColumn)(),
     __metadata("design:type", Date)
 ], IssueProject.prototype, "created_at", void 0);

@@ -8,8 +8,23 @@ import CommandAutocomplete from '../components/CommandAutocomplete';
 import ColumnVisibilityMenu from '../components/ColumnVisibilityMenu';
 import IssueDetailsPanel from '../components/IssueDetailsPanel';
 import IssueChartPanel from '../components/IssueChartPanel';
+import DraggableIssueRow from '../components/DraggableIssueRow';
 import { parseCommand, getCommandSuggestions } from '../utils/commandParser';
 import type { ProjectColumn } from '../types';
+import {
+  DndContext,
+  closestCenter,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  DragEndEvent,
+} from '@dnd-kit/core';
+import {
+  SortableContext,
+  verticalListSortingStrategy,
+  useSortable,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 
 interface DailyUpdate {
   id?: string; // ID обновления в БД (TaskStatusUpdate)
@@ -160,8 +175,57 @@ export default function ProjectDetailsPage() {
   const [hoverTableHeader, setHoverTableHeader] = useState(false);
   const [hoverButton, setHoverButton] = useState(false);
   const [focusIssueId, setFocusIssueId] = useState<string | null>(null);
+  const [dragListeners, setDragListeners] = useState<Record<string, { listeners: any; attributes: any }>>({});
   const textareaRefs = useRef<Record<string, HTMLTextAreaElement | null>>({});
   const originalQuestionRefs = useRef<Record<string, string>>({});
+
+  // Настройка sensors для drag and drop
+  const sensors = useSensors(
+    useSensor(PointerSensor, {
+      distance: 8, // Минимум 8 пикселей перемещения для начала dragging
+    })
+  );
+
+  // Обработчик события при завершении dragging
+  const handleDragEnd = async (event: DragEndEvent) => {
+    const { active, over } = event;
+
+    // Если перетащили на то же место, ничего не делаем
+    if (!over || active.id === over.id) {
+      return;
+    }
+
+    const activeIndex = issues.findIndex((i) => i.id === active.id);
+    const overIndex = issues.findIndex((i) => i.id === over.id);
+
+    if (activeIndex === -1 || overIndex === -1) {
+      return;
+    }
+
+    // Создаем новый массив с переставленными элементами
+    const newIssues = [...issues];
+    const [movedIssue] = newIssues.splice(activeIndex, 1);
+    newIssues.splice(overIndex, 0, movedIssue);
+
+    // Обновляем локальное состояние для мгновенной визуальной обратной связи
+    setIssues(newIssues);
+
+    // Отправляем обновленный порядок на бэкенд
+    if (projectId) {
+      try {
+        await issueAPI.updateOrder(projectId, active.id as string, overIndex);
+      } catch (error) {
+        console.error('Failed to update issue order:', error);
+        // Если ошибка, откатываем локальное изменение
+        setIssues(issues);
+        message.error({
+          content: '✗ Ошибка при изменении порядка',
+          duration: 2,
+          style: { marginTop: '20px' },
+        });
+      }
+    }
+  };
 
   // Получаем сегодняшнюю дату один раз для использования везде
   const today = new Date();
@@ -1002,6 +1066,7 @@ export default function ProjectDetailsPage() {
             project_id: projectId,
             name: textareaValue.trim(),
             due_date: dueDateStr,
+            insert_after_id: issue.parentIssueId, // Вставляем после родительского вопроса
           });
 
           // Сохраняем оригинальное значение вопроса для новосозданного issue с его новым ID
@@ -1282,12 +1347,24 @@ export default function ProjectDetailsPage() {
     <div style={{ width: '100%', display: 'flex', flexDirection: 'column', height: '100vh' }}>
 
       {/* Сетка */}
-      <div style={{ flex: 1, overflow: 'auto', padding: '16px', display: 'flex', flexDirection: 'column', backgroundColor: '#fff' }}>
-        {/* Таблица с скругленными углами */}
-        <div style={{ position: 'relative' }}>
-        {/* Заголовки столбцов */}
+      <DndContext
+        sensors={sensors}
+        collisionDetection={closestCenter}
+        onDragEnd={handleDragEnd}
+      >
+        <SortableContext
+          items={issues.map((i) => i.id)}
+          strategy={verticalListSortingStrategy}
+        >
+          <div style={{ flex: 1, overflow: 'auto', padding: '16px', display: 'flex', flexDirection: 'column', backgroundColor: '#fff' }}>
+            {/* Таблица с скругленными углами */}
+            <div style={{ position: 'relative' }}>
+        {/* Заголовки столбцов с относительным позиционированием для абсолютной кнопки */}
         <div
-          style={{ display: 'flex', marginBottom: '0', position: 'sticky', top: 0, zIndex: 10, backgroundColor: '#fff' }}
+          style={{ position: 'sticky', top: 0, zIndex: 10, backgroundColor: '#fff' }}
+        >
+        <div
+          style={{ display: 'flex', marginBottom: '0', position: 'relative' }}
           onMouseEnter={() => setHoverTableHeader(true)}
           onMouseLeave={() => setHoverTableHeader(false)}
         >
@@ -1388,7 +1465,7 @@ export default function ProjectDetailsPage() {
 
         </div>
 
-        {/* Кнопка плюс в нижнем левом углу (пересечение заголовков и первой ячейки) */}
+        {/* Кнопка плюс в пересечении заголовков и первой ячейки */}
         <div
           style={{
             position: 'absolute',
@@ -1451,6 +1528,7 @@ export default function ProjectDetailsPage() {
             }}
           />
         </div>
+        </div>
 
         {/* Строки с данными */}
         {[...issues]
@@ -1465,17 +1543,20 @@ export default function ProjectDetailsPage() {
             const isFirstRow = issueIndex === 0;
 
             return (
-          <div
+          <DraggableIssueRow
             key={issue.id}
-            style={{
-              display: 'flex',
-              borderBottom: isLastIssue || nextIssueIsSubtask ? 'none' : '1px solid #d9d9d9',
-              position: 'relative',
+            issueId={issue.id}
+            isFirstRow={isFirstRow}
+            isLastIssue={isLastIssue}
+            nextIssueIsSubtask={nextIssueIsSubtask}
+            onMouseEnter={() => setHoverTableHeader(true)}
+            onMouseLeave={() => setHoverTableHeader(false)}
+            onDragListenersChange={(listeners, attributes) => {
+              setDragListeners(prev => ({
+                ...prev,
+                [issue.id]: { listeners, attributes }
+              }));
             }}
-            {...(isFirstRow && {
-              onMouseEnter: () => setHoverTableHeader(true),
-              onMouseLeave: () => setHoverTableHeader(false),
-            })}
           >
             {/* Дополнительная ячейка для подзадач */}
             {issue.parent_id && (
@@ -1516,7 +1597,10 @@ export default function ProjectDetailsPage() {
                   fontWeight: '400',
                   color: '#000',
                   textAlign: 'center',
+                  cursor: 'grab',
                 }}
+                {...(dragListeners[issue.id]?.listeners || {})}
+                {...(dragListeners[issue.id]?.attributes || {})}
               >
                 {projectCode && issue.number ? `${projectCode}-${issue.number}` : ''}
               </div>
@@ -1547,8 +1631,17 @@ export default function ProjectDetailsPage() {
                 zIndex: 9,
               }}
               onClick={(e) => {
-                const textarea = (e.currentTarget.querySelector('textarea') as HTMLTextAreaElement);
-                if (textarea) textarea.focus();
+                const cellKey = `${issue.id}-null`;
+                setEditingCellKey(cellKey);
+                setTimeout(() => {
+                  const textarea = textareaRefs.current[cellKey];
+                  if (textarea) {
+                    textarea.focus();
+                    // Переместить курсор в конец текста
+                    textarea.selectionStart = textarea.value.length;
+                    textarea.selectionEnd = textarea.value.length;
+                  }
+                }, 0);
               }}
             >
               <div style={{ display: 'flex', width: '100%', gap: '8px', alignItems: 'flex-start' }}>
@@ -1796,7 +1889,12 @@ export default function ProjectDetailsPage() {
                       setEditingCellKey(cellKey);
                       setTimeout(() => {
                         const textarea = textareaRefs.current[cellKey];
-                        if (textarea) textarea.focus();
+                        if (textarea) {
+                          textarea.focus();
+                          // Переместить курсор в конец текста
+                          textarea.selectionStart = textarea.value.length;
+                          textarea.selectionEnd = textarea.value.length;
+                        }
                       }, 0);
                     }
                   }}
@@ -2200,7 +2298,7 @@ export default function ProjectDetailsPage() {
               );
             })}
 
-          </div>
+          </DraggableIssueRow>
             );
           })}
         </div>
@@ -2353,7 +2451,9 @@ export default function ProjectDetailsPage() {
             </div>
           </Modal>
         )}
-      </div>
+            </div>
+        </SortableContext>
+      </DndContext>
     </div>
   );
 }

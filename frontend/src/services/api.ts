@@ -76,6 +76,8 @@ export const issueAPI = {
   create: (data: any) => api.post('/issues', data),
   update: (id: string, data: any) => api.put(`/issues/${id}`, data),
   delete: (id: string) => api.delete(`/issues/${id}`),
+  updateOrder: (projectId: string, issueId: string, newPosition: number) =>
+    api.patch(`/issues/${projectId}/${issueId}/order`, { new_position: newPosition }),
   addResponsible: (issueId: string, userId: string) =>
     api.post(`/issues/${issueId}/responsibles`, { user_id: userId }),
   getResponsibles: (issueId: string) => api.get(`/issues/${issueId}/responsibles`),

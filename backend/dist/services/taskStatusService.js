@@ -42,7 +42,8 @@ class TaskStatusService {
         if (existingStatus) {
             console.log(`[TaskStatusService] Found existing status for this date, updating it`);
             existingStatus.comment = dto.comment;
-            // Only update status_type if it's provided (not null)
+            // Only update status_type if it was explicitly provided and not null
+            // If status_type is null or undefined, ignore it (keep existing)
             if (dto.status_type) {
                 // @ts-ignore
                 existingStatus.status_type = dto.status_type;
@@ -63,11 +64,9 @@ class TaskStatusService {
             comment: dto.comment,
             due_date: dto.due_date || null,
             created_at: targetDate,
+            // For new records, default to NORMAL if not provided
+            status_type: dto.status_type || TaskStatusUpdate_1.StatusType.NORMAL,
         };
-        // Only include status_type if it's provided (not null)
-        if (dto.status_type) {
-            statusData.status_type = dto.status_type;
-        }
         const status = this.statusRepository.create(statusData);
         const savedStatus = await this.statusRepository.save(status);
         const response = new TaskStatusUpdateDTO_1.TaskStatusUpdateResponseDTO(savedStatus);

@@ -11,6 +11,8 @@ export declare class IssueProject {
     link_type: IssueLinkType;
     issue: Issue;
     project: Project;
+    display_order?: number;
+    rank: number;
     created_at: Date;
 }
 //# sourceMappingURL=IssueProject.d.ts.map

@@ -4,6 +4,7 @@ export declare class CreateIssueDTO {
     due_date: string;
     assignee_id?: string;
     parent_id?: string;
+    insert_after_id?: string;
 }
 export declare class UpdateIssueDTO {
     name?: string;
