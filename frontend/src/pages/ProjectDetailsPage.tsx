@@ -10,6 +10,17 @@ import IssueDetailsPanel from '../components/IssueDetailsPanel';
 import IssueChartPanel from '../components/IssueChartPanel';
 import DraggableIssueRow from '../components/DraggableIssueRow';
 import { parseCommand, getCommandSuggestions } from '../utils/commandParser';
+import {
+  getCellText as getCellTextUtil,
+  getCellHighlight as getCellHighlightUtil,
+  getCellStatusType as getCellStatusTypeUtil,
+  getCellResponsibles as getCellResponsiblesUtil,
+  getPreviousComment,
+  getStatusColor,
+  getStatusBorderColor,
+  getStatusInfo,
+  getUpdateForColumn,
+} from '../utils/cellRenderers';
 import type { ProjectColumn } from '../types';
 import {
   DndContext,
@@ -397,215 +408,21 @@ export default function ProjectDetailsPage() {
       return issue.question;
     }
 
-    // Сначала проверяем если есть текущее значение в textarea рефе (для мгновенного отображения)
-    const cellKey = `${issue.id}-${columnDate}`;
-    const textareaElement = textareaRefs.current[cellKey];
-    if (textareaElement) {
-      return textareaElement.value || '';
-    }
-
-    // Иначе берем из состояния (для загрузки/инициализации)
-    let update: DailyUpdate | undefined;
-    if (columnDate === 'today' || columnDate === todayStr) {
-      // Для колонки "Сегодня" берем ПОСЛЕДНИЙ (самый свежий) комментарий с датой 'today'
-      const todayUpdates = issue.updates.filter((u) => u.date === 'today' || u.date === todayStr);
-      update = todayUpdates.length > 0 ? todayUpdates[todayUpdates.length - 1] : undefined;
-    } else if (columnDate === 'last') {
-      // Для колонки "Предыдущие комментарии" используем новую логику getPreviousComment
-      const previousComment = getPreviousComment(issue);
-      return previousComment?.comment || '';
-    } else {
-      update = issue.updates.find((u) => u.date === columnDate);
-    }
-
-    return update?.comment || '';
+    return getCellTextUtil(issue, columnDate, todayStr, textareaRefs.current);
   };
 
   const getCellHighlight = (issue: Issue, columnDate: string | null): string | undefined => {
-    if (columnDate === null) return undefined;
-
-    let update: DailyUpdate | undefined;
-    if (columnDate === 'today' || columnDate === todayStr) {
-      // Для колонки "Сегодня" берем ПОСЛЕДНИЙ комментарий с датой 'today'
-      const todayUpdates = issue.updates.filter((u) => u.date === 'today' || u.date === todayStr);
-      update = todayUpdates.length > 0 ? todayUpdates[todayUpdates.length - 1] : undefined;
-    } else if (columnDate === 'last') {
-      // Для колонки "Предыдущие комментарии" используем getPreviousComment
-      const previousComment = getPreviousComment(issue);
-      return previousComment?.highlight;
-    } else {
-      update = issue.updates.find((u) => u.date === columnDate);
-    }
-
-    return update?.highlight;
+    return getCellHighlightUtil(issue, columnDate, todayStr);
   };
 
   const getCellStatusType = (issue: Issue, columnDate: string | null): string | undefined => {
-    if (columnDate === null) return undefined;
-
-    let update: DailyUpdate | undefined;
-    if (columnDate === 'today' || columnDate === todayStr) {
-      // Для колонки "Сегодня" берем ПОСЛЕДНИЙ комментарий с датой 'today'
-      const todayUpdates = issue.updates.filter((u) => u.date === 'today' || u.date === todayStr);
-      update = todayUpdates.length > 0 ? todayUpdates[todayUpdates.length - 1] : undefined;
-    } else if (columnDate === 'last') {
-      // Для колонки "Предыдущие комментарии" используем getPreviousComment
-      const previousComment = getPreviousComment(issue);
-      return previousComment?.statusType;
-    } else {
-      update = issue.updates.find((u) => u.date === columnDate);
-    }
-
-    return update?.statusType;
+    return getCellStatusTypeUtil(issue, columnDate, todayStr);
   };
 
   const getCellResponsibles = (issue: Issue, columnDate: string | null): { id: string; name: string; account: string }[] => {
-    if (columnDate === null) return [];
-
-    let update: DailyUpdate | undefined;
-    if (columnDate === 'today' || columnDate === todayStr) {
-      // Для колонки "Сегодня" берем ПОСЛЕДНИЙ комментарий с датой 'today'
-      const todayUpdates = issue.updates.filter((u) => u.date === 'today' || u.date === todayStr);
-      update = todayUpdates.length > 0 ? todayUpdates[todayUpdates.length - 1] : undefined;
-    } else if (columnDate === 'last') {
-      const previousComment = getPreviousComment(issue);
-      return previousComment?.responsibles || [];
-    } else {
-      update = issue.updates.find((u) => u.date === columnDate);
-    }
-
-    return update?.responsibles || [];
+    return getCellResponsiblesUtil(issue, columnDate, todayStr);
   };
 
-  const getStatusColor = (statusType: string | undefined): string => {
-    switch (statusType) {
-      case 'IMPROVEMENT':
-        return '#e3f2fd'; // синий фон (улучшение)
-      case 'DECLINE':
-        return '#fff3e0'; // оранжевый фон (снижение)
-      case 'CLOSED':
-        return '#e6f4ea'; // зеленый фон (закрыто)
-      case 'FROZEN':
-        return '#e8eaed'; // серый фон (замороженный)
-      case 'DONE':
-        return '#c8e6c9'; // темно-зеленый фон (исполнено)
-      case 'REVIEW':
-        return '#f3e5f5'; // фиолетовый фон (на рассмотрение)
-      case 'TEST':
-        return '#f3e5f5'; // фиолетовый фон (на тестировании)
-      case 'PROGRESS':
-        return '#e1f5fe'; // голубой фон (в работе)
-      case 'BACKLOG':
-        return '#f5f5f5'; // светло-серый фон (бэклог)
-      case 'NORMAL':
-      default:
-        return '#fff'; // белый фон по умолчанию
-    }
-  };
-
-  const getStatusBorderColor = (statusType: string | undefined): string => {
-    switch (statusType) {
-      case 'IMPROVEMENT':
-        return '#1f73e8'; // синяя рамка (улучшение)
-      case 'DECLINE':
-        return '#e65100'; // оранжевая рамка (снижение)
-      case 'CLOSED':
-        return '#34a853'; // зеленая рамка (закрыто)
-      case 'FROZEN':
-        return '#5f6368'; // серая рамка (замороженный)
-      case 'DONE':
-        return '#27ae60'; // темно-зеленая рамка (исполнено)
-      case 'REVIEW':
-        return '#6a1b9a'; // фиолетовая рамка (на рассмотрение)
-      case 'TEST':
-        return '#6a1b9a'; // фиолетовая рамка (на тестировании)
-      case 'PROGRESS':
-        return '#01579b'; // темно-голубая рамка (в работе)
-      case 'BACKLOG':
-        return '#424242'; // темно-серая рамка (бэклог)
-      case 'NORMAL':
-      default:
-        return 'transparent'; // без рамки
-    }
-  };
-
-  // Функция для получения информации о статусе (иконка, цвет, название)
-  const getStatusInfo = (statusType: string | undefined) => {
-    const statusMap: Record<string, { label: string; icon: any; bgColor: string; iconColor: string; borderColor: string }> = {
-      'IMPROVEMENT': {
-        label: 'Улучшение',
-        icon: ArrowUpOutlined,
-        bgColor: '#e3f2fd',
-        iconColor: '#1976d2',
-        borderColor: '#1f73e8',
-      },
-      'DECLINE': {
-        label: 'Снижение',
-        icon: ArrowDownOutlined,
-        bgColor: '#fff3e0',
-        iconColor: '#f57c00',
-        borderColor: '#e65100',
-      },
-      'CLOSED': {
-        label: 'Закрыто',
-        icon: CheckOutlined,
-        bgColor: '#e6f4ea',
-        iconColor: '#388e3c',
-        borderColor: '#34a853',
-      },
-      'FROZEN': {
-        label: 'Заморожено',
-        icon: PauseOutlined,
-        bgColor: '#e8eaed',
-        iconColor: '#5f6368',
-        borderColor: '#5f6368',
-      },
-      'NORMAL': {
-        label: 'Обычный',
-        icon: RightOutlined,
-        bgColor: '#fff',
-        iconColor: '#999',
-        borderColor: '#999',
-      },
-      'DONE': {
-        label: 'Исполнено',
-        icon: CheckOutlined,
-        bgColor: '#c8e6c9',
-        iconColor: '#2e7d32',
-        borderColor: '#27ae60',
-      },
-      'REVIEW': {
-        label: 'На рассмотрение',
-        icon: RightOutlined,
-        bgColor: '#f3e5f5',
-        iconColor: '#7b1fa2',
-        borderColor: '#6a1b9a',
-      },
-      'TEST': {
-        label: 'На тестировании',
-        icon: RightOutlined,
-        bgColor: '#f3e5f5',
-        iconColor: '#7b1fa2',
-        borderColor: '#6a1b9a',
-      },
-      'PROGRESS': {
-        label: 'В работе',
-        icon: RightOutlined,
-        bgColor: '#e1f5fe',
-        iconColor: '#0277bd',
-        borderColor: '#01579b',
-      },
-      'BACKLOG': {
-        label: 'Бэклог',
-        icon: RightOutlined,
-        bgColor: '#f5f5f5',
-        iconColor: '#616161',
-        borderColor: '#424242',
-      },
-    };
-
-    return statusMap[statusType || 'NORMAL'] || statusMap['NORMAL'];
-  };
 
   const getLastCommentStatus = (issue: Issue): string | undefined => {
     if (issue.updates.length === 0) return undefined;
@@ -649,42 +466,6 @@ export default function ProjectDetailsPage() {
     return latestUpdate;
   };
 
-  // Получить второй по свежести комментарий (для колонки "Предыдущие комментарии")
-  const getPreviousComment = (issue: Issue): DailyUpdate | null => {
-    if (issue.updates.length === 0) return null;
-
-    // Сортируем все комментарии по дате (новые в конце)
-    const sortedUpdates = [...issue.updates].sort((a, b) => {
-      const dateA = new Date(a.date === 'today' ? todayStr : a.date);
-      const dateB = new Date(b.date === 'today' ? todayStr : b.date);
-      return dateA.getTime() - dateB.getTime();
-    });
-
-    // Логика:
-    // 1. Если есть несколько комментариев с датой 'today' → вернуть предпоследний из них
-    // 2. Если есть только 1 комментарий 'today' → вернуть последний не-'today'
-    // 3. Если нет комментариев 'today' → вернуть последний вообще
-
-    const todayComments = sortedUpdates.filter((u) => u.date === 'today' || u.date === todayStr);
-    // Исключаем не только 'today', но и текущую дату (todayStr), чтобы избежать показывать текущее обновление
-    const nonTodayComments = sortedUpdates.filter((u) => {
-      const updateDate = u.date === 'today' ? todayStr : u.date;
-      return updateDate !== todayStr;
-    });
-
-    // Если есть 2+ комментариев 'today' → вернуть предпоследний из них
-    if (todayComments.length >= 2) {
-      return todayComments[todayComments.length - 2];
-    }
-
-    // Если есть старые комментарии (не сегодня) → вернуть последний из них
-    if (nonTodayComments.length > 0) {
-      return nonTodayComments[nonTodayComments.length - 1];
-    }
-
-    // Если нет старых комментариев → вернуть null (нет "Предыдущих")
-    return null;
-  };
 
 
   const handleSetResponsible = async (issueId: string, columnDate: string | null, user: { id: string; name: string; account: string }) => {
@@ -700,7 +481,7 @@ export default function ProjectDetailsPage() {
       // Находим нужное обновление
       let update = null;
       if (columnDate === 'last') {
-        update = getPreviousComment(issue);
+        update = getPreviousComment(issue, todayStr);
       } else {
         const dateToUse = (columnDate === 'today' || columnDate === todayStr) ? 'today' : columnDate;
         update = issue.updates.find((u) => u.date === dateToUse || u.date === columnDate || (columnDate === 'today' && u.date === todayStr));
@@ -766,7 +547,7 @@ export default function ProjectDetailsPage() {
       // Находим нужное обновление
       let update = null;
       if (columnDate === 'last') {
-        update = getPreviousComment(issue);
+        update = getPreviousComment(issue, todayStr);
       } else {
         const dateToUse = (columnDate === 'today' || columnDate === todayStr) ? 'today' : columnDate;
         update = issue.updates.find((u) => u.date === dateToUse || u.date === columnDate || (columnDate === 'today' && u.date === todayStr));
@@ -817,7 +598,7 @@ export default function ProjectDetailsPage() {
       // Находим нужное обновление
       let update = null;
       if (columnDate === 'last') {
-        update = getPreviousComment(issue);
+        update = getPreviousComment(issue, todayStr);
       } else {
         const dateToUse = (columnDate === 'today' || columnDate === todayStr) ? 'today' : columnDate;
         update = issue.updates.find((u) => u.date === dateToUse || u.date === columnDate || (columnDate === 'today' && u.date === todayStr));
