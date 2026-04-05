@@ -407,11 +407,13 @@ export default function ProjectDetailsPage() {
     // Иначе берем из состояния (для загрузки/инициализации)
     let update: DailyUpdate | undefined;
     if (columnDate === 'today' || columnDate === todayStr) {
-      update = issue.updates.find((u) => u.date === 'today' || u.date === todayStr);
+      // Для колонки "Сегодня" берем ПОСЛЕДНИЙ (самый свежий) комментарий с датой 'today'
+      const todayUpdates = issue.updates.filter((u) => u.date === 'today' || u.date === todayStr);
+      update = todayUpdates.length > 0 ? todayUpdates[todayUpdates.length - 1] : undefined;
     } else if (columnDate === 'last') {
-      // Для колонки "Последний комментарий" получаем последний non-today комментарий
-      const lastComment = getLastComment(issue);
-      return lastComment?.comment || '';
+      // Для колонки "Предыдущие комментарии" используем новую логику getPreviousComment
+      const previousComment = getPreviousComment(issue);
+      return previousComment?.comment || '';
     } else {
       update = issue.updates.find((u) => u.date === columnDate);
     }
@@ -422,10 +424,15 @@ export default function ProjectDetailsPage() {
   const getCellHighlight = (issue: Issue, columnDate: string | null): string | undefined => {
     if (columnDate === null) return undefined;
 
-    // Для колонки "Сегодня" ищем по 'today' ИЛИ по сегодняшней дате
     let update: DailyUpdate | undefined;
     if (columnDate === 'today' || columnDate === todayStr) {
-      update = issue.updates.find((u) => u.date === 'today' || u.date === todayStr);
+      // Для колонки "Сегодня" берем ПОСЛЕДНИЙ комментарий с датой 'today'
+      const todayUpdates = issue.updates.filter((u) => u.date === 'today' || u.date === todayStr);
+      update = todayUpdates.length > 0 ? todayUpdates[todayUpdates.length - 1] : undefined;
+    } else if (columnDate === 'last') {
+      // Для колонки "Предыдущие комментарии" используем getPreviousComment
+      const previousComment = getPreviousComment(issue);
+      return previousComment?.highlight;
     } else {
       update = issue.updates.find((u) => u.date === columnDate);
     }
@@ -436,14 +443,15 @@ export default function ProjectDetailsPage() {
   const getCellStatusType = (issue: Issue, columnDate: string | null): string | undefined => {
     if (columnDate === null) return undefined;
 
-    // Для колонки "Сегодня" ищем по 'today' ИЛИ по сегодняшней дате
     let update: DailyUpdate | undefined;
     if (columnDate === 'today' || columnDate === todayStr) {
-      update = issue.updates.find((u) => u.date === 'today' || u.date === todayStr);
+      // Для колонки "Сегодня" берем ПОСЛЕДНИЙ комментарий с датой 'today'
+      const todayUpdates = issue.updates.filter((u) => u.date === 'today' || u.date === todayStr);
+      update = todayUpdates.length > 0 ? todayUpdates[todayUpdates.length - 1] : undefined;
     } else if (columnDate === 'last') {
-      // Для колонки "Последний комментарий" получаем statusType последнего non-today комментария
-      const lastComment = getLastComment(issue);
-      return lastComment?.statusType;
+      // Для колонки "Предыдущие комментарии" используем getPreviousComment
+      const previousComment = getPreviousComment(issue);
+      return previousComment?.statusType;
     } else {
       update = issue.updates.find((u) => u.date === columnDate);
     }
@@ -456,10 +464,12 @@ export default function ProjectDetailsPage() {
 
     let update: DailyUpdate | undefined;
     if (columnDate === 'today' || columnDate === todayStr) {
-      update = issue.updates.find((u) => u.date === 'today' || u.date === todayStr);
+      // Для колонки "Сегодня" берем ПОСЛЕДНИЙ комментарий с датой 'today'
+      const todayUpdates = issue.updates.filter((u) => u.date === 'today' || u.date === todayStr);
+      update = todayUpdates.length > 0 ? todayUpdates[todayUpdates.length - 1] : undefined;
     } else if (columnDate === 'last') {
-      const lastComment = getLastComment(issue);
-      return lastComment?.responsibles || [];
+      const previousComment = getPreviousComment(issue);
+      return previousComment?.responsibles || [];
     } else {
       update = issue.updates.find((u) => u.date === columnDate);
     }
@@ -639,6 +649,44 @@ export default function ProjectDetailsPage() {
     return latestUpdate;
   };
 
+  // Получить второй по свежести комментарий (для колонки "Предыдущие комментарии")
+  const getPreviousComment = (issue: Issue): DailyUpdate | null => {
+    if (issue.updates.length === 0) return null;
+
+    // Сортируем все комментарии по дате (новые в конце)
+    const sortedUpdates = [...issue.updates].sort((a, b) => {
+      const dateA = new Date(a.date === 'today' ? todayStr : a.date);
+      const dateB = new Date(b.date === 'today' ? todayStr : b.date);
+      return dateA.getTime() - dateB.getTime();
+    });
+
+    // Логика:
+    // 1. Если есть несколько комментариев с датой 'today' → вернуть предпоследний из них
+    // 2. Если есть только 1 комментарий 'today' → вернуть последний не-'today'
+    // 3. Если нет комментариев 'today' → вернуть последний вообще
+
+    const todayComments = sortedUpdates.filter((u) => u.date === 'today' || u.date === todayStr);
+    // Исключаем не только 'today', но и текущую дату (todayStr), чтобы избежать показывать текущее обновление
+    const nonTodayComments = sortedUpdates.filter((u) => {
+      const updateDate = u.date === 'today' ? todayStr : u.date;
+      return updateDate !== todayStr;
+    });
+
+    // Если есть 2+ комментариев 'today' → вернуть предпоследний из них
+    if (todayComments.length >= 2) {
+      return todayComments[todayComments.length - 2];
+    }
+
+    // Если есть старые комментарии (не сегодня) → вернуть последний из них
+    if (nonTodayComments.length > 0) {
+      return nonTodayComments[nonTodayComments.length - 1];
+    }
+
+    // Если нет старых комментариев → вернуть null (нет "Предыдущих")
+    return null;
+  };
+
+
   const handleSetResponsible = async (issueId: string, columnDate: string | null, user: { id: string; name: string; account: string }) => {
     try {
       console.log('handleSetResponsible called:', { issueId, columnDate, user });
@@ -652,7 +700,7 @@ export default function ProjectDetailsPage() {
       // Находим нужное обновление
       let update = null;
       if (columnDate === 'last') {
-        update = getLastComment(issue);
+        update = getPreviousComment(issue);
       } else {
         const dateToUse = (columnDate === 'today' || columnDate === todayStr) ? 'today' : columnDate;
         update = issue.updates.find((u) => u.date === dateToUse || u.date === columnDate || (columnDate === 'today' && u.date === todayStr));
@@ -718,7 +766,7 @@ export default function ProjectDetailsPage() {
       // Находим нужное обновление
       let update = null;
       if (columnDate === 'last') {
-        update = getLastComment(issue);
+        update = getPreviousComment(issue);
       } else {
         const dateToUse = (columnDate === 'today' || columnDate === todayStr) ? 'today' : columnDate;
         update = issue.updates.find((u) => u.date === dateToUse || u.date === columnDate || (columnDate === 'today' && u.date === todayStr));
@@ -769,7 +817,7 @@ export default function ProjectDetailsPage() {
       // Находим нужное обновление
       let update = null;
       if (columnDate === 'last') {
-        update = getLastComment(issue);
+        update = getPreviousComment(issue);
       } else {
         const dateToUse = (columnDate === 'today' || columnDate === todayStr) ? 'today' : columnDate;
         update = issue.updates.find((u) => u.date === dateToUse || u.date === columnDate || (columnDate === 'today' && u.date === todayStr));
@@ -1029,7 +1077,7 @@ export default function ProjectDetailsPage() {
       // Когда пользователь редактирует последний комментарий, мы должны обновить его
       // но при сохранении использовать его оригинальную дату
 
-      const lastComment = getLastComment(issue);
+      const lastComment = getPreviousComment(issue);
       if (!lastComment) return; // Если нет последнего комментария, ничего не делаем
 
       // Проверяем, изменился ли текст
@@ -1757,6 +1805,8 @@ export default function ProjectDetailsPage() {
 
             {/* Столбцы дат */}
             {columnHeaders.slice(1).map((header, index, visibleHeaders) => {
+              const isLastColumn = index === visibleHeaders.length - 1;
+
               // Скрываем колонку "Предыдущие комментарии" если она скрыта
               if (header.date === 'last' && hiddenColumns.has('last')) {
                 return null;
@@ -1766,6 +1816,7 @@ export default function ProjectDetailsPage() {
                 return null;
               }
 
+
               const cellValue = getCellValue(issue, header.date);
               const highlight = getCellHighlight(issue, header.date);
               const statusType = getCellStatusType(issue, header.date);
@@ -1774,18 +1825,17 @@ export default function ProjectDetailsPage() {
               const isQuestionEmpty = !issue.question.trim();
 
               // Для колонки "Последний комментарий" получаем дату последнего комментария
-              const lastCommentDate = header.date === 'last' ? getLastComment(issue)?.date : null;
+              const lastCommentDate = header.date === 'last' ? getPreviousComment(issue)?.date : null;
               const isLastCommentEmpty = header.date === 'last' && !cellValue.trim();
               const textareaElement = textareaRefs.current[`${issue.id}-${header.date}`];
               const isFocused = document.activeElement === textareaElement;
-              const isLastColumn = index === visibleHeaders.length - 1;
 
               // Special rendering for deadline column
               if (header.date === 'deadline') {
                 const dueDateStr = issue.due_date;
                 const dueDate = dueDateStr ? dayjs(dueDateStr) : null;
 
-                return (
+                const deadlineElement = (
                   <div
                     key={`${issue.id}-deadline`}
                     style={{
@@ -1862,6 +1912,8 @@ export default function ProjectDetailsPage() {
                     )}
                   </div>
                 );
+
+                return deadlineElement;
               }
 
 
