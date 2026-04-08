@@ -9,6 +9,7 @@ import RegisterPage from './pages/RegisterPage';
 import UsersPage from './pages/UsersPage';
 import ProjectsPage from './pages/ProjectsPage';
 import ProjectDetailsPage from './pages/ProjectDetailsPage';
+import ProjectDetailsPageOld from './pages/ProjectDetailsPageOld';
 
 // Components
 import ProtectedRoute from './components/ProtectedRoute';
@@ -49,6 +50,8 @@ function App() {
               <Route path="/users" element={<UsersPage />} />
               <Route path="/projects" element={<ProjectsPage />} />
               <Route path="/projects/:projectId" element={<ProjectDetailsPage />} />
+              {/* Old version for comparison */}
+              <Route path="/projects-old/:projectId" element={<ProjectDetailsPageOld />} />
             </Route>
 
             {/* Redirect */}

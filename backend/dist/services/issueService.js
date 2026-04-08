@@ -314,6 +314,7 @@ class IssueService {
                 number: issue.number,
                 question: issue.name,
                 parent_id: issue.parent_id,
+                due_date: issue.due_date,
                 updates,
             };
         });

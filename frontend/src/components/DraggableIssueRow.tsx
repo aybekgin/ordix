@@ -54,6 +54,7 @@ export const DraggableIssueRow: React.FC<DraggableIssueRowProps> = ({
       ref={setNodeRef}
       style={{
         display: 'flex',
+        width: '100%',
         borderBottom: isLastIssue || nextIssueIsSubtask ? 'none' : '1px solid #d9d9d9',
         position: 'relative',
         ...style,

@@ -3,6 +3,8 @@
  * Extracted from ProjectDetailsPage for better reusability and testability
  */
 
+import { ArrowUpOutlined, ArrowDownOutlined, CheckOutlined, PauseOutlined, RightOutlined } from '@ant-design/icons';
+
 interface DailyUpdate {
   id?: string;
   date: string;
@@ -230,18 +232,7 @@ export const getStatusBorderColor = (statusType: string | undefined): string => 
 /**
  * Получить информацию о статусе (иконка, цвет, название)
  */
-export const getStatusInfo = (
-  statusType: string | undefined,
-  iconComponents: {
-    ArrowUpOutlined: any;
-    ArrowDownOutlined: any;
-    CheckOutlined: any;
-    PauseOutlined: any;
-    RightOutlined: any;
-  }
-) => {
-  const { ArrowUpOutlined, ArrowDownOutlined, CheckOutlined, PauseOutlined, RightOutlined } =
-    iconComponents;
+export const getStatusInfo = (statusType: string | undefined) => {
 
   const statusMap: Record<
     string,
