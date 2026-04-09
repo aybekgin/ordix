@@ -10,22 +10,14 @@ import {
   Legend,
   ResponsiveContainer,
 } from 'recharts';
-
-interface DailyUpdate {
-  id?: string;
-  date: string;
-  comment: string;
-  statusType?: string;
-  originalComment?: string;
-  responsibles?: { id: string; name: string; account: string }[];
-}
+import type { DailyUpdate, StatusType } from '../types';
 
 interface IssueChartPanelProps {
   updates: DailyUpdate[];
 }
 
 // Конвертируем статус в числовое значение для линии тренда
-const getStatusScore = (statusType: string | undefined): number => {
+const getStatusScore = (statusType: StatusType | null | undefined): number => {
   switch (statusType) {
     case 'IMPROVEMENT':
       return 3; // Улучшение
@@ -52,7 +44,7 @@ const getStatusScore = (statusType: string | undefined): number => {
   }
 };
 
-const getStatusColor = (statusType: string | undefined): string => {
+const getStatusColor = (statusType: StatusType | null | undefined): string => {
   switch (statusType) {
     case 'IMPROVEMENT':
       return '#52c41a'; // зелёный
@@ -126,7 +118,7 @@ export default function IssueChartPanel({ updates }: IssueChartPanelProps) {
 
   // Готовим данные для графика
   const chartData = last7Updates.map((update, index) => {
-    const statusType = update.statusType || 'NORMAL';
+    const statusType = (update.statusType || 'NORMAL') as StatusType;
     return {
       index: index + 1,
       date: update.date === 'today' ? 'Сегодня' : update.date,
@@ -139,15 +131,15 @@ export default function IssueChartPanel({ updates }: IssueChartPanelProps) {
 
   // Подсчитываем количество каждого статуса
   const statusCounts = last7Updates.reduce((acc, update) => {
-    const status = update.statusType || 'NORMAL';
+    const status = (update.statusType || 'NORMAL') as StatusType;
     acc[status] = (acc[status] || 0) + 1;
     return acc;
   }, {} as Record<string, number>);
 
   const statsSummary = Object.entries(statusCounts).map(([status, count]) => ({
-    status: getStatusLabel(status),
+    status: getStatusLabel(status as StatusType),
     count,
-    color: getStatusColor(status),
+    color: getStatusColor(status as StatusType),
   }));
 
   return (

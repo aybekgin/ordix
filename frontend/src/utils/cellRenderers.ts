@@ -4,28 +4,7 @@
  */
 
 import { ArrowUpOutlined, ArrowDownOutlined, CheckOutlined, PauseOutlined, RightOutlined } from '@ant-design/icons';
-
-interface DailyUpdate {
-  id?: string;
-  date: string;
-  comment: string;
-  highlight?: string;
-  statusType?: string;
-  originalComment?: string;
-  responsibles?: { id: string; name: string; account: string }[];
-}
-
-interface Issue {
-  id: string;
-  number?: number | null;
-  question: string;
-  updates: DailyUpdate[];
-  due_date?: string;
-  parent_id?: string | null;
-  isTemporary?: boolean;
-  isNew?: boolean;
-  parentIssueId?: string | null;
-}
+import type { Issue, DailyUpdate, StatusType } from '../types';
 
 /**
  * Получить последний (самый свежий) комментарий для колонки "Сегодня"
@@ -140,7 +119,7 @@ export const getCellStatusType = (
   issue: Issue,
   columnDate: string | null,
   todayStr: string
-): string | undefined => {
+): StatusType | null | undefined => {
   if (columnDate === null) return undefined;
 
   if (columnDate === 'last') {
@@ -174,7 +153,7 @@ export const getCellResponsibles = (
 /**
  * Получить цвет фона по типу статуса
  */
-export const getStatusColor = (statusType: string | undefined): string => {
+export const getStatusColor = (statusType: StatusType | null | undefined): string => {
   switch (statusType) {
     case 'IMPROVEMENT':
       return '#e3f2fd'; // синий фон (улучшение)
@@ -203,7 +182,7 @@ export const getStatusColor = (statusType: string | undefined): string => {
 /**
  * Получить цвет рамки по типу статуса
  */
-export const getStatusBorderColor = (statusType: string | undefined): string => {
+export const getStatusBorderColor = (statusType: StatusType | null | undefined): string => {
   switch (statusType) {
     case 'IMPROVEMENT':
       return '#1f73e8'; // синяя рамка (улучшение)
@@ -232,7 +211,7 @@ export const getStatusBorderColor = (statusType: string | undefined): string => 
 /**
  * Получить информацию о статусе (иконка, цвет, название)
  */
-export const getStatusInfo = (statusType: string | undefined) => {
+export const getStatusInfo = (statusType: StatusType | null | undefined) => {
 
   const statusMap: Record<
     string,

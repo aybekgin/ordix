@@ -4,12 +4,12 @@
  */
 
 import { Dispatch, SetStateAction } from 'react';
-import type { Issue, DailyUpdate } from '../types';
+import type { Issue, DailyUpdate, StatusType } from '../types';
 
 interface UseColumnManagementReturn {
   handleToggleColumnVisibility: (columnId: string, isVisible: boolean) => void;
   getColumnWidth: (date: string | null) => number | undefined;
-  getLastCommentStatus: (issue: Issue) => string | undefined;
+  getLastCommentStatus: (issue: Issue) => StatusType | null | undefined;
   getLastComment: (issue: Issue) => DailyUpdate | null;
 }
 
@@ -67,7 +67,7 @@ export const useColumnManagement = (
   /**
    * Get status type of the last (most recent) comment
    */
-  const getLastCommentStatus = (issue: Issue): string | undefined => {
+  const getLastCommentStatus = (issue: Issue): StatusType | null | undefined => {
     if (issue.updates.length === 0) return undefined;
 
     // Find the most recent update

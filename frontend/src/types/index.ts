@@ -57,3 +57,25 @@ export interface ProjectColumn {
   created_at: Date;
   updated_at: Date;
 }
+
+export interface DailyUpdate {
+  id?: string;
+  date: string;
+  comment: string;
+  highlight?: string;
+  statusType?: StatusType | null;
+  originalComment?: string;
+  responsibles?: { id: string; name: string; account: string }[];
+}
+
+export interface Issue {
+  id: string;
+  number?: number | null;
+  question: string;
+  updates: DailyUpdate[];
+  due_date?: string;
+  parent_id?: string | null;
+  isTemporary?: boolean;
+  isNew?: boolean;
+  parentIssueId?: string | null;
+}

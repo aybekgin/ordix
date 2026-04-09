@@ -157,6 +157,13 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
   const textareaRefs = useRef<Record<string, HTMLTextAreaElement | null>>({});
   const originalQuestionRefs = useRef<Record<string, string>>({});
 
+  // Archive state for appendCommentForToday functionality
+  const [archivingIssueId, setArchivingIssueId] = useState<string | null>(null);
+  const [archivedComments, setArchivedComments] = useState<Record<string, {
+    todayComment: DailyUpdate;
+    previousComment: DailyUpdate | null;
+  }>>({});
+
   // Настройка sensors для drag and drop
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -190,7 +197,7 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
     const headers: ColumnHeader[] = [
       { date: null, label: 'Вопрос' },
       { date: 'last', label: 'Предыдущие комментарии' },
-      { date: 'today', label: 'Сегодня' },
+      { date: 'today', label: 'Последний комментарий' },
       { date: 'deadline', label: 'Срок' },
     ];
 
@@ -263,7 +270,7 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
               {
                 date: dateToUse,
                 comment: value,
-                statusType: 'NORMAL',
+                statusType: 'NORMAL' as StatusType,
                 originalComment: undefined, // Новое обновление - undefined означает, что оно новое
               },
             ],
@@ -336,7 +343,7 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
                 targetIssue.updates.push({
                   date: dateToUse,
                   comment: cellValue.trim(),
-                  statusType: 'NORMAL',
+                  statusType: 'NORMAL' as StatusType,
                   originalComment: undefined,
                 });
               }

@@ -1,7 +1,7 @@
 import React, { useMemo, useRef } from 'react';
 import dayjs from 'dayjs';
 import { Button, Input, DatePicker } from 'antd';
-import { SearchOutlined, CalendarOutlined, UserAddOutlined } from '@ant-design/icons';
+import { SearchOutlined, CalendarOutlined, UserAddOutlined, PlusOutlined } from '@ant-design/icons';
 import DraggableIssueRow from './DraggableIssueRow';
 import CommandAutocomplete from './CommandAutocomplete';
 import {
@@ -16,7 +16,7 @@ import {
 } from '../utils/cellRenderers';
 import { getCommandSuggestions } from '../utils/commandParser';
 import { findUpdateByColumn, getPreviousCommentByDate } from '../utils/updateLogic';
-import type { Issue, ProjectColumn } from '../types';
+import type { Issue, ProjectColumn, StatusType } from '../types';
 
 /**
  * Интерфейс для пропсов компонента IssueTableRow
@@ -55,7 +55,7 @@ interface IssueTableRowProps {
   onPaste: (e: React.ClipboardEvent<HTMLTextAreaElement>, issueId: string, date: string | null) => void;
   onQuestionChange: (issueId: string, value: string) => void;
   onDeadlineChange: (issueId: string, dateStr: string) => void;
-  onStatusChange: (issueId: string, updateId: string | undefined, status: string) => void;
+  onStatusChange: (issueId: string, updateId: string | undefined, statusType: StatusType | null) => Promise<void>;
   onSetResponsible: (issueId: string, date: string | null, responsible: any) => Promise<void>;
   onRemoveResponsible: (issueId: string, date: string | null, responsibleId: string) => void;
   onResponsibleSearchChange: (query: string, issueId: string, cellDate: string | null) => void;
@@ -130,8 +130,16 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
   // Track blur timeout to prevent it from interfering with opening new cells
   const blurTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
-  const lastStatus = useMemo(() => getStatusColor(issue), [issue]);
-  const issueBorderColor = useMemo(() => getStatusBorderColor(lastStatus), [lastStatus]);
+  // Track hover state for plus button
+  const [hoveredPlusButton, setHoveredPlusButton] = React.useState(false);
+
+  const lastStatusType = useMemo(() => {
+    // Get the last comment's status type from the issue
+    if (issue.updates.length === 0) return undefined;
+    const lastUpdate = issue.updates[issue.updates.length - 1];
+    return lastUpdate?.statusType;
+  }, [issue]);
+  const issueBorderColor = useMemo(() => getStatusBorderColor(lastStatusType), [lastStatusType]);
   const isLastIssue = useMemo(() => issueIndex === sortedIssues.length - 1, [issueIndex, sortedIssues.length]);
   const nextIssueIsSubtask = useMemo(() => !isLastIssue && sortedIssues[issueIndex + 1].parent_id, [isLastIssue, issueIndex, sortedIssues]);
   const isFirstRow = useMemo(() => issueIndex === 0, [issueIndex]);
@@ -458,7 +466,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
               onHoverCellChange(null);
             }}
           >
-            <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '4px', position: 'relative' }}>
+            <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '4px', position: 'relative', zIndex: 1 }}>
               {/* Показываем текст когда не редактируем и есть содержимое */}
               {editingCellKey !== `${issue.id}-${header.date}` && cellValue.trim() && (
                 <div style={{
@@ -618,14 +626,14 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                               onClick={(e) => e.stopPropagation()}
                             >
                               {(['NORMAL', 'IMPROVEMENT', 'DECLINE', 'CLOSED', 'FROZEN', 'DONE', 'REVIEW', 'TEST', 'PROGRESS', 'BACKLOG'] as const).map((st) => {
-                                const stInfo = getStatusInfo(st);
+                                const stInfo = getStatusInfo(st as StatusType);
                                 const StIcon = stInfo.icon;
                                 return (
                                   <div
                                     key={st}
                                     onClick={(e) => {
                                       e.stopPropagation();
-                                      onStatusChange(issue.id, updateId, st);
+                                      onStatusChange(issue.id, updateId, st as StatusType);
                                       onStatusMenuOpen(null);
                                     }}
                                     style={{
@@ -773,37 +781,72 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                           )}
                         </div>
                       ) : (
-                        <Button
-                          type="text"
-                          size="small"
-                          icon={<UserAddOutlined />}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            // Cancel blur timeout when opening new cell
-                            if (blurTimeoutRef.current) {
-                              clearTimeout(blurTimeoutRef.current);
-                              blurTimeoutRef.current = null;
-                            }
-                            onResponsibleEditingChange(cellKey);
-                          }}
-                          style={{
-                            padding: '2px',
-                            minWidth: '20px',
-                            height: '20px',
-                            width: '20px',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            borderRadius: '50%',
-                            fontSize: '12px',
-                            color: '#fff',
-                            border: 'none',
-                            backgroundColor: '#1890ff',
-                            opacity: hoveredCellKey === cellKey ? 1 : 0.15,
-                            transition: 'opacity 0.2s ease',
-                          }}
-                          title="Добавить ответственного"
-                        />
+                        <>
+                          <Button
+                            type="text"
+                            size="small"
+                            icon={<UserAddOutlined />}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              // Cancel blur timeout when opening new cell
+                              if (blurTimeoutRef.current) {
+                                clearTimeout(blurTimeoutRef.current);
+                                blurTimeoutRef.current = null;
+                              }
+                              onResponsibleEditingChange(cellKey);
+                            }}
+                            style={{
+                              padding: '2px',
+                              minWidth: '20px',
+                              height: '20px',
+                              width: '20px',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              borderRadius: '50%',
+                              fontSize: '12px',
+                              color: '#fff',
+                              border: 'none',
+                              backgroundColor: '#1890ff',
+                              opacity: hoveredCellKey === cellKey ? 1 : 0.15,
+                              transition: 'opacity 0.2s ease',
+                            }}
+                            title="Добавить ответственного"
+                          />
+
+                          {/* Plus icon for 'today' column only */}
+                          {header.date === 'today' && (
+                            <div
+                              style={{ position: 'absolute', top: '50%', right: '-25px', transform: 'translateY(-50%)' }}
+                              onMouseEnter={() => setHoveredPlusButton(true)}
+                              onMouseLeave={() => setHoveredPlusButton(false)}
+                            >
+                              <Button
+                                type="text"
+                                size="large"
+                                icon={<PlusOutlined />}
+                                disabled
+                                style={{
+                                  padding: '0',
+                                  minWidth: '34px',
+                                  height: '34px',
+                                  width: '34px',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  borderRadius: '50%',
+                                  fontSize: '16px',
+                                  color: '#fff',
+                                  border: 'none',
+                                  backgroundColor: 'rgb(38 151 255 / 77%)',
+                                  opacity: hoveredPlusButton ? 1 : (hoveredCellKey === cellKey ? 0.5 : 0),
+                                  transition: 'opacity 0.2s ease',
+                                  cursor: 'default',
+                                }}
+                              />
+                            </div>
+                          )}
+                        </>
                       )}
                     </>
                   );

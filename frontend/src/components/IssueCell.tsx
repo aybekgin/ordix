@@ -13,7 +13,7 @@ import {
 } from '../utils/cellRenderers';
 import { getCommandSuggestions } from '../utils/commandParser';
 import { findUpdateByColumn } from '../utils/updateLogic';
-import type { Issue } from '../types';
+import type { Issue, StatusType } from '../types';
 
 /**
  * Интерфейс для пропсов компонента IssueCell
@@ -273,7 +273,7 @@ export const IssueCell: React.FC<IssueCellProps> = ({
                   onClick={(e) => e.stopPropagation()}
                 >
                   {(['NORMAL', 'IMPROVEMENT', 'DECLINE', 'CLOSED', 'FROZEN', 'DONE', 'REVIEW', 'TEST', 'PROGRESS', 'BACKLOG'] as const).map((st) => {
-                    const stInfo = getStatusInfo(st);
+                    const stInfo = getStatusInfo(st as StatusType);
                     const StIcon = stInfo.icon;
                     return (
                       <div
