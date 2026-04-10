@@ -11,7 +11,7 @@ const issueService = new IssueService();
  */
 router.post('/', async (req: Request, res: Response) => {
   try {
-    const { project_id, name, due_date, assignee_id, parent_id, insert_after_id } = req.body;
+    const { project_id, name, due_date, assignee_id, parent_id, insert_after_id, insert_before_id } = req.body;
 
     if (!project_id || !name || !due_date) {
       res.status(400).json({
@@ -27,6 +27,7 @@ router.post('/', async (req: Request, res: Response) => {
       assignee_id,
       parent_id,
       insert_after_id,
+      insert_before_id,
     };
 
     const issue = await issueService.createIssue(dto);

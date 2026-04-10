@@ -16,7 +16,7 @@ const createMockUpdate = (id: string, date: string, comment: string): DailyUpdat
   id,
   date,
   comment,
-  status_type: 'NORMAL',
+  status_type: 'BACKLOG',
   responsibles: [],
 });
 
@@ -292,7 +292,7 @@ describe('issueUpdaters', () => {
       const issue = createMockIssue('1', 'Question', updates);
       const issues = [issue];
 
-      const statuses = ['NORMAL', 'IMPROVEMENT', 'DECLINE', 'CLOSED', 'FROZEN', 'DONE', 'REVIEW', 'TEST', 'PROGRESS', 'BACKLOG'] as any[];
+      const statuses = ['BACKLOG', 'IMPROVEMENT', 'DECLINE', 'CLOSED', 'FROZEN', 'DONE', 'REVIEW', 'TEST', 'PROGRESS', 'BACKLOG'] as any[];
 
       statuses.forEach(status => {
         const result = updateIssueUpdateStatus(issues, '1', 'u1', status);

@@ -89,3 +89,41 @@ export const addDaysToDateString = (dateStr: string, days: number): string => {
   date.setDate(date.getDate() + days);
   return formatDateDMY(date);
 };
+
+/**
+ * Format ISO datetime string to display format with time
+ * Input: "2026-04-09T14:30:45Z" or "2026-04-09T14:30:45.123Z"
+ * Output: "09.04.2026 14:30"
+ */
+export const formatISODateTimeForDisplay = (isoDateTime: string): string => {
+  try {
+    const date = new Date(isoDateTime);
+    const day = String(date.getDate()).padStart(2, '0');
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const year = date.getFullYear();
+    const hours = String(date.getHours()).padStart(2, '0');
+    const minutes = String(date.getMinutes()).padStart(2, '0');
+    return `${day}.${month}.${year} ${hours}:${minutes}`;
+  } catch (error) {
+    return isoDateTime; // Return original if parsing fails
+  }
+};
+
+/**
+ * Format date for display - handles both DD.MM.YYYY and ISO datetime formats
+ * If ISO datetime provided, shows date with time
+ * If DD.MM.YYYY provided, shows just the date
+ */
+export const formatDateForDisplay = (dateStr: string | undefined): string => {
+  if (!dateStr) return '';
+
+  if (dateStr.includes('T')) {
+    // ISO datetime format
+    return formatISODateTimeForDisplay(dateStr);
+  } else if (isValidDateDMY(dateStr)) {
+    // DD.MM.YYYY format
+    return dateStr;
+  }
+
+  return dateStr;
+};

@@ -5,6 +5,20 @@
 
 import { ArrowUpOutlined, ArrowDownOutlined, CheckOutlined, PauseOutlined, RightOutlined } from '@ant-design/icons';
 import type { Issue, DailyUpdate, StatusType } from '../types';
+import { formatDateForDisplay, formatISODateTimeForDisplay } from './dateUtils';
+import { getLastItem, getSecondLastItem, getComparableDate, isTodayDate } from './dateHelpers';
+
+/**
+ * Получить комментарий по его ID
+ * Это основной способ поиска комментариев (вместо поиска по дате)
+ */
+export const getUpdateById = (
+  issue: Issue,
+  updateId: string | undefined
+): DailyUpdate | undefined => {
+  if (!updateId) return undefined;
+  return issue.updates.find((u) => u.id === updateId);
+};
 
 /**
  * Получить последний (самый свежий) комментарий для колонки "Сегодня"
@@ -17,56 +31,77 @@ export const getUpdateForColumn = (
 ): DailyUpdate | undefined => {
   if (columnDate === null) return undefined;
 
+  // Для колонки "Сегодня" (columnDate = 'today') берем ПОСЛЕДНИЙ 'today' комментарий
   if (columnDate === 'today' || columnDate === todayStr) {
-    // Для колонки "Сегодня" берем ПОСЛЕДНИЙ (самый свежий) комментарий
-    const todayUpdates = issue.updates.filter((u) => u.date === 'today' || u.date === todayStr);
-    return todayUpdates.length > 0 ? todayUpdates[todayUpdates.length - 1] : undefined;
+    const todayUpdates = issue.updates.filter((u) => u.date === 'today' || u.date.startsWith(todayStr));
+    return getLastItem(todayUpdates);
   }
 
-  // Для остальных дат ищем точное совпадение
-  return issue.updates.find((u) => u.date === columnDate);
+  // Для остальных дат ищем совпадение по дате (дата может содержать время)
+  return issue.updates.find((u) => u.date === columnDate || u.date.startsWith(columnDate));
 };
 
 /**
- * Получить второй по свежести комментарий (для колонки "Предыдущие комментарии")
- * Логика:
- * 1. Если есть несколько комментариев с датой 'today' → вернуть предпоследний из них
- * 2. Если есть только 1 комментарий 'today' → вернуть последний не-'today'
- * 3. Если нет комментариев 'today' → вернуть последний вообще
+ * Получить комментарий для колонки "Предыдущие комментарии"
+ *
+ * Логика приоритета:
+ * 1. Если есть 2+ 'today' комментариев → вернуть ПРЕДПОСЛЕДНИЙ из них
+ * 2. Если есть старые комментарии (не сегодня) → вернуть ПОСЛЕДНИЙ из них
+ * 3. Если ничего нет → вернуть null
  */
 export const getPreviousComment = (issue: Issue, todayStr: string): DailyUpdate | null => {
   if (issue.updates.length === 0) return null;
 
-  // Сортируем все комментарии по дате (новые в конце)
-  const sortedUpdates = [...issue.updates].sort((a, b) => {
-    const dateA = new Date(a.date === 'today' ? todayStr : a.date);
-    const dateB = new Date(b.date === 'today' ? todayStr : b.date);
-    return dateA.getTime() - dateB.getTime();
+  // Разделяем комментарии на сегодняшние и старые
+  // Сегодняшние - это те, что помечены 'today' или начинаются с todayStr (с учетом времени)
+  const todayComments = issue.updates.filter((u) => u.date === 'today' || u.date.startsWith(todayStr));
+
+  const oldComments = issue.updates.filter((u) => {
+    return u.date !== 'today' && !u.date.startsWith(todayStr);
   });
 
-  const todayComments = sortedUpdates.filter((u) => u.date === 'today' || u.date === todayStr);
-  // Исключаем не только 'today', но и текущую дату (todayStr), чтобы избежать показывать текущее обновление
-  const nonTodayComments = sortedUpdates.filter((u) => {
-    const updateDate = u.date === 'today' ? todayStr : u.date;
-    return updateDate !== todayStr;
-  });
-
-  // Если есть 2+ комментариев 'today' → вернуть предпоследний из них
+  // Приоритет 1: если есть 2+ 'today' комментариев, показываем предпоследний
   if (todayComments.length >= 2) {
-    return todayComments[todayComments.length - 2];
+    return getSecondLastItem(todayComments) || null;
   }
 
-  // Если есть старые комментарии (не сегодня) → вернуть последний из них
-  if (nonTodayComments.length > 0) {
-    return nonTodayComments[nonTodayComments.length - 1];
+  // Приоритет 2: если есть старые комментарии, показываем последний из них
+  if (oldComments.length > 0) {
+    return getLastItem(oldComments) || null;
   }
 
-  // Если нет старых комментариев → вернуть null (нет "Предыдущих")
+  // Приоритет 3: ничего нет
   return null;
 };
 
 /**
- * Получить текст ячейки (комментарий)
+ * Получить текст комментария для ячейки по ID обновления
+ * Используется когда мы знаем конкретный ID комментария
+ */
+export const getCellTextById = (
+  issue: Issue,
+  updateId: string | undefined,
+  textareaRefs: Record<string, HTMLTextAreaElement | null>,
+  cellKey: string
+): string => {
+  // Сначала проверяем textarea (текущее редактирование)
+  const textareaElement = textareaRefs[cellKey];
+  if (textareaElement) {
+    return textareaElement.value || '';
+  }
+
+  // Берем из состояния по ID
+  const update = getUpdateById(issue, updateId);
+  return update?.comment || '';
+};
+
+/**
+ * Получить текст комментария для ячейки
+ *
+ * Приоритет источников:
+ * 1. Для колонки 'last' (Предыдущие) - берем из getPreviousComment (всегда актуально)
+ * 2. Для остальных - сначала проверяем textarea ref (текущее редактирование)
+ * 3. Иначе - берем из состояния (инициализация)
  */
 export const getCellText = (
   issue: Issue,
@@ -76,25 +111,29 @@ export const getCellText = (
 ): string => {
   if (columnDate === null) return '';
 
-  // Сначала проверяем если есть текущее значение в textarea рефе (для мгновенного отображения)
+  // Для колонки "Предыдущие комментарии" (columnDate = 'last')
+  // Всегда берем из getPreviousComment чтобы избежать показа неправильного комментария
+  if (columnDate === 'last') {
+    const previousComment = getPreviousComment(issue, todayStr);
+    return previousComment?.comment || '';
+  }
+
+  // Для остальных колонок: сначала проверяем текущее содержимое textarea
+  // (это важно для мгновенного отображения при редактировании)
   const cellKey = `${issue.id}-${columnDate}`;
   const textareaElement = textareaRefs[cellKey];
   if (textareaElement) {
     return textareaElement.value || '';
   }
 
-  // Иначе берем из состояния (для загрузки/инициализации)
-  if (columnDate === 'last') {
-    const previousComment = getPreviousComment(issue, todayStr);
-    return previousComment?.comment || '';
-  }
-
+  // Если textarea не редактируется, берем из состояния
   const update = getUpdateForColumn(issue, columnDate, todayStr);
   return update?.comment || '';
 };
 
 /**
  * Получить цвет фона ячейки (highlight)
+ * Для 'last' берем из предыдущего комментария, для остальных - из update
  */
 export const getCellHighlight = (
   issue: Issue,
@@ -103,17 +142,16 @@ export const getCellHighlight = (
 ): string | undefined => {
   if (columnDate === null) return undefined;
 
-  if (columnDate === 'last') {
-    const previousComment = getPreviousComment(issue, todayStr);
-    return previousComment?.highlight;
-  }
+  const update = columnDate === 'last'
+    ? getPreviousComment(issue, todayStr)
+    : getUpdateForColumn(issue, columnDate, todayStr);
 
-  const update = getUpdateForColumn(issue, columnDate, todayStr);
   return update?.highlight;
 };
 
 /**
  * Получить тип статуса ячейки
+ * Для 'last' берем из предыдущего комментария, для остальных - из update
  */
 export const getCellStatusType = (
   issue: Issue,
@@ -122,17 +160,16 @@ export const getCellStatusType = (
 ): StatusType | null | undefined => {
   if (columnDate === null) return undefined;
 
-  if (columnDate === 'last') {
-    const previousComment = getPreviousComment(issue, todayStr);
-    return previousComment?.statusType;
-  }
+  const update = columnDate === 'last'
+    ? getPreviousComment(issue, todayStr)
+    : getUpdateForColumn(issue, columnDate, todayStr);
 
-  const update = getUpdateForColumn(issue, columnDate, todayStr);
   return update?.statusType;
 };
 
 /**
  * Получить список ответственных за ячейку
+ * Для 'last' берем из предыдущего комментария, для остальных - из update
  */
 export const getCellResponsibles = (
   issue: Issue,
@@ -141,12 +178,10 @@ export const getCellResponsibles = (
 ): { id: string; name: string; account: string }[] => {
   if (columnDate === null) return [];
 
-  if (columnDate === 'last') {
-    const previousComment = getPreviousComment(issue, todayStr);
-    return previousComment?.responsibles || [];
-  }
+  const update = columnDate === 'last'
+    ? getPreviousComment(issue, todayStr)
+    : getUpdateForColumn(issue, columnDate, todayStr);
 
-  const update = getUpdateForColumn(issue, columnDate, todayStr);
   return update?.responsibles || [];
 };
 
@@ -155,10 +190,6 @@ export const getCellResponsibles = (
  */
 export const getStatusColor = (statusType: StatusType | null | undefined): string => {
   switch (statusType) {
-    case 'IMPROVEMENT':
-      return '#e3f2fd'; // синий фон (улучшение)
-    case 'DECLINE':
-      return '#fff3e0'; // оранжевый фон (снижение)
     case 'CLOSED':
       return '#e6f4ea'; // зеленый фон (закрыто)
     case 'FROZEN':
@@ -166,14 +197,12 @@ export const getStatusColor = (statusType: StatusType | null | undefined): strin
     case 'DONE':
       return '#c8e6c9'; // темно-зеленый фон (исполнено)
     case 'REVIEW':
-      return '#f3e5f5'; // фиолетовый фон (на рассмотрение)
+      return '#f3e5f5'; // фиолетовый фон (на ревью)
     case 'TEST':
-      return '#f3e5f5'; // фиолетовый фон (на тестировании)
+      return '#f3e5f5'; // фиолетовый фон (на тесте)
     case 'PROGRESS':
       return '#e1f5fe'; // голубой фон (в работе)
     case 'BACKLOG':
-      return '#f5f5f5'; // светло-серый фон (бэклог)
-    case 'NORMAL':
     default:
       return '#fff'; // белый фон по умолчанию
   }
@@ -184,10 +213,6 @@ export const getStatusColor = (statusType: StatusType | null | undefined): strin
  */
 export const getStatusBorderColor = (statusType: StatusType | null | undefined): string => {
   switch (statusType) {
-    case 'IMPROVEMENT':
-      return '#1f73e8'; // синяя рамка (улучшение)
-    case 'DECLINE':
-      return '#e65100'; // оранжевая рамка (снижение)
     case 'CLOSED':
       return '#34a853'; // зеленая рамка (закрыто)
     case 'FROZEN':
@@ -195,14 +220,12 @@ export const getStatusBorderColor = (statusType: StatusType | null | undefined):
     case 'DONE':
       return '#27ae60'; // темно-зеленая рамка (исполнено)
     case 'REVIEW':
-      return '#6a1b9a'; // фиолетовая рамка (на рассмотрение)
+      return '#6a1b9a'; // фиолетовая рамка (на ревью)
     case 'TEST':
-      return '#6a1b9a'; // фиолетовая рамка (на тестировании)
+      return '#6a1b9a'; // фиолетовая рамка (на тесте)
     case 'PROGRESS':
       return '#01579b'; // темно-голубая рамка (в работе)
     case 'BACKLOG':
-      return '#424242'; // темно-серая рамка (бэклог)
-    case 'NORMAL':
     default:
       return 'transparent'; // без рамки
   }
@@ -217,20 +240,6 @@ export const getStatusInfo = (statusType: StatusType | null | undefined) => {
     string,
     { label: string; icon: any; bgColor: string; iconColor: string; borderColor: string }
   > = {
-    IMPROVEMENT: {
-      label: 'Улучшение',
-      icon: ArrowUpOutlined,
-      bgColor: '#e3f2fd',
-      iconColor: '#1976d2',
-      borderColor: '#1f73e8',
-    },
-    DECLINE: {
-      label: 'Снижение',
-      icon: ArrowDownOutlined,
-      bgColor: '#fff3e0',
-      iconColor: '#f57c00',
-      borderColor: '#e65100',
-    },
     CLOSED: {
       label: 'Закрыто',
       icon: CheckOutlined,
@@ -245,13 +254,6 @@ export const getStatusInfo = (statusType: StatusType | null | undefined) => {
       iconColor: '#5f6368',
       borderColor: '#5f6368',
     },
-    NORMAL: {
-      label: 'Обычный',
-      icon: RightOutlined,
-      bgColor: '#fff',
-      iconColor: '#999',
-      borderColor: '#999',
-    },
     DONE: {
       label: 'Исполнено',
       icon: CheckOutlined,
@@ -260,14 +262,14 @@ export const getStatusInfo = (statusType: StatusType | null | undefined) => {
       borderColor: '#27ae60',
     },
     REVIEW: {
-      label: 'На рассмотрение',
+      label: 'На ревью',
       icon: RightOutlined,
       bgColor: '#f3e5f5',
       iconColor: '#7b1fa2',
       borderColor: '#6a1b9a',
     },
     TEST: {
-      label: 'На тестировании',
+      label: 'На тесте',
       icon: RightOutlined,
       bgColor: '#f3e5f5',
       iconColor: '#7b1fa2',
@@ -289,5 +291,22 @@ export const getStatusInfo = (statusType: StatusType | null | undefined) => {
     },
   };
 
-  return statusMap[statusType || 'NORMAL'] || statusMap['NORMAL'];
+  return statusMap[statusType || 'BACKLOG'] || statusMap['BACKLOG'];
+};
+
+/**
+ * Получить отображаемую дату из обновления
+ * Если есть createdAt (ISO формат), форматируем с временем
+ * Иначе используем поле date
+ */
+export const getDisplayDate = (update: DailyUpdate | null): string => {
+  if (!update) return '';
+
+  // Если есть createdAt (ISO формат с временем), форматируем его с временем
+  if (update.createdAt) {
+    return formatISODateTimeForDisplay(update.createdAt);
+  }
+
+  // Иначе используем поле date (которое может быть 'ДД.ММ.ГГГГ' или 'today')
+  return update.date || '';
 };

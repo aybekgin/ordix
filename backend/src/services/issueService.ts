@@ -28,8 +28,54 @@ export class IssueService {
     if (dto.project_id) {
       let rank: number;
 
-      // Если указан ID вопроса, после которого вставляем
-      if (dto.insert_after_id) {
+      // Если указан ID вопроса, перед которым вставляем
+      if (dto.insert_before_id) {
+        // Получаем вопрос, перед которым вставляем
+        const issueBeforeProject = await this.issueProjectRepository.findOne({
+          where: {
+            issue_id: dto.insert_before_id,
+            project_id: dto.project_id,
+          },
+        });
+
+        if (issueBeforeProject) {
+          // Получаем вопрос, который находится перед issueBeforeProject
+          const issuePrevProject = await this.issueProjectRepository
+            .createQueryBuilder('ip')
+            .where('ip.project_id = :project_id', { project_id: dto.project_id })
+            .andWhere('ip.rank < :rank', { rank: issueBeforeProject.rank })
+            .orderBy('ip.rank', 'DESC')
+            .take(1)
+            .getOne();
+
+          const rankBefore = issueBeforeProject.rank;
+
+          if (issuePrevProject) {
+            // Есть вопрос до - вставляем между ними
+            const rankAfter = issuePrevProject.rank;
+            const rankBeforeBigInt = typeof rankBefore === 'bigint' ? rankBefore : BigInt(rankBefore as any);
+            const rankAfterBigInt = typeof rankAfter === 'bigint' ? rankAfter : BigInt(rankAfter as any);
+
+            rank = Number((rankAfterBigInt + rankBeforeBigInt) / BigInt(2));
+          } else {
+            // Нет вопроса до - добавляем в начало
+            const rankBeforeBigInt = typeof rankBefore === 'bigint' ? rankBefore : BigInt(rankBefore as any);
+            rank = Number(rankBeforeBigInt / BigInt(2));
+          }
+        } else {
+          // Вопрос не найден, добавляем в конец
+          const maxRankResult = await this.issueProjectRepository
+            .createQueryBuilder('ip')
+            .select('MAX(ip.rank)', 'max_rank')
+            .where('ip.project_id = :project_id', { project_id: dto.project_id })
+            .getRawOne();
+
+          const maxRank = maxRankResult?.max_rank ?? 0;
+          const maxRankBigInt = typeof maxRank === 'bigint' ? maxRank : BigInt(maxRank as any);
+
+          rank = Number(maxRankBigInt + BigInt(1000000000));
+        }
+      } else if (dto.insert_after_id) {
         // Получаем вопрос, после которого вставляем
         const issueAfterProject = await this.issueProjectRepository.findOne({
           where: {
@@ -122,6 +168,7 @@ export class IssueService {
   async getIssueById(issueId: string): Promise<IssueResponseDTO | null> {
     const issue = await this.issueRepository.findOne({
       where: { id: issueId },
+      relations: ['statusUpdates', 'statusUpdates.author'],
     });
 
     if (!issue) {
@@ -208,7 +255,7 @@ export class IssueService {
             issue_id: issueId,
             author_id: dto.author_id,
             comment: '',
-            status_type: StatusType.NORMAL,
+            status_type: StatusType.BACKLOG,
             due_date: dto.due_date,
             created_at: today,
           });
@@ -220,7 +267,7 @@ export class IssueService {
           issue_id: issueId,
           author_id: dto.author_id,
           comment: '',
-          status_type: StatusType.NORMAL,
+          status_type: StatusType.BACKLOG,
           due_date: dto.due_date,
           created_at: today,
         });
@@ -313,32 +360,60 @@ export class IssueService {
     return issues.map((issue) => {
       console.log(`[IssueService] Processing issue ${issue.id} with ${issue.statusUpdates.length} updates`);
 
-      // Группируем обновления по датам
-      const updatesByDate = new Map<string, any>();
+      // Сортируем по дате (новые в конце)
+      const sortedUpdates = issue.statusUpdates.sort((a, b) =>
+        new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+      );
 
-      issue.statusUpdates.forEach((update) => {
+      if (sortedUpdates.length === 0) {
+        return {
+          id: issue.id,
+          number: issue.number,
+          question: issue.name,
+          parent_id: issue.parent_id,
+          due_date: issue.due_date,
+          updates: [],
+        };
+      }
+
+      // Получаем сегодняшнюю дату
+      const today = new Date();
+      const todayDateStr = `${String(today.getDate()).padStart(2, '0')}.${String(today.getMonth() + 1).padStart(2, '0')}.${today.getFullYear()}`;
+
+      // Проверяем, был ли самый последний комментарий создан сегодня
+      const lastUpdate = sortedUpdates[sortedUpdates.length - 1];
+      const lastUpdateDate = new Date(lastUpdate.created_at);
+      const lastUpdateDateStr = `${String(lastUpdateDate.getDate()).padStart(2, '0')}.${String(lastUpdateDate.getMonth() + 1).padStart(2, '0')}.${lastUpdateDate.getFullYear()}`;
+
+      const isLastCommentToday = lastUpdateDateStr === todayDateStr;
+
+      console.log(`[IssueService] Last update date: ${lastUpdateDateStr}, today: ${todayDateStr}, isToday: ${isLastCommentToday}`);
+
+      // Логика: если последний комментарий за сегодня → берем 2 последних
+      //         если за сегодня нет → берем 1 последний
+      let updatesForFrontend: any[];
+      if (isLastCommentToday && sortedUpdates.length >= 2) {
+        // Берем 2 последних комментария
+        updatesForFrontend = sortedUpdates.slice(-2);
+      } else {
+        // Берем только 1 последний
+        updatesForFrontend = sortedUpdates.slice(-1);
+      }
+
+      // Преобразуем в формат фронтенда
+      const updates = updatesForFrontend.map((update: any) => {
         const date = new Date(update.created_at);
         const day = String(date.getDate()).padStart(2, '0');
         const month = String(date.getMonth() + 1).padStart(2, '0');
         const year = date.getFullYear();
-        const dateStr = `${day}.${month}.${year}`;
-
-        console.log(`[IssueService] Update from ${update.created_at} -> dateStr: ${dateStr}, comment: "${update.comment}"`);
-
-        if (!updatesByDate.has(dateStr)) {
-          updatesByDate.set(dateStr, []);
-        }
-        updatesByDate.get(dateStr)!.push(update);
-      });
-
-      // Преобразуем в формат фронтенда
-      const updates = Array.from(updatesByDate.entries()).map(([date, statusUpdates]) => {
-        const latestUpdate = statusUpdates[statusUpdates.length - 1];
+        const hours = String(date.getHours()).padStart(2, '0');
+        const minutes = String(date.getMinutes()).padStart(2, '0');
+        const dateStr = `${day}.${month}.${year} ${hours}:${minutes}`;
 
         // Извлекаем ответственных из junction таблицы
         let responsibles: any[] = [];
-        if (latestUpdate?.responsibles && Array.isArray(latestUpdate.responsibles)) {
-          responsibles = latestUpdate.responsibles.map((r: any) => ({
+        if (update?.responsibles && Array.isArray(update.responsibles)) {
+          responsibles = update.responsibles.map((r: any) => ({
             id: r.user.id,
             name: r.user.name,
             account: r.user.account,
@@ -346,15 +421,15 @@ export class IssueService {
         }
 
         return {
-          id: latestUpdate?.id,
-          date,
-          comment: latestUpdate?.comment || '',
-          statusType: latestUpdate?.status_type || 'NORMAL',
+          id: update?.id,
+          date: dateStr,
+          comment: update?.comment || '',
+          statusType: update?.status_type || 'BACKLOG',
           responsibles,
         };
       });
 
-      console.log(`[IssueService] Grouped into ${updates.length} date buckets`);
+      console.log(`[IssueService] Returning ${updates.length} updates for issue ${issue.id}`);
 
       return {
         id: issue.id,

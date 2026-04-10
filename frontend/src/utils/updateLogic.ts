@@ -9,6 +9,8 @@ import { normalizeDateToUse, parseDateDMY, isValidDateDMY } from './dateUtils';
 /**
  * Find an update for a specific column date
  * Handles special cases: 'today', 'last', concrete dates
+ *
+ * ВАЖНО: когда есть несколько обновлений на одну дату, берем ПОСЛЕДНИЙ (самый свежий)
  */
 export const findUpdateByColumn = (
   issue: Issue,
@@ -21,15 +23,19 @@ export const findUpdateByColumn = (
     return getPreviousCommentByDate(issue, todayStr);
   }
 
-  // For 'today' or todayStr, look for update with either 'today' or the actual todayStr date
+  // For 'today' or todayStr, look for LAST update with either 'today' or the actual todayStr date
+  // (важно: берем последний, если есть несколько)
+  // Дата может содержать время (ДД.ММ.ГГГГ HH:mm), поэтому проверяем startsWith
   if (columnDate === 'today' || columnDate === todayStr) {
-    return (
-      issue.updates.find((u) => u.date === 'today' || u.date === todayStr) || null
+    const todayUpdates = issue.updates.filter(
+      (u) => u.date === 'today' || u.date.startsWith(todayStr)
     );
+    return todayUpdates.length > 0 ? todayUpdates[todayUpdates.length - 1] : null;
   }
 
-  // For other dates, find exact match
-  return issue.updates.find((u) => u.date === columnDate) || null;
+  // For other dates, find match (дата может содержать время)
+  const updates = issue.updates.filter((u) => u.date === columnDate || u.date.startsWith(columnDate));
+  return updates.length > 0 ? updates[updates.length - 1] : null;
 };
 
 /**
@@ -56,12 +62,12 @@ export const getPreviousCommentByDate = (
   });
 
   // Separate today and non-today comments
+  // Сегодняшние - это 'today' или дата, начинающаяся с todayStr
   const todayComments = sortedUpdates.filter(
-    (u) => u.date === 'today' || u.date === todayStr
+    (u) => u.date === 'today' || u.date.startsWith(todayStr)
   );
   const nonTodayComments = sortedUpdates.filter((u) => {
-    const updateDate = u.date === 'today' ? todayStr : u.date;
-    return updateDate !== todayStr;
+    return u.date !== 'today' && !u.date.startsWith(todayStr);
   });
 
   // If 2+ today comments → return second-to-last today comment
@@ -80,16 +86,21 @@ export const getPreviousCommentByDate = (
 
 /**
  * Parse update date string, handling special values like 'today'
+ * Также обрабатывает дату с временем (ДД.ММ.ГГГГ HH:mm)
  */
 export const parseUpdateDate = (dateStr: string, todayStr: string): Date => {
   if (dateStr === 'today') {
     return parseDateDMY(todayStr);
   }
-  if (!isValidDateDMY(dateStr)) {
+
+  // Если дата содержит время, берем только дату часть (до пробела)
+  const datePart = dateStr.split(' ')[0];
+
+  if (!isValidDateDMY(datePart)) {
     // Fallback for invalid dates
     return new Date();
   }
-  return parseDateDMY(dateStr);
+  return parseDateDMY(datePart);
 };
 
 /**
@@ -122,7 +133,13 @@ export const findAllUpdatesByDate = (
 
   const dateToUse = normalizeDateToUse(columnDate, todayStr);
 
-  return issue.updates.filter((u) => u.date === dateToUse || u.date === columnDate);
+  // Дата может содержать время, поэтому проверяем startsWith
+  return issue.updates.filter((u) =>
+    u.date === dateToUse ||
+    u.date === columnDate ||
+    u.date.startsWith(dateToUse) ||
+    u.date.startsWith(columnDate)
+  );
 };
 
 /**

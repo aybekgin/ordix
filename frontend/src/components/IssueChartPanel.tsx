@@ -21,8 +21,6 @@ const getStatusScore = (statusType: StatusType | null | undefined): number => {
   switch (statusType) {
     case 'IMPROVEMENT':
       return 3; // Улучшение
-    case 'NORMAL':
-      return 2; // Обычное
     case 'FROZEN':
       return 1; // Заморожено
     case 'DECLINE':
@@ -38,7 +36,7 @@ const getStatusScore = (statusType: StatusType | null | undefined): number => {
     case 'PROGRESS':
       return 2; // В работе
     case 'BACKLOG':
-      return 1; // Бэклог
+      return 2; // Бэклог
     default:
       return 2;
   }
@@ -48,8 +46,6 @@ const getStatusColor = (statusType: StatusType | null | undefined): string => {
   switch (statusType) {
     case 'IMPROVEMENT':
       return '#52c41a'; // зелёный
-    case 'NORMAL':
-      return '#1890ff'; // синий
     case 'CLOSED':
       return '#722ed1'; // фиолетовый
     case 'FROZEN':
@@ -65,7 +61,7 @@ const getStatusColor = (statusType: StatusType | null | undefined): string => {
     case 'PROGRESS':
       return '#0277bd'; // голубой
     case 'BACKLOG':
-      return '#616161'; // серый
+      return '#1890ff'; // синий
     default:
       return '#1890ff';
   }
@@ -75,8 +71,6 @@ const getStatusLabel = (statusType: string | undefined): string => {
   switch (statusType) {
     case 'IMPROVEMENT':
       return 'Улучшение';
-    case 'NORMAL':
-      return 'Обычное';
     case 'CLOSED':
       return 'Закрыто';
     case 'FROZEN':
@@ -118,7 +112,7 @@ export default function IssueChartPanel({ updates }: IssueChartPanelProps) {
 
   // Готовим данные для графика
   const chartData = last7Updates.map((update, index) => {
-    const statusType = (update.statusType || 'NORMAL') as StatusType;
+    const statusType = (update.statusType || 'BACKLOG') as StatusType;
     return {
       index: index + 1,
       date: update.date === 'today' ? 'Сегодня' : update.date,
@@ -131,7 +125,7 @@ export default function IssueChartPanel({ updates }: IssueChartPanelProps) {
 
   // Подсчитываем количество каждого статуса
   const statusCounts = last7Updates.reduce((acc, update) => {
-    const status = (update.statusType || 'NORMAL') as StatusType;
+    const status = (update.statusType || 'BACKLOG') as StatusType;
     acc[status] = (acc[status] || 0) + 1;
     return acc;
   }, {} as Record<string, number>);

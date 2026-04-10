@@ -8,25 +8,11 @@ export interface ParsedCommand {
 
 export const AVAILABLE_COMMANDS = [
   {
-    command: '/normal',
-    status: StatusType.NORMAL,
-    description: 'Обычный',
-    shortcut: 'normal',
-    cyrillic: 'обычный',
-  },
-  {
-    command: '/improve',
-    status: StatusType.IMPROVEMENT,
-    description: 'Улучшение',
-    shortcut: 'improve',
-    cyrillic: 'улучшение',
-  },
-  {
-    command: '/decline',
-    status: StatusType.DECLINE,
-    description: 'Снижение',
-    shortcut: 'decline',
-    cyrillic: 'снижение',
+    command: '/backlog',
+    status: StatusType.BACKLOG,
+    description: 'Бэклог',
+    shortcut: 'backlog',
+    cyrillic: 'бэклог',
   },
   {
     command: '/done',
@@ -38,16 +24,16 @@ export const AVAILABLE_COMMANDS = [
   {
     command: '/review',
     status: StatusType.REVIEW,
-    description: 'На рассмотрение',
+    description: 'На ревью',
     shortcut: 'review',
-    cyrillic: 'рассмотрение',
+    cyrillic: 'ревью',
   },
   {
     command: '/test',
     status: StatusType.TEST,
-    description: 'На тестировании',
+    description: 'На тесте',
     shortcut: 'test',
-    cyrillic: 'тестировании',
+    cyrillic: 'тесте',
   },
   {
     command: '/progress',
@@ -55,13 +41,6 @@ export const AVAILABLE_COMMANDS = [
     description: 'В работе',
     shortcut: 'progress',
     cyrillic: 'работе',
-  },
-  {
-    command: '/backlog',
-    status: StatusType.BACKLOG,
-    description: 'Бэклог',
-    shortcut: 'backlog',
-    cyrillic: 'бэклог',
   },
   {
     command: '/closed',
@@ -81,8 +60,8 @@ export const AVAILABLE_COMMANDS = [
 
 /**
  * Parses comment text to extract slash commands
- * Supports: /normal, /improve, /decline, /done, /review, /test, /progress, /backlog, /closed, /frozen
- * Default status is NORMAL if no command found
+ * Supports: /backlog, /done, /review, /test, /progress, /closed, /frozen
+ * Default status is BACKLOG if no command found
  */
 export function parseCommand(text: string): ParsedCommand {
   const trimmedText = text.trim();
@@ -100,10 +79,10 @@ export function parseCommand(text: string): ParsedCommand {
     }
   }
 
-  // Default: NORMAL status, no command
+  // Default: BACKLOG status, no command
   return {
     text: trimmedText,
-    status: StatusType.NORMAL,
+    status: StatusType.BACKLOG,
     hasCommand: false,
   };
 }

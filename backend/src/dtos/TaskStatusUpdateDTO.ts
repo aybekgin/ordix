@@ -1,12 +1,9 @@
 export enum StatusTypeDTO {
-  IMPROVEMENT = 'IMPROVEMENT',  // Улучшение
-  DECLINE = 'DECLINE',          // Снижение
-  NORMAL = 'NORMAL',            // Обычный
   CLOSED = 'CLOSED',            // Закрыто
   FROZEN = 'FROZEN',            // Заморожено
   DONE = 'DONE',                // Исполнено
-  REVIEW = 'REVIEW',            // На рассмотрение
-  TEST = 'TEST',                // На тестировании
+  REVIEW = 'REVIEW',            // На ревью
+  TEST = 'TEST',                // На тесте
   PROGRESS = 'PROGRESS',        // В работе
   BACKLOG = 'BACKLOG',          // Бэклог
 }
@@ -35,7 +32,6 @@ export class TaskStatusUpdateResponseDTO {
   author_id!: string;
   comment!: string;
   status_type!: StatusTypeDTO;
-  date?: string; // дата в формате ДД.ММ.ГГГГ
   due_date?: string | null; // срок в формате YYYY-MM-DD
   created_at!: Date;
   updated_at!: Date;
@@ -50,13 +46,6 @@ export class TaskStatusUpdateResponseDTO {
     this.due_date = data.due_date || null;
     this.created_at = data.created_at;
     this.updated_at = data.updated_at;
-
-    // Преобразуем дату из created_at в формат ДД.ММ.ГГГГ
-    const createdDate = new Date(data.created_at);
-    const day = String(createdDate.getDate()).padStart(2, '0');
-    const month = String(createdDate.getMonth() + 1).padStart(2, '0');
-    const year = createdDate.getFullYear();
-    this.date = `${day}.${month}.${year}`;
 
     // Инициализируем массив ответственных из relationship
     if (data.responsibles && Array.isArray(data.responsibles)) {

@@ -41,20 +41,41 @@ const MOCK_DATA: Issue[] = [
  * Transform API response data to internal Issue format
  */
 const transformIssuesData = (data: any[]): Issue[] => {
+  // Get today's date in DD.MM.YYYY format for comparison
+  const today = new Date();
+  const todayStr = `${String(today.getDate()).padStart(2, '0')}.${String(today.getMonth() + 1).padStart(2, '0')}.${today.getFullYear()}`;
+
   return data.map((issue: any) => ({
     id: issue.id,
     number: issue.number,
     question: issue.question,
     due_date: issue.due_date,
     parent_id: issue.parent_id,
-    updates: issue.updates.map((update: any) => ({
-      id: update.id,
-      date: update.date,
-      comment: update.comment,
-      statusType: update.statusType,
-      originalComment: update.comment,
-      responsibles: update.responsibles || [],
-    })),
+    updates: issue.updates.map((update: any) => {
+      // Определяем дату для отображения
+      let displayDate = update.date;
+
+      // Если дата - это ISO datetime, извлекаем дату часть (ДД.ММ.ГГГГ)
+      if (update.date && update.date.includes('T')) {
+        const dateObj = new Date(update.date);
+        displayDate = `${String(dateObj.getDate()).padStart(2, '0')}.${String(dateObj.getMonth() + 1).padStart(2, '0')}.${dateObj.getFullYear()}`;
+      }
+
+      // Проверяем, является ли дата сегодняшней
+      const isTodayDate = displayDate === todayStr;
+
+      return {
+        id: update.id,
+        // Convert today's date to 'today' for easier handling
+        date: isTodayDate ? 'today' : displayDate,
+        comment: update.comment,
+        statusType: update.statusType,
+        originalComment: update.comment,
+        // ISO datetime от бэкенда (дата и время создания комментария)
+        createdAt: update.created_at,
+        responsibles: update.responsibles || [],
+      };
+    }),
   }));
 };
 

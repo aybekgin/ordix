@@ -100,6 +100,25 @@ export const IssueCell: React.FC<IssueCellProps> = ({
   const updateId = useMemo(() => update?.id, [update]);
   const textareaElement = useMemo(() => textareaRefs.current[cellKey], [textareaRefs, cellKey]);
 
+  /**
+   * Единая функция расфокуса textarea и ячейки
+   * Вызывается как при нажатии Escape, так и при обычном blur события
+   * При вызове из onBlur не нужно вызывать textarea.blur() снова (т.к. blur уже произошел)
+   * При вызове из Escape нужно сначала вызвать textarea.blur()
+   * @param fromBlurEvent - true если функция вызвана из обработчика onBlur
+   */
+  const handleTextareaBlur = (fromBlurEvent: boolean = false) => {
+    const textarea = textareaRefs.current[cellKey];
+    if (textarea && !fromBlurEvent) {
+      // Убираем фокус с textarea только если вызвано не из blur события
+      textarea.blur();
+    }
+    // Закрываем меню статусов
+    onStatusMenuOpen(false);
+    // Затем вызываем обработчик расфокуса ячейки (сохранение данных и т.д.)
+    onCellBlur();
+  };
+
   const cellStyle: React.CSSProperties = {
     ...(columnWidth !== undefined
       ? { width: `${columnWidth}px`, flexShrink: 0 }
@@ -114,6 +133,7 @@ export const IssueCell: React.FC<IssueCellProps> = ({
     cursor: isQuestionEmpty ? 'not-allowed' : 'text',
     borderLeft: 'none',
     opacity: isQuestionEmpty ? 0.5 : 1,
+    position: 'relative',
   };
 
   return (
@@ -127,8 +147,7 @@ export const IssueCell: React.FC<IssueCellProps> = ({
             const textarea = textareaRefs.current[cellKey];
             if (textarea) {
               textarea.focus();
-              textarea.selectionStart = textarea.value.length;
-              textarea.selectionEnd = textarea.value.length;
+              // НЕ перемещаем курсор здесь - это делается в onFocus на textarea
             }
           }, 0);
         }
@@ -193,14 +212,12 @@ export const IssueCell: React.FC<IssueCellProps> = ({
             onKeyDown={(e) => {
               if (e.key === 'Escape') {
                 e.preventDefault();
-                const textarea = textareaRefs.current[cellKey];
-                if (textarea) {
-                  textarea.blur();
-                }
+                // Вызываем единую функцию расфокуса, которая обработает и textarea, и ячейку
+                handleTextareaBlur(false);
               }
             }}
             onPaste={onPaste}
-            onBlur={onCellBlur}
+            onBlur={() => handleTextareaBlur(true)}
             autoSize={{ minRows: 1 }}
             style={{
               border: 'none',
@@ -212,13 +229,28 @@ export const IssueCell: React.FC<IssueCellProps> = ({
               backgroundColor: 'transparent',
               lineHeight: '1.5',
             }}
+            onMouseDown={(e) => {
+              // Запоминаем, был ли фокус уже на этом элементе ДО клика
+              const textarea = e.target as HTMLTextAreaElement;
+              const hadFocus = document.activeElement === textarea;
+              (textarea as any).__hadFocusBeforeClick = hadFocus;
+            }}
             onFocus={(e) => {
               e.target.style.outline = 'none';
               e.target.style.boxShadow = 'none';
-              setTimeout(() => {
-                e.target.selectionStart = e.target.value.length;
-                e.target.selectionEnd = e.target.value.length;
-              }, 0);
+
+              // Перемещаем курсор в конец только если фокус пришёл извне
+              // Проверяем флаг, установленный в onMouseDown
+              // undefined или false означают, что фокуса не было - нужно переместить курсор
+              // true означает, что фокус уже был - НЕ перемещаем курсор
+              const hadFocusBeforeClick = (e.target as any).__hadFocusBeforeClick === true;
+
+              if (!hadFocusBeforeClick) {
+                setTimeout(() => {
+                  e.target.selectionStart = e.target.value.length;
+                  e.target.selectionEnd = e.target.value.length;
+                }, 0);
+              }
             }}
           />
         )}
@@ -227,7 +259,7 @@ export const IssueCell: React.FC<IssueCellProps> = ({
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', paddingLeft: '8px', marginTop: '4px', flexWrap: 'wrap', width: '100%' }}>
           {/* Кружок со статусом в начале */}
           {statusType && (
-            <div style={{ position: 'relative' }} data-status-menu="true">
+            <div data-status-menu="true">
               <div
                 onClick={(e) => {
                   e.stopPropagation();
@@ -244,7 +276,7 @@ export const IssueCell: React.FC<IssueCellProps> = ({
                   justifyContent: 'center',
                   flexShrink: 0,
                   cursor: 'pointer',
-                  opacity: statusType === 'NORMAL' ? (hoveredCellKey === cellKey ? 1 : 0.15) : 1,
+                  opacity: statusType === 'BACKLOG' ? (hoveredCellKey === cellKey ? 1 : 0.15) : 1,
                   transition: 'opacity 0.2s ease',
                 }}
                 title={statusInfo.label}
@@ -252,69 +284,6 @@ export const IssueCell: React.FC<IssueCellProps> = ({
               >
                 {statusInfo.icon && <statusInfo.icon style={{ fontSize: '10px', color: statusInfo.iconColor }} />}
               </div>
-
-              {/* Меню выбора статуса */}
-              {statusMenuCellKey === cellKey && (
-                <div
-                  data-status-menu="true"
-                  style={{
-                    position: 'absolute',
-                    top: '25px',
-                    left: 0,
-                    backgroundColor: '#fff',
-                    border: '1px solid #d9d9d9',
-                    borderRadius: '4px',
-                    zIndex: 1000,
-                    boxShadow: '0 2px 8px rgba(0,0,0,0.15)',
-                    minWidth: '150px',
-                    maxHeight: '400px',
-                    overflowY: 'auto',
-                  }}
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  {(['NORMAL', 'IMPROVEMENT', 'DECLINE', 'CLOSED', 'FROZEN', 'DONE', 'REVIEW', 'TEST', 'PROGRESS', 'BACKLOG'] as const).map((st) => {
-                    const stInfo = getStatusInfo(st as StatusType);
-                    const StIcon = stInfo.icon;
-                    return (
-                      <div
-                        key={st}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onStatusChange(st);
-                        }}
-                        style={{
-                          padding: '8px 12px',
-                          cursor: 'pointer',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '8px',
-                          borderBottom: '1px solid #f0f0f0',
-                          backgroundColor: statusType === st ? '#e6f7ff' : '#fff',
-                        }}
-                        onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#f5f5f5')}
-                        onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = statusType === st ? '#e6f7ff' : '#fff')}
-                      >
-                        <div
-                          style={{
-                            width: '16px',
-                            height: '16px',
-                            borderRadius: '50%',
-                            backgroundColor: stInfo.bgColor,
-                            border: `2px solid ${stInfo.borderColor}`,
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            flexShrink: 0,
-                          }}
-                        >
-                          <StIcon style={{ fontSize: '8px', color: stInfo.iconColor }} />
-                        </div>
-                        <span style={{ fontSize: '12px', whiteSpace: 'nowrap' }}>{stInfo.label}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
             </div>
           )}
 
@@ -430,6 +399,81 @@ export const IssueCell: React.FC<IssueCellProps> = ({
           )}
         </div>
       </div>
+
+      {/* Меню выбора статуса - горизонтальное, позиционируется относительно ячейки */}
+      {/* Показываем меню только если есть текст в ячейке */}
+      {statusMenuCellKey === cellKey && cellValue.trim() && (
+        <div
+          data-status-menu="true"
+          style={{
+            position: 'absolute',
+            top: '100%',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            backgroundColor: '#fff',
+            border: 0,
+            borderRadius: '8px',
+            zIndex: 999999,
+            boxShadow: 'rgb(255 255 255) 0px 0px 15px 16px',
+            padding: '12px',
+            display: 'flex',
+            flexDirection: 'row',
+            gap: '8px',
+          }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          {(['BACKLOG', 'PROGRESS', 'FROZEN', 'REVIEW', 'TEST', 'DONE', 'CLOSED'] as const).map((st) => {
+            const stInfo = getStatusInfo(st as StatusType);
+            const StIcon = stInfo.icon;
+            return (
+              <div
+                key={st}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onStatusChange(st);
+                }}
+                style={{
+                  padding: '8px',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  gap: '6px',
+                  backgroundColor: statusType === st ? '#e6f7ff' : '#fff',
+                  borderRadius: '6px',
+                  width: '80px',
+                  transition: 'all 0.2s ease',
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.backgroundColor = statusType === st ? '#bae7ff' : '#f5f5f5';
+                  e.currentTarget.style.transform = 'scale(1.05)';
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.backgroundColor = statusType === st ? '#e6f7ff' : '#fff';
+                  e.currentTarget.style.transform = 'scale(1)';
+                }}
+              >
+                <div
+                  style={{
+                    width: '32px',
+                    height: '32px',
+                    borderRadius: '50%',
+                    backgroundColor: stInfo.bgColor,
+                    border: `3px solid ${stInfo.borderColor}`,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
+                  }}
+                >
+                  <StIcon style={{ fontSize: '16px', color: stInfo.iconColor }} />
+                </div>
+                <span style={{ fontSize: '10px', whiteSpace: 'nowrap', textAlign: 'center', fontWeight: statusType === st ? '600' : '400' }}>{stInfo.label}</span>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 };

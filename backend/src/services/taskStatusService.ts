@@ -12,61 +12,49 @@ export class TaskStatusService {
   private responsibleRepository = AppDataSource.getRepository('TaskStatusUpdateResponsible');
 
   /**
-   * Добавить или обновить статус задачи за день
-   * Если за сегодня уже есть статус, обновляем его
+   * Создать новый статус задачи
+   * Всегда создает новый комментарий (не обновляет существующие)
+   * Разрешает несколько комментариев в один день
    */
-  async createOrUpdateTaskStatus(
+  async createTaskStatus(
     dto: CreateTaskStatusUpdateDTO,
   ): Promise<TaskStatusUpdateResponseDTO> {
-    // Определяем целевую дату
+    // Определяем целевую дату и текущее время для НОВЫХ комментариев
     let targetDate = new Date();
     let targetDateStr = '';
 
     if (dto.date) {
-      const [day, month, year] = dto.date.split('.').map(Number);
-      targetDate = new Date(Date.UTC(year, month - 1, day, 0, 0, 0, 0));
-      targetDateStr = dto.date;
+      // Проверяем, это ISO datetime или просто дата (ДД.ММ.ГГГГ)
+      const isISOFormat = dto.date.includes('T');
+
+      if (isISOFormat) {
+        // Это ISO datetime - используем его как есть
+        targetDate = new Date(dto.date);
+        const day = String(targetDate.getUTCDate()).padStart(2, '0');
+        const month = String(targetDate.getUTCMonth() + 1).padStart(2, '0');
+        const year = targetDate.getUTCFullYear();
+        targetDateStr = `${day}.${month}.${year}`;
+      } else {
+        // Это дата в формате ДД.ММ.ГГГГ - устанавливаем время в начало дня
+        const [day, month, year] = dto.date.split('.').map(Number);
+        const utcDate = new Date(Date.UTC(year, month - 1, day, 0, 0, 0, 0));
+        targetDate.setUTCFullYear(utcDate.getUTCFullYear());
+        targetDate.setUTCMonth(utcDate.getUTCMonth());
+        targetDate.setUTCDate(utcDate.getUTCDate());
+        targetDateStr = dto.date;
+      }
     } else {
+      // Дата не передана - используем текущее время
       const day = String(targetDate.getUTCDate()).padStart(2, '0');
       const month = String(targetDate.getUTCMonth() + 1).padStart(2, '0');
       const year = targetDate.getUTCFullYear();
       targetDateStr = `${day}.${month}.${year}`;
     }
 
-    console.log(`[TaskStatusService] Target date: ${targetDateStr}`);
+    console.log(`[TaskStatusService] Creating new status with target date: ${targetDateStr}`);
 
-    // Ищем существующий статус ДЛЯ ЭТОЙ ДАТЫ
-    const existingStatus = await this.statusRepository.createQueryBuilder('tsu')
-      .leftJoinAndSelect('tsu.responsibles', 'responsibles')
-      .leftJoinAndSelect('responsibles.user', 'user')
-      .where('tsu.issue_id = :issue_id', { issue_id: dto.issue_id })
-      .andWhere('DATE(tsu.created_at) = :targetDate', {
-        targetDate: this.formatDateForSQL(targetDateStr),
-      })
-      .orderBy('tsu.created_at', 'DESC')
-      .getOne();
-
-    if (existingStatus) {
-      console.log(`[TaskStatusService] Found existing status for this date, updating it`);
-      existingStatus.comment = dto.comment;
-      // Only update status_type if it was explicitly provided and not null
-      // If status_type is null or undefined, ignore it (keep existing)
-      if (dto.status_type) {
-        // @ts-ignore
-        existingStatus.status_type = dto.status_type;
-      }
-      existingStatus.author_id = dto.author_id;
-      if (dto.due_date !== undefined) {
-        existingStatus.due_date = dto.due_date || null;
-      }
-
-      const updated = await this.statusRepository.save(existingStatus);
-      return new TaskStatusUpdateResponseDTO(updated);
-    }
-
-    // Создаем новый статус, если нет существующего для этой даты
-    console.log(`[TaskStatusService] No existing status for this date, creating new one`);
-
+    // Создаем новый статус - ВСЕГДА новый (не обновляем существующие)
+    // Это позволяет иметь несколько комментариев в один день
     // @ts-ignore
     const statusData: any = {
       issue_id: dto.issue_id,
@@ -74,8 +62,8 @@ export class TaskStatusService {
       comment: dto.comment,
       due_date: dto.due_date || null,
       created_at: targetDate,
-      // For new records, default to NORMAL if not provided
-      status_type: dto.status_type || StatusType.NORMAL,
+      // For new records, default to BACKLOG if not provided
+      status_type: dto.status_type || StatusType.BACKLOG,
     };
 
     const status = this.statusRepository.create(statusData);

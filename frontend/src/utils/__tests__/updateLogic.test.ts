@@ -15,7 +15,7 @@ const createMockUpdate = (date: string, comment: string): DailyUpdate => ({
   id: `update-${date}`,
   date,
   comment,
-  status_type: 'NORMAL',
+  status_type: 'BACKLOG',
   responsibles: [],
 });
 

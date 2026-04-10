@@ -6,7 +6,7 @@ describe('StatusMenu', () => {
   const mockOnStatusChange = vi.fn();
   const mockOnClose = vi.fn();
 
-  const renderStatusMenu = (isOpen: boolean = true, currentStatus: any = 'NORMAL') => {
+  const renderStatusMenu = (isOpen: boolean = true, currentStatus: any = 'BACKLOG') => {
     return render(
       <StatusMenu
         currentStatus={currentStatus}
@@ -31,7 +31,7 @@ describe('StatusMenu', () => {
     it('should render all status options', () => {
       renderStatusMenu(true);
 
-      const statuses = ['NORMAL', 'IMPROVEMENT', 'DECLINE', 'CLOSED', 'FROZEN', 'DONE', 'REVIEW', 'TEST', 'PROGRESS', 'BACKLOG'];
+      const statuses = ['BACKLOG', 'IMPROVEMENT', 'DECLINE', 'CLOSED', 'FROZEN', 'DONE', 'REVIEW', 'TEST', 'PROGRESS', 'BACKLOG'];
       statuses.forEach(status => {
         // Check that status label exists
         expect(screen.getByText(status)).toBeInTheDocument();
@@ -81,8 +81,8 @@ describe('StatusMenu', () => {
     it('should handle multiple status changes', () => {
       renderStatusMenu(true);
 
-      fireEvent.click(screen.getByText('NORMAL'));
-      expect(mockOnStatusChange).toHaveBeenCalledWith('NORMAL');
+      fireEvent.click(screen.getByText('BACKLOG'));
+      expect(mockOnStatusChange).toHaveBeenCalledWith('BACKLOG');
 
       fireEvent.click(screen.getByText('PROGRESS'));
       expect(mockOnStatusChange).toHaveBeenCalledWith('PROGRESS');
@@ -142,14 +142,14 @@ describe('StatusMenu', () => {
       renderStatusMenu(true, 'INVALID_STATUS');
 
       // Should render all options and not highlight anything
-      expect(screen.getByText('NORMAL')).toBeInTheDocument();
+      expect(screen.getByText('BACKLOG')).toBeInTheDocument();
       expect(screen.getByText('DONE')).toBeInTheDocument();
     });
 
     it('should handle rapid clicks', () => {
       renderStatusMenu(true);
 
-      const button = screen.getByText('NORMAL');
+      const button = screen.getByText('BACKLOG');
 
       fireEvent.click(button);
       fireEvent.click(button);

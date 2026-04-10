@@ -1,9 +1,11 @@
-import React, { useMemo, useRef } from 'react';
+import React, { useMemo, useRef, useEffect, useState } from 'react';
 import dayjs from 'dayjs';
-import { Button, Input, DatePicker } from 'antd';
+import { Button, Input, DatePicker, Modal } from 'antd';
 import { SearchOutlined, CalendarOutlined, UserAddOutlined, PlusOutlined } from '@ant-design/icons';
 import DraggableIssueRow from './DraggableIssueRow';
 import CommandAutocomplete from './CommandAutocomplete';
+import IssueDetailsPanel from './IssueDetailsPanel';
+import IssueChartPanel from './IssueChartPanel';
 import {
   getCellText as getCellTextUtil,
   getCellHighlight as getCellHighlightUtil,
@@ -13,9 +15,12 @@ import {
   getStatusColor,
   getStatusBorderColor,
   getStatusInfo,
+  getDisplayDate,
+  getUpdateForColumn,
 } from '../utils/cellRenderers';
 import { getCommandSuggestions } from '../utils/commandParser';
 import { findUpdateByColumn, getPreviousCommentByDate } from '../utils/updateLogic';
+import { issueAPI } from '../services/api';
 import type { Issue, ProjectColumn, StatusType } from '../types';
 
 /**
@@ -50,7 +55,7 @@ interface IssueTableRowProps {
   dragListeners: Record<string, any>;
 
   // Handlers
-  onCellChange: (issueId: string, date: string | null, value: string) => void;
+  onCellChange: (issueId: string, date: string | null, value: string, updateId?: string) => void;
   onCellBlur: (cellKey: string) => void;
   onPaste: (e: React.ClipboardEvent<HTMLTextAreaElement>, issueId: string, date: string | null) => void;
   onQuestionChange: (issueId: string, value: string) => void;
@@ -65,6 +70,7 @@ interface IssueTableRowProps {
   onEditingCellChange: (cellKey: string | null) => void;
   onEditingDeadlineIdChange: (issueId: string | null) => void;
   onHoverCellChange: (cellKey: string | null) => void;
+  onAppendCommentForToday: (issueId: string) => void;
   onAddNewIssue: (parentIssueId: string, newIssue: Issue) => void;
   onMouseEnter: () => void;
   onMouseLeave: () => void;
@@ -121,6 +127,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
   onEditingCellChange,
   onEditingDeadlineIdChange,
   onHoverCellChange,
+  onAppendCommentForToday,
   onAddNewIssue,
   onMouseEnter,
   onMouseLeave,
@@ -133,6 +140,84 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
   // Track hover state for plus button
   const [hoveredPlusButton, setHoveredPlusButton] = React.useState(false);
 
+  // State for issue details modal
+  const [isDetailsModalOpen, setIsDetailsModalOpen] = useState(false);
+  const [fullIssueData, setFullIssueData] = useState<Issue | null>(null);
+  const [loadingFullIssue, setLoadingFullIssue] = useState(false);
+
+  /**
+   * Единая функция расфокуса textarea и ячейки
+   * Вызывается как при нажатии Escape, так и при обычном blur события
+   * При вызове из onBlur не нужно вызывать textarea.blur() снова (т.к. blur уже произошел)
+   * При вызове из Escape нужно сначала вызвать textarea.blur()
+   * @param cellKey - ключ ячейки в формате `${issueId}-${date}`
+   * @param fromBlurEvent - true если функция вызвана из обработчика onBlur
+   */
+  const handleTextareaBlur = (cellKey: string, fromBlurEvent: boolean = false) => {
+    const textarea = textareaRefs.current[cellKey];
+    if (textarea && !fromBlurEvent) {
+      // Убираем фокус с textarea только если вызвано не из blur события
+      textarea.blur();
+    }
+    // Затем сбрасываем состояние редактирования
+    onEditingCellChange(null);
+    // Закрываем меню статусов
+    onStatusMenuOpen(null);
+    // И вызываем обработчик сохранения данных
+    onCellBlur(cellKey);
+  };
+
+  // Загрузка полных данных issue при открытии модалки
+  const handleOpenDetailsModal = async () => {
+    setIsDetailsModalOpen(true);
+    setLoadingFullIssue(true);
+    try {
+      const response = await issueAPI.getById(issue.id);
+      console.log('Full issue data loaded:', response.data);
+
+      // Преобразуем statusUpdates в updates для совместимости с Issue интерфейсом
+      const issueData = response.data;
+      const today = new Date();
+      const todayStr = `${String(today.getDate()).padStart(2, '0')}.${String(today.getMonth() + 1).padStart(2, '0')}.${today.getFullYear()}`;
+
+      const transformedIssue: Issue = {
+        id: issueData.id,
+        number: issueData.number,
+        question: issueData.name, // API возвращает 'name', а Issue ожидает 'question'
+        due_date: issueData.due_date,
+        parent_id: issueData.parent_id,
+        updates: (issueData.statusUpdates || []).map((update: any) => {
+          // Преобразуем created_at в формат ДД.ММ.ГГГГ
+          let displayDate = todayStr;
+          if (update.created_at) {
+            const dateObj = new Date(update.created_at);
+            displayDate = `${String(dateObj.getDate()).padStart(2, '0')}.${String(dateObj.getMonth() + 1).padStart(2, '0')}.${dateObj.getFullYear()}`;
+          }
+
+          const isTodayDate = displayDate === todayStr;
+
+          return {
+            id: update.id,
+            date: isTodayDate ? 'today' : displayDate,
+            comment: update.comment,
+            statusType: update.status_type,
+            originalComment: update.comment,
+            createdAt: update.created_at,
+            responsibles: [], // statusUpdates не содержат responsibles
+          };
+        }),
+      };
+
+      setFullIssueData(transformedIssue);
+    } catch (error) {
+      console.error('Failed to load full issue data:', error);
+      // Если не удалось загрузить, используем текущие данные
+      setFullIssueData(issue);
+    } finally {
+      setLoadingFullIssue(false);
+    }
+  };
+
   const lastStatusType = useMemo(() => {
     // Get the last comment's status type from the issue
     if (issue.updates.length === 0) return undefined;
@@ -143,6 +228,24 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
   const isLastIssue = useMemo(() => issueIndex === sortedIssues.length - 1, [issueIndex, sortedIssues.length]);
   const nextIssueIsSubtask = useMemo(() => !isLastIssue && sortedIssues[issueIndex + 1].parent_id, [isLastIssue, issueIndex, sortedIssues]);
   const isFirstRow = useMemo(() => issueIndex === 0, [issueIndex]);
+
+  // Автоматически открывать меню статусов при редактировании комментария
+  useEffect(() => {
+    if (editingCellKey) {
+      // Проверяем, что редактируется ячейка комментария для текущего issue
+      // cellKey формат: `${issue.id}-${date}` где date это 'today', 'last', или дата
+      const cellKeyParts = editingCellKey.split('-');
+      const lastPart = cellKeyParts[cellKeyParts.length - 1];
+
+      // Проверяем, что это ячейка текущего issue и это не вопрос (не 'null')
+      if (editingCellKey.startsWith(issue.id + '-') && lastPart !== 'null') {
+        // Автоматически открываем меню статусов только если оно еще не открыто для этой ячейки
+        if (statusMenuCellKey !== editingCellKey) {
+          onStatusMenuOpen(editingCellKey);
+        }
+      }
+    }
+  }, [editingCellKey, issue.id, statusMenuCellKey, onStatusMenuOpen]);
 
   return (
     <DraggableIssueRow
@@ -233,8 +336,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
             const textarea = textareaRefs.current[cellKey];
             if (textarea) {
               textarea.focus();
-              textarea.selectionStart = textarea.value.length;
-              textarea.selectionEnd = textarea.value.length;
+              // НЕ перемещаем курсор здесь - это делается в onFocus на textarea
             }
           }, 0);
         }}
@@ -272,12 +374,12 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                   const currentValue = e.currentTarget.value.trim();
 
                   if (currentValue) {
+                    // Создаем новую строку сразу
                     const newEmptyIssue = {
                       id: Math.random().toString(36).substr(2, 9),
                       question: '',
                       updates: [],
                       isTemporary: true,
-                      parentIssueId: issue.id,
                     };
 
                     onAddNewIssue(issue.id, newEmptyIssue);
@@ -297,13 +399,27 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                 backgroundColor: 'transparent',
                 lineHeight: '1.5',
               }}
+              onMouseDown={(e) => {
+                // Запоминаем, был ли фокус уже на этом элементе ДО клика
+                const textarea = e.target as HTMLTextAreaElement;
+                const hadFocus = document.activeElement === textarea;
+                (textarea as any).__hadFocusBeforeClick = hadFocus;
+              }}
               onFocus={(e) => {
                 e.target.style.outline = 'none';
                 e.target.style.boxShadow = 'none';
-                setTimeout(() => {
-                  e.target.selectionStart = e.target.value.length;
-                  e.target.selectionEnd = e.target.value.length;
-                }, 0);
+
+                // Перемещаем курсор в конец только если фокус пришёл извне
+                // undefined или false означают, что фокуса не было - нужно переместить курсор
+                // true означает, что фокус уже был - НЕ перемещаем курсор
+                const hadFocusBeforeClick = (e.target as any).__hadFocusBeforeClick === true;
+
+                if (!hadFocusBeforeClick) {
+                  setTimeout(() => {
+                    e.target.selectionStart = e.target.value.length;
+                    e.target.selectionEnd = e.target.value.length;
+                  }, 0);
+                }
               }}
               onBlur={(e) => {
                 let issueId = issue.id;
@@ -319,8 +435,10 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
         <Button
           type="text"
           icon={<SearchOutlined />}
-          onClick={() => {
-            // TODO: open issue details panel
+          onClick={(e) => {
+            // Останавливаем всплытие, чтобы не срабатывал onClick родительского div
+            e.stopPropagation();
+            handleOpenDetailsModal();
           }}
           style={{
             padding: '4px 8px',
@@ -336,6 +454,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
       {/* Столбцы дат */}
       {columnHeaders.slice(1).map((header, index, visibleHeaders) => {
         const isLastColumn = index === visibleHeaders.length - 1;
+        const cellKey = `${issue.id}-${header.date}`;
 
         // Скрываем колонку если она в hiddenColumns
         if (header.date === 'last' && hiddenColumns.has('last')) {
@@ -356,6 +475,21 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
         const lastCommentDate = header.date === 'last' ? getPreviousComment(issue, todayStr)?.date : null;
         const textareaElement = textareaRefs.current[`${issue.id}-${header.date}`];
         const isFocused = document.activeElement === textareaElement;
+
+        // Get the correct update ID for this cell (moved earlier for use in onChange handler)
+        let update = null;
+        if (header.date === 'last') {
+          // For 'last' column, get the previous comment
+          update = getPreviousCommentByDate(issue, todayStr);
+        } else {
+          update = findUpdateByColumn(issue, header.date, todayStr);
+        }
+        const updateId = update?.id;
+
+        // Проверяем если ячейка "Предыдущие комментарии" пустая
+        // Если есть originalComment, значит изначально был текст - не делаем disable
+        const hasOriginalContent = update?.originalComment !== undefined;
+        const isPreviousCommentsEmpty = header.date === 'last' && !cellValue.trim() && !hasOriginalContent;
 
         // Special rendering for deadline column
         if (header.date === 'deadline') {
@@ -426,6 +560,9 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
           );
         }
 
+        // Проверяем если ячейка дизейбленая (пустая тема или нет предыдущих комментариев)
+        const isCellDisabled = isQuestionEmpty || isPreviousCommentsEmpty;
+
         return (
           <div
             key={`${issue.id}-${header.label}`}
@@ -439,21 +576,21 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
               flexDirection: 'column',
               alignItems: 'flex-start',
               padding: '8px',
-              backgroundColor: isQuestionEmpty ? '#f5f5f5' : (highlight === 'yellow' ? '#fffbe6' : '#fff'),
-              cursor: isQuestionEmpty ? 'not-allowed' : 'text',
+              backgroundColor: isCellDisabled ? '#f5f5f5' : (highlight === 'yellow' ? '#fffbe6' : '#fff'),
+              cursor: isCellDisabled ? 'not-allowed' : 'text',
               borderLeft: 'none',
-              opacity: isQuestionEmpty ? 0.5 : 1,
+              opacity: isCellDisabled ? 0.5 : 1,
+              position: 'relative',
             }}
             onClick={(e) => {
-              if (!isQuestionEmpty) {
+              if (!isCellDisabled) {
                 const cellKey = `${issue.id}-${header.date}`;
                 onEditingCellChange(cellKey);
                 setTimeout(() => {
                   const textarea = textareaRefs.current[cellKey];
                   if (textarea) {
                     textarea.focus();
-                    textarea.selectionStart = textarea.value.length;
-                    textarea.selectionEnd = textarea.value.length;
+                    // НЕ перемещаем курсор здесь - это делается в onFocus на textarea
                   }
                 }, 0);
               }
@@ -466,7 +603,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
               onHoverCellChange(null);
             }}
           >
-            <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '4px', position: 'relative', zIndex: 1 }}>
+            <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '4px', position: 'relative' }}>
               {/* Показываем текст когда не редактируем и есть содержимое */}
               {editingCellKey !== `${issue.id}-${header.date}` && cellValue.trim() && (
                 <div style={{
@@ -476,12 +613,64 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                   whiteSpace: 'pre-wrap',
                   wordBreak: 'break-word',
                   cursor: 'text',
+                  position: 'relative',
+                  width: '100%',
                 }}>
                   {cellValue}
                   {header.date !== 'today' && (
                     <span style={{ color: '#999', fontSize: '12px', marginLeft: '4px' }}>
-                      ({header.date === 'last' ? lastCommentDate : header.date})
+                      ({header.date === 'last' ? getDisplayDate(getPreviousComment(issue, todayStr)) : header.date})
                     </span>
+                  )}
+                  {header.date === 'today' && cellValue.trim() && (
+                    <span style={{ color: '#999', fontSize: '12px', marginLeft: '4px' }}>
+                      ({getDisplayDate(getUpdateForColumn(issue, header.date, todayStr) || null)})
+                    </span>
+                  )}
+
+                  {/* Plus icon for 'today' column only - appendCommentForToday button */}
+                  {header.date === 'today' && cellValue.trim() && (
+                    <div
+                      style={{
+                        position: 'absolute',
+                        top: '50%',
+                        right: '-25px',
+                        transform: 'translateY(-50%)',
+                        pointerEvents: 'auto',
+                        zIndex: 1,
+                      }}
+                      onMouseEnter={() => setHoveredPlusButton(true)}
+                      onMouseLeave={() => setHoveredPlusButton(false)}
+                    >
+                      <Button
+                        type="text"
+                        size="large"
+                        icon={<PlusOutlined />}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onAppendCommentForToday(issue.id);
+                        }}
+                        style={{
+                          padding: '0',
+                          minWidth: '34px',
+                          height: '34px',
+                          width: '34px',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          borderRadius: '50%',
+                          fontSize: '16px',
+                          color: '#fff',
+                          border: 'none',
+                          backgroundColor: 'rgb(38 151 255 / 77%)',
+                          opacity: hoveredPlusButton ? 1 : (hoveredCellKey === cellKey ? 0.5 : 0),
+                          transition: 'opacity 0.2s ease',
+                          cursor: 'pointer',
+                          pointerEvents: 'auto',
+                        }}
+                        title="Добавить комментарий для сегодня"
+                      />
+                    </div>
                   )}
                 </div>
               )}
@@ -502,13 +691,13 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
               {/* Показываем textarea когда в фокусе */}
               {editingCellKey === `${issue.id}-${header.date}` && (
                 <Input.TextArea
-                  disabled={isQuestionEmpty}
+                  disabled={isCellDisabled}
                   ref={(el) => {
                     if (el) textareaRefs.current[`${issue.id}-${header.date}`] = el?.resizableTextArea?.textArea || null;
                   }}
                   value={cellValue}
                   onChange={(e) => {
-                    onCellChange(issue.id, header.date, e.target.value);
+                    onCellChange(issue.id, header.date, e.target.value, updateId);
 
                     // Show autocomplete if typing a slash command
                     const cellKey = `${issue.id}-${header.date}`;
@@ -521,10 +710,8 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                     if (e.key === 'Escape') {
                       e.preventDefault();
                       const cellKey = `${issue.id}-${header.date}`;
-                      const textarea = textareaRefs.current[cellKey];
-                      if (textarea) {
-                        textarea.blur();
-                      }
+                      // Вызываем единую функцию расфокуса, которая обработает и textarea, и ячейку
+                      handleTextareaBlur(cellKey, false);
                     }
                   }}
                   onPaste={(e) => {
@@ -532,7 +719,8 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                   }}
                   onBlur={() => {
                     const cellKey = `${issue.id}-${header.date}`;
-                    onCellBlur(cellKey);
+                    // Вызываем единую функцию расфокуса (из blur события)
+                    handleTextareaBlur(cellKey, true);
                   }}
                   autoSize={{ minRows: 1 }}
                   style={{
@@ -545,13 +733,27 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                     backgroundColor: 'transparent',
                     lineHeight: '1.5',
                   }}
+                  onMouseDown={(e) => {
+                    // Запоминаем, был ли фокус уже на этом элементе ДО клика
+                    const textarea = e.target as HTMLTextAreaElement;
+                    const hadFocus = document.activeElement === textarea;
+                    (textarea as any).__hadFocusBeforeClick = hadFocus;
+                  }}
                   onFocus={(e) => {
                     e.target.style.outline = 'none';
                     e.target.style.boxShadow = 'none';
-                    setTimeout(() => {
-                      e.target.selectionStart = e.target.value.length;
-                      e.target.selectionEnd = e.target.value.length;
-                    }, 0);
+
+                    // Перемещаем курсор в конец только если фокус пришёл извне
+                    // undefined или false означают, что фокуса не было - нужно переместить курсор
+                    // true означает, что фокус уже был - НЕ перемещаем курсор
+                    const hadFocusBeforeClick = (e.target as any).__hadFocusBeforeClick === true;
+
+                    if (!hadFocusBeforeClick) {
+                      setTimeout(() => {
+                        e.target.selectionStart = e.target.value.length;
+                        e.target.selectionEnd = e.target.value.length;
+                      }, 0);
+                    }
                   }}
                 />
               )}
@@ -580,7 +782,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                     <>
                       {/* Кружок со статусом в начале */}
                       {statusType && (
-                        <div style={{ position: 'relative' }} data-status-menu="true">
+                        <div data-status-menu="true">
                           <div
                             onClick={(e) => {
                               e.stopPropagation();
@@ -597,7 +799,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                               justifyContent: 'center',
                               flexShrink: 0,
                               cursor: 'pointer',
-                              opacity: statusType === 'NORMAL' ? (hoveredCellKey === cellKey ? 1 : 0.15) : 1,
+                              opacity: statusType === 'BACKLOG' ? (hoveredCellKey === cellKey ? 1 : 0.15) : 1,
                               transition: 'opacity 0.2s ease',
                             }}
                             title={statusInfo.label}
@@ -605,70 +807,6 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                           >
                             <IconComponent style={{ fontSize: '10px', color: statusInfo.iconColor }} />
                           </div>
-
-                          {/* Меню выбора статуса */}
-                          {statusMenuCellKey === cellKey && (
-                            <div
-                              data-status-menu="true"
-                              style={{
-                                position: 'absolute',
-                                top: '25px',
-                                left: 0,
-                                backgroundColor: '#fff',
-                                border: '1px solid #d9d9d9',
-                                borderRadius: '4px',
-                                zIndex: 1000,
-                                boxShadow: '0 2px 8px rgba(0,0,0,0.15)',
-                                minWidth: '150px',
-                                maxHeight: '400px',
-                                overflowY: 'auto',
-                              }}
-                              onClick={(e) => e.stopPropagation()}
-                            >
-                              {(['NORMAL', 'IMPROVEMENT', 'DECLINE', 'CLOSED', 'FROZEN', 'DONE', 'REVIEW', 'TEST', 'PROGRESS', 'BACKLOG'] as const).map((st) => {
-                                const stInfo = getStatusInfo(st as StatusType);
-                                const StIcon = stInfo.icon;
-                                return (
-                                  <div
-                                    key={st}
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      onStatusChange(issue.id, updateId, st as StatusType);
-                                      onStatusMenuOpen(null);
-                                    }}
-                                    style={{
-                                      padding: '8px 12px',
-                                      cursor: 'pointer',
-                                      display: 'flex',
-                                      alignItems: 'center',
-                                      gap: '8px',
-                                      borderBottom: '1px solid #f0f0f0',
-                                      backgroundColor: statusType === st ? '#e6f7ff' : '#fff',
-                                    }}
-                                    onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#f5f5f5')}
-                                    onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = statusType === st ? '#e6f7ff' : '#fff')}
-                                  >
-                                    <div
-                                      style={{
-                                        width: '16px',
-                                        height: '16px',
-                                        borderRadius: '50%',
-                                        backgroundColor: stInfo.bgColor,
-                                        border: `2px solid ${stInfo.borderColor}`,
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'center',
-                                        flexShrink: 0,
-                                      }}
-                                    >
-                                      <StIcon style={{ fontSize: '8px', color: stInfo.iconColor }} />
-                                    </div>
-                                    <span style={{ fontSize: '12px', whiteSpace: 'nowrap' }}>{stInfo.label}</span>
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          )}
                         </div>
                       )}
 
@@ -813,39 +951,6 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                             }}
                             title="Добавить ответственного"
                           />
-
-                          {/* Plus icon for 'today' column only */}
-                          {header.date === 'today' && (
-                            <div
-                              style={{ position: 'absolute', top: '50%', right: '-25px', transform: 'translateY(-50%)' }}
-                              onMouseEnter={() => setHoveredPlusButton(true)}
-                              onMouseLeave={() => setHoveredPlusButton(false)}
-                            >
-                              <Button
-                                type="text"
-                                size="large"
-                                icon={<PlusOutlined />}
-                                disabled
-                                style={{
-                                  padding: '0',
-                                  minWidth: '34px',
-                                  height: '34px',
-                                  width: '34px',
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'center',
-                                  borderRadius: '50%',
-                                  fontSize: '16px',
-                                  color: '#fff',
-                                  border: 'none',
-                                  backgroundColor: 'rgb(38 151 255 / 77%)',
-                                  opacity: hoveredPlusButton ? 1 : (hoveredCellKey === cellKey ? 0.5 : 0),
-                                  transition: 'opacity 0.2s ease',
-                                  cursor: 'default',
-                                }}
-                              />
-                            </div>
-                          )}
                         </>
                       )}
                     </>
@@ -853,9 +958,211 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                 })()}
               </div>
             </div>
+
+            {/* Меню выбора статуса - горизонтальное, позиционируется относительно ячейки */}
+            {(() => {
+              const cellKey = `${issue.id}-${header.date}`;
+              const statusType = getCellStatusTypeUtil(issue, header.date, todayStr);
+              const cellValue = getCellTextUtil(issue, header.date, todayStr, textareaRefs.current);
+              let update = null;
+              if (header.date === 'last') {
+                update = getPreviousCommentByDate(issue, todayStr);
+              } else {
+                update = findUpdateByColumn(issue, header.date, todayStr);
+              }
+              const updateId = update?.id;
+
+              // Показываем меню только если есть текст в ячейке
+              return statusMenuCellKey === cellKey && cellValue.trim() && (
+                <div
+                  data-status-menu="true"
+                  style={{
+                    position: 'absolute',
+                    top: '100%',
+                    left: '50%',
+                    transform: 'translateX(-50%)',
+                    backgroundColor: '#fff',
+                    border: 0,
+                    borderRadius: '8px',
+                    zIndex: 999999,
+                    boxShadow: 'rgb(255 255 255) 0px 0px 15px 16px',
+                    padding: '12px',
+                    display: 'flex',
+                    flexDirection: 'row',
+                    gap: '8px',
+                  }}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  {(['BACKLOG', 'PROGRESS', 'FROZEN', 'REVIEW', 'TEST', 'DONE', 'CLOSED'] as const).map((st) => {
+                    const stInfo = getStatusInfo(st as StatusType);
+                    const StIcon = stInfo.icon;
+                    return (
+                      <div
+                        key={st}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onStatusChange(issue.id, updateId, st as StatusType);
+                          onStatusMenuOpen(null);
+                        }}
+                        style={{
+                          padding: '8px',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          gap: '6px',
+                          backgroundColor: statusType === st ? '#e6f7ff' : '#fff',
+                          borderRadius: '6px',
+                          width: '80px',
+                          transition: 'all 0.2s ease',
+                        }}
+                        onMouseEnter={(e) => {
+                          e.currentTarget.style.backgroundColor = statusType === st ? '#bae7ff' : '#f5f5f5';
+                          e.currentTarget.style.transform = 'scale(1.05)';
+                        }}
+                        onMouseLeave={(e) => {
+                          e.currentTarget.style.backgroundColor = statusType === st ? '#e6f7ff' : '#fff';
+                          e.currentTarget.style.transform = 'scale(1)';
+                        }}
+                      >
+                        <div
+                          style={{
+                            width: '32px',
+                            height: '32px',
+                            borderRadius: '50%',
+                            backgroundColor: stInfo.bgColor,
+                            border: `3px solid ${stInfo.borderColor}`,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            flexShrink: 0,
+                          }}
+                        >
+                          <StIcon style={{ fontSize: '16px', color: stInfo.iconColor }} />
+                        </div>
+                        <span style={{ fontSize: '10px', whiteSpace: 'nowrap', textAlign: 'center', fontWeight: statusType === st ? '600' : '400' }}>{stInfo.label}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })()}
           </div>
         );
       })}
+
+      {/* Модалка с полной историей комментариев */}
+      {isDetailsModalOpen && (
+        <Modal
+          title={`Вопрос: ${issue.question}`}
+          open={isDetailsModalOpen}
+          onCancel={() => {
+            setIsDetailsModalOpen(false);
+            setFullIssueData(null);
+          }}
+          width={700}
+          footer={[
+            <Button key="close" onClick={() => {
+              setIsDetailsModalOpen(false);
+              setFullIssueData(null);
+            }}>
+              Закрыть
+            </Button>,
+          ]}
+        >
+          {loadingFullIssue ? (
+            <div style={{ textAlign: 'center', padding: '40px' }}>
+              <div>Загрузка...</div>
+            </div>
+          ) : fullIssueData ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              {/* Информация о вопросе */}
+              <div>
+                <div style={{ marginBottom: '8px' }}>
+                  <strong>ID:</strong> {fullIssueData.id}
+                </div>
+                <div style={{ marginBottom: '8px' }}>
+                  <strong>Номер:</strong> #{fullIssueData.number}
+                </div>
+                <div style={{ marginBottom: '8px' }}>
+                  <strong>Срок:</strong> {fullIssueData.due_date}
+                </div>
+                {fullIssueData.parent_id && (
+                  <div style={{ marginBottom: '8px' }}>
+                    <strong>Родительский вопрос:</strong> {fullIssueData.parent_id}
+                  </div>
+                )}
+              </div>
+
+              {/* График динамики вопроса */}
+              <div style={{ borderTop: '1px solid #f0f0f0', paddingTop: '16px' }}>
+                <h4 style={{ marginBottom: '12px', fontWeight: 600 }}>Динамика вопроса</h4>
+                <IssueChartPanel updates={fullIssueData.updates || []} />
+              </div>
+
+              {/* История комментариев */}
+              <div style={{ borderTop: '1px solid #f0f0f0', paddingTop: '16px' }}>
+                <h4 style={{ marginBottom: '12px', fontWeight: 600 }}>История комментариев</h4>
+                <div style={{ maxHeight: '400px', overflowY: 'auto' }}>
+                  {!fullIssueData.updates || fullIssueData.updates.length === 0 ? (
+                    <p style={{ color: '#999', textAlign: 'center', padding: '20px' }}>
+                      Нет комментариев
+                    </p>
+                  ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                      {[...fullIssueData.updates]
+                        .sort((a, b) => {
+                          // Сортируем от новых к старым
+                          const dateA = a.date === 'today' ? todayStr : a.date;
+                          const dateB = b.date === 'today' ? todayStr : b.date;
+                          return dateB.localeCompare(dateA);
+                        })
+                        .map((update, index) => {
+                          const statusInfo = getStatusInfo(update.statusType);
+                          return (
+                            <div
+                              key={index}
+                              style={{
+                                padding: '12px',
+                                backgroundColor: '#f5f5f5',
+                                borderRadius: '4px',
+                                borderLeft: `4px solid ${statusInfo.borderColor}`,
+                              }}
+                            >
+                              <div
+                                style={{
+                                  display: 'flex',
+                                  justifyContent: 'space-between',
+                                  alignItems: 'center',
+                                  marginBottom: '8px',
+                                }}
+                              >
+                                <span style={{ fontWeight: 'bold', fontSize: '14px' }}>
+                                  {update.date === 'today' ? todayStr : update.date}
+                                </span>
+                                <span
+                                  style={{
+                                    fontSize: '12px',
+                                    padding: '2px 8px',
+                                    backgroundColor: '#fff',
+                                    borderRadius: '3px',
+                                  }}
+                                >
+                                  {statusInfo.label}
+                                </span>
+                              </div>
+                              <p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{update.comment}</p>
+                            </div>
+                          );
+                        })}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          ) : null}
+        </Modal>
+      )}
     </DraggableIssueRow>
   );
 };

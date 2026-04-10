@@ -13,14 +13,11 @@ import { User } from './User';
 import { TaskStatusUpdateResponsible } from './TaskStatusUpdateResponsible';
 
 export enum StatusType {
-  IMPROVEMENT = 'IMPROVEMENT',  // Улучшение
-  DECLINE = 'DECLINE',          // Снижение
-  NORMAL = 'NORMAL',            // Обычный
   CLOSED = 'CLOSED',            // Закрыто
   FROZEN = 'FROZEN',            // Заморожено
   DONE = 'DONE',                // Исполнено
-  REVIEW = 'REVIEW',            // На рассмотрение
-  TEST = 'TEST',                // На тестировании
+  REVIEW = 'REVIEW',            // На ревью
+  TEST = 'TEST',                // На тесте
   PROGRESS = 'PROGRESS',        // В работе
   BACKLOG = 'BACKLOG',          // Бэклог
 }

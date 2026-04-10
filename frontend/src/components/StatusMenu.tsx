@@ -16,7 +16,7 @@ interface StatusMenuProps {
  * Список всех доступных статусов
  */
 const AVAILABLE_STATUSES = [
-  'NORMAL',
+  'BACKLOG',
   'IMPROVEMENT',
   'DECLINE',
   'CLOSED',
@@ -25,7 +25,6 @@ const AVAILABLE_STATUSES = [
   'REVIEW',
   'TEST',
   'PROGRESS',
-  'BACKLOG',
 ] as const;
 
 /**
@@ -55,16 +54,17 @@ export const StatusMenu: React.FC<StatusMenuProps> = ({
       data-status-menu="true"
       style={{
         position: 'absolute',
-        top: '25px',
-        left: 0,
+        top: '30px',
+        left: '-20px',
         backgroundColor: '#fff',
         border: '1px solid #d9d9d9',
-        borderRadius: '4px',
-        zIndex: 1000,
-        boxShadow: '0 2px 8px rgba(0,0,0,0.15)',
-        minWidth: '150px',
-        maxHeight: '400px',
-        overflowY: 'auto',
+        borderRadius: '8px',
+        zIndex: 999999,
+        boxShadow: '0 4px 16px rgba(0,0,0,0.2)',
+        padding: '12px',
+        display: 'flex',
+        flexDirection: 'row',
+        gap: '8px',
       }}
       onClick={(e) => e.stopPropagation()}
     >
@@ -82,43 +82,45 @@ export const StatusMenu: React.FC<StatusMenuProps> = ({
               onClose();
             }}
             style={{
-              padding: '8px 12px',
+              padding: '8px',
               cursor: 'pointer',
               display: 'flex',
+              flexDirection: 'column',
               alignItems: 'center',
-              gap: '8px',
-              borderBottom: '1px solid #f0f0f0',
+              gap: '6px',
               backgroundColor: isSelected ? '#e6f7ff' : '#fff',
-              transition: 'background-color 0.2s ease',
+              borderRadius: '6px',
+              minWidth: '60px',
+              transition: 'all 0.2s ease',
             }}
             onMouseEnter={(e) => {
-              if (!isSelected) {
-                e.currentTarget.style.backgroundColor = '#f5f5f5';
-              }
+              e.currentTarget.style.backgroundColor = isSelected ? '#bae7ff' : '#f5f5f5';
+              e.currentTarget.style.transform = 'scale(1.05)';
             }}
             onMouseLeave={(e) => {
               e.currentTarget.style.backgroundColor = isSelected ? '#e6f7ff' : '#fff';
+              e.currentTarget.style.transform = 'scale(1)';
             }}
           >
             {/* Цветной кружок со статусом */}
             <div
               style={{
-                width: '16px',
-                height: '16px',
+                width: '32px',
+                height: '32px',
                 borderRadius: '50%',
                 backgroundColor: statusInfo.bgColor,
-                border: `2px solid ${statusInfo.borderColor}`,
+                border: `3px solid ${statusInfo.borderColor}`,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 flexShrink: 0,
               }}
             >
-              <IconComponent style={{ fontSize: '8px', color: statusInfo.iconColor }} />
+              <IconComponent style={{ fontSize: '16px', color: statusInfo.iconColor }} />
             </div>
 
             {/* Название статуса */}
-            <span style={{ fontSize: '12px', whiteSpace: 'nowrap' }}>
+            <span style={{ fontSize: '10px', whiteSpace: 'nowrap', textAlign: 'center', fontWeight: isSelected ? '600' : '400' }}>
               {statusInfo.label}
             </span>
           </div>

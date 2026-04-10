@@ -51,7 +51,7 @@ router.post('/', async (req: Request, res: Response) => {
       responsible_id, // опциональный ID ответственного
     };
 
-    const status = await statusService.createOrUpdateTaskStatus(dto);
+    const status = await statusService.createTaskStatus(dto);
 
     console.log('[TaskStatus POST] Response:', status);
 

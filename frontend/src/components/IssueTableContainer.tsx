@@ -156,6 +156,7 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
 
   const textareaRefs = useRef<Record<string, HTMLTextAreaElement | null>>({});
   const originalQuestionRefs = useRef<Record<string, string>>({});
+  const lastBlurTimestamp = useRef<Record<string, number>>({});
 
   // Archive state for appendCommentForToday functionality
   const [archivingIssueId, setArchivingIssueId] = useState<string | null>(null);
@@ -225,7 +226,7 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
     return getCellTextUtil(issue, columnDate, todayStr, textareaRefs.current);
   };
 
-  const handleCellChange = (issueId: string, columnDate: string | null, value: string) => {
+  const handleCellChange = (issueId: string, columnDate: string | null, value: string, updateId?: string) => {
     // Получаем сегодняшнюю дату в формате ДД.ММ.ГГГГ
     const today = new Date();
     const todayStr = `${String(today.getDate()).padStart(2, '0')}.${String(today.getMonth() + 1).padStart(2, '0')}.${today.getFullYear()}`;
@@ -250,7 +251,22 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
           return { ...issue, question: value };
         }
 
+        // Если передан updateId, используем его для точного поиска
+        if (updateId) {
+          const existingUpdateIndex = issue.updates.findIndex((u) => u.id === updateId);
+          if (existingUpdateIndex !== -1) {
+            return {
+              ...issue,
+              updates: issue.updates.map((update, idx) =>
+                idx === existingUpdateIndex ? { ...update, comment: value } : update
+              ),
+            };
+          }
+          // Если обновление с таким ID не найдено, создаем новое
+        }
+
         // Проверяем, существует ли уже обновление на эту дату (ищем и по 'today' и по реальной дате)
+        // Это для совместимости, если updateId не передан
         const existingUpdateIndex = issue.updates.findIndex((u) => u.date === dateToUse || u.date === columnDate);
 
         if (existingUpdateIndex !== -1) {
@@ -263,14 +279,17 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
           };
         } else {
           // Создаем новое обновление с использованием 'today' для сегодняшней даты
+          // Генерируем временный ID для новых обновлений (будет заменен на реальный после сохранения на бэк)
+          const tempId = `temp-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
           return {
             ...issue,
             updates: [
               ...issue.updates,
               {
+                id: tempId,
                 date: dateToUse,
                 comment: value,
-                statusType: 'NORMAL' as StatusType,
+                statusType: 'BACKLOG' as StatusType,
                 originalComment: undefined, // Новое обновление - undefined означает, что оно новое
               },
             ],
@@ -343,7 +362,7 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
                 targetIssue.updates.push({
                   date: dateToUse,
                   comment: cellValue.trim(),
-                  statusType: 'NORMAL' as StatusType,
+                  statusType: 'BACKLOG' as StatusType,
                   originalComment: undefined,
                 });
               }
@@ -356,6 +375,88 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
         return updatedIssues;
       });
     }
+  };
+
+  /**
+   * Добавить новый комментарий для сегодня
+   * Старый 'today' комментарий остается как есть (не удаляется)
+   * Добавляется новый пустой 'today' комментарий в конец массива
+   *
+   * Результат:
+   * - Колонка "Последний комментарий" будет показывать новый (последний элемент)
+   * - Колонка "Предыдущие комментарии" будет показывать старый (второй с конца)
+   */
+  const handleAppendCommentForToday = (issueId: string) => {
+    const issue = issues.find((i) => i.id === issueId);
+    if (!issue) return;
+
+    // Получаем последний 'today' комментарий для проверки
+    const todayUpdates = issue.updates.filter((u) => u.date === 'today' || u.date.startsWith(todayStr));
+    const lastTodayComment = todayUpdates[todayUpdates.length - 1];
+    if (!lastTodayComment || !lastTodayComment.comment.trim()) {
+      return; // Не добавляем если последний комментарий пустой
+    }
+
+    // Сохраняем текущее состояние для отката
+    const previousComment = getPreviousComment(issue, todayStr);
+    const tempId = `temp-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+
+    // Удаляем старую ссылку на textarea для 'today' перед созданием нового комментария
+    const cellKey = `${issueId}-today`;
+    if (textareaRefs.current[cellKey]) {
+      delete textareaRefs.current[cellKey];
+    }
+
+    setArchivedComments((prev) => ({
+      ...prev,
+      [issueId]: {
+        todayComment: lastTodayComment,
+        previousComment,
+        newEmptyUpdateId: tempId, // ID нового пустого комментария для отката
+      },
+    }));
+
+    // Добавить новый пустой 'today' комментарий в конец массива
+    setIssues((prevIssues) =>
+      prevIssues.map((i) => {
+        if (i.id !== issueId) return i;
+
+        return {
+          ...i,
+          updates: [
+            ...i.updates,
+            {
+              id: tempId,
+              date: 'today',
+              comment: '',
+              statusType: 'BACKLOG' as StatusType,
+              originalComment: undefined,
+            },
+          ],
+        };
+      })
+    );
+
+    // Отметить режим архивирования
+    setArchivingIssueId(issueId);
+
+    // Установить фокус на новый пустой комментарий
+    setTimeout(() => {
+      const cellKey = `${issueId}-today`;
+      setEditingCellKeyCompat(cellKey);
+
+      // Дождаться отрисовки textarea перед фокусировкой
+      setTimeout(() => {
+        const textarea = textareaRefs.current[cellKey];
+        if (textarea) {
+          // Очищаем значение textarea для нового пустого комментария
+          textarea.value = '';
+          textarea.focus();
+          textarea.selectionStart = 0;
+          textarea.selectionEnd = 0;
+        }
+      }, 0);
+    }, 0);
   };
 
   const handleResponsibleSearch = async (query: string, issueId: string, cellDate: string | null) => {
@@ -419,9 +520,6 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
       }
     }
 
-    console.log('handleCellBlurByKey extracted:', { cellKey, issueId, columnDate });
-    console.log('Available issues:', issues.map(i => ({ id: i.id, isTemporary: i.isTemporary, isNew: i.isNew })));
-
     await handleCellBlur(issueId, columnDate);
   };
 
@@ -429,6 +527,15 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
     // Получаем текущее значение из textarea (это самый актуальный источник)
     const cellKey = `${issueId}-${columnDate}`;
     const textareaValue = textareaRefs.current[cellKey]?.value || '';
+
+    // Предотвращаем двойной вызов для одной и той же ячейки
+    const now = Date.now();
+    const lastBlur = lastBlurTimestamp.current[cellKey];
+    if (lastBlur && now - lastBlur < 100) {
+      // Если прошло меньше 100ms с последнего blur для этой ячейки - пропускаем
+      return;
+    }
+    lastBlurTimestamp.current[cellKey] = now;
 
     // Находим issue
     const issue = issues.find((i) => i.id === issueId);
@@ -438,12 +545,60 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
     const isToday = columnDate === 'today' || columnDate === todayStr;
 
     let updateToSave = null;
-    let dateToSendToBackend = columnDate;
     let updateDateInStore = null; // Дата, по которой искать обновление в store
 
     if (isToday) {
-      // Пытаемся найти обновление либо по 'today' либо по реальной дате
-      updateToSave = issue.updates.find((u) => u.date === 'today' || u.date === todayStr);
+      // Обработка отката архивирования (appendCommentForToday)
+      if (archivingIssueId === issueId) {
+        const isCommentEmpty = !textareaValue.trim();
+
+        if (isCommentEmpty) {
+          // Откатываем архивирование - удаляем новое пустое обновление
+          const archived = archivedComments[issueId];
+          if (archived) {
+            const newEmptyUpdateId = (archived as any).newEmptyUpdateId;
+            setIssues((prevIssues) => {
+              return prevIssues.map((i) => {
+                if (i.id !== issueId) return i;
+
+                // Удаляем новое пустое обновление (которое было добавлено при архивировании)
+                // Используем ID для точной идентификации
+                return {
+                  ...i,
+                  updates: i.updates.filter((u) => u.id !== newEmptyUpdateId),
+                };
+              });
+            });
+
+            // Очищаем состояние архивирования
+            setArchivedComments((prev) => {
+              const updated = { ...prev };
+              delete updated[issueId];
+              return updated;
+            });
+            setArchivingIssueId(null);
+
+            // Сбрасываем режим редактирования и удаляем ссылку на textarea
+            setEditingCellKeyCompat(null);
+            const cellKey = `${issueId}-today`;
+            if (textareaRefs.current[cellKey]) {
+              delete textareaRefs.current[cellKey];
+            }
+          }
+          return;
+        } else {
+          // Пользователь ввел новый комментарий - сохраняем архивирование как успешное
+          setArchivedComments((prev) => {
+            const updated = { ...prev };
+            delete updated[issueId];
+            return updated;
+          });
+          setArchivingIssueId(null);
+        }
+      }
+
+      // Используем getUpdateForColumn для поиска комментария "сегодня"
+      updateToSave = getUpdateForColumn(issue, 'today', todayStr);
 
       // Если обновления нет, выходим
       if (!updateToSave) return;
@@ -465,6 +620,36 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
         return;
       }
 
+      // Если комментарий пуст и был originalComment - восстанавливаем исходный текст
+      if (isCommentEmpty && hadOriginalContent) {
+        const restoredComment = updateToSave.originalComment || updateToSave.comment;
+
+        setIssues(
+          issues.map((i) => {
+            if (i.id !== issueId) return i;
+            return {
+              ...i,
+              updates: i.updates.map((u) => {
+                if (u !== updateToSave) return u;
+                // Восстанавливаем исходный комментарий
+                return {
+                  ...u,
+                  comment: restoredComment,
+                };
+              }),
+            };
+          })
+        );
+
+        // Обновляем значение textarea на восстановленный текст
+        const textarea = textareaRefs.current[cellKey];
+        if (textarea) {
+          textarea.value = restoredComment;
+        }
+
+        return;
+      }
+
       // Если контент не изменился - выходим
       if (hadOriginalContent && textareaValue.trim() === updateToSave.originalComment.trim()) {
         return; // Контент не изменился, не отправляем на бэкенд
@@ -472,7 +657,6 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
 
       // Сохраняем реальную дату в переменную для последующего обновления store
       updateDateInStore = updateToSave.date; // Запоминаем текущую дату в store
-      dateToSendToBackend = todayStr; // Для отправки на бэкенд используем реальную дату
     } else if (columnDate === 'last') {
       // Обработка колонки "Последний комментарий"
       // Когда пользователь редактирует последний комментарий, мы должны обновить его
@@ -481,16 +665,48 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
       const lastComment = getPreviousComment(issue, todayStr);
       if (!lastComment) return; // Если нет последнего комментария, ничего не делаем
 
-      // Проверяем, изменился ли текст
-      const hasChanged = textareaValue.trim() !== lastComment.comment.trim();
+      // Check if text was emptied
+      const isCommentEmpty = !textareaValue.trim();
+      const hadOriginalContent = lastComment.originalComment !== undefined;
+
+      // If emptied and had original content, restore it
+      if (isCommentEmpty && hadOriginalContent) {
+        const restoredComment = lastComment.originalComment || lastComment.comment;
+
+        setIssues(
+          issues.map((i) => {
+            if (i.id !== issueId) return i;
+            return {
+              ...i,
+              updates: i.updates.map((u) => {
+                if (u !== lastComment) return u;
+                return {
+                  ...u,
+                  comment: restoredComment,
+                };
+              }),
+            };
+          })
+        );
+
+        // Обновляем значение textarea на восстановленный текст
+        const textarea = textareaRefs.current[cellKey];
+        if (textarea) {
+          textarea.value = restoredComment;
+        }
+
+        return;
+      }
+
+      // Проверяем, изменился ли текст (сравниваем с originalComment)
+      const hasChanged = textareaValue.trim() !== (lastComment.originalComment || lastComment.comment).trim();
       if (!hasChanged) return; // Не изменилось - ничего не делаем
+
+      // Используем прямую ссылку на найденный последний комментарий (более надежно)
+      updateToSave = lastComment;
 
       // Используем оригинальную дату последнего комментария для сохранения
       columnDate = lastComment.date;
-      updateToSave = issue.updates.find((u) => u.date === columnDate);
-      if (!updateToSave) return;
-
-      dateToSendToBackend = columnDate;
 
     } else if (columnDate === null) {
       // Сохраняем новый issue если это новый вопрос
@@ -511,11 +727,22 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
           const today = new Date();
           const dueDateStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
 
+          // Находим следующий сохраненный issue для insert_before_id (пропускаем временные)
+          const currentIndex = issues.findIndex(i => i.id === issueId);
+          let nextIssue = null;
+          for (let i = currentIndex + 1; i < issues.length; i++) {
+            if (!issues[i].isTemporary) {
+              nextIssue = issues[i];
+              break;
+            }
+          }
+          const insertBeforeId = nextIssue?.id;
+
           const response = await issueAPI.create({
             project_id: projectId,
             name: textareaValue.trim(),
             due_date: dueDateStr,
-            insert_after_id: issue.parentIssueId, // Вставляем после родительского вопроса
+            insert_before_id: insertBeforeId, // Вставляем перед следующим вопросом в списке
           });
 
           // Сохраняем оригинальное значение вопроса для новосозданного issue с его новым ID
@@ -565,10 +792,34 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
             style: { marginTop: '20px' },
           });
         }
-      } else if (!isNewIssue && textareaValue.trim()) {
-        // Это существующий issue (но не новый созданный) - проверяем, был ли он изменен
+      } else if (!isNewIssue) {
+        // Это существующий issue (но не новый созданный)
         const cellKey = `${issueId}-null`;
         const originalQuestion = originalQuestionRefs.current[cellKey] || issue.question;
+
+        if (!textareaValue.trim()) {
+          // Текст удален - восстанавливаем оригинал
+          setIssues(
+            issues.map((i) => {
+              if (i.id !== issueId) return i;
+              return {
+                ...i,
+                question: originalQuestion,
+              };
+            })
+          );
+
+          // Обновляем значение textarea на восстановленный текст
+          const textarea = textareaRefs.current[cellKey];
+          if (textarea) {
+            textarea.value = originalQuestion;
+          }
+
+          // Clear the stored original value
+          delete originalQuestionRefs.current[cellKey];
+          return;
+        }
+
         const hasChanged = textareaValue.trim() !== originalQuestion;
 
         if (hasChanged) {
@@ -597,10 +848,34 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
           // Clear the stored original value if no change was made
           delete originalQuestionRefs.current[cellKey];
         }
-      } else if (issue.isNew && textareaValue.trim()) {
-        // Это новосозданный issue - проверяем, был ли он отредактирован
+      } else if (issue.isNew) {
+        // Это новосозданный issue
         const cellKey = `${issueId}-null`;
         const originalQuestion = originalQuestionRefs.current[cellKey] || issue.question;
+
+        if (!textareaValue.trim()) {
+          // Текст удален - восстанавливаем оригинал
+          setIssues(
+            issues.map((i) => {
+              if (i.id !== issueId) return i;
+              return {
+                ...i,
+                question: originalQuestion,
+              };
+            })
+          );
+
+          // Обновляем значение textarea на восстановленный текст
+          const textarea = textareaRefs.current[cellKey];
+          if (textarea) {
+            textarea.value = originalQuestion;
+          }
+
+          // Clear the stored original value
+          delete originalQuestionRefs.current[cellKey];
+          return;
+        }
+
         const hasChanged = textareaValue.trim() !== originalQuestion;
 
         if (hasChanged) {
@@ -658,13 +933,40 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
         return;
       }
 
+      // Если комментарий пуст и был originalComment - восстанавливаем исходный текст
+      if (isCommentEmpty && hadOriginalContent) {
+        const restoredComment = updateToSave.originalComment || updateToSave.comment;
+
+        setIssues(
+          issues.map((i) => {
+            if (i.id !== issueId) return i;
+            return {
+              ...i,
+              updates: i.updates.map((u) => {
+                if (u !== updateToSave) return u;
+                // Восстанавливаем исходный комментарий
+                return {
+                  ...u,
+                  comment: restoredComment,
+                };
+              }),
+            };
+          })
+        );
+
+        // Обновляем значение textarea на восстановленный текст
+        const textarea = textareaRefs.current[cellKey];
+        if (textarea) {
+          textarea.value = restoredComment;
+        }
+
+        return;
+      }
+
       // Если контент не изменился - выходим
       if (hadOriginalContent && textareaValue.trim() === updateToSave.originalComment.trim()) {
         return; // Контент не изменился, не отправляем на бэкенд
       }
-
-      // Для не-сегодняшних дат отправляем дату как есть
-      dateToSendToBackend = columnDate;
     }
 
     // Сохраняем на бэкенд
@@ -694,50 +996,91 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
       // Если нет команды, не отправляем статус (null)
       const statusToSend = hasCommand ? statusType : null;
 
-      const response = await taskStatusAPI.create({
-        issue_id: issueId,
-        author_id: authorId,
-        comment: commentToSend,
-        status_type: statusToSend,
-        date: dateToSendToBackend, // Отправляем дату на бэкенд
-      });
+      // Проверяем, это редактирование существующего или создание нового
+      const isEditing = updateToSave?.id && !updateToSave.id.startsWith('temp-');
+
+      let response: any;
+
+      if (isEditing) {
+        // Редактирование существующего комментария - отправляем PUT запрос
+        // Не передаем дату - бэкенд оставит существующую дату без изменений
+        const requestData: any = {
+          comment: commentToSend,
+          status_type: statusToSend,
+        };
+
+        response = await taskStatusAPI.update(updateToSave.id, requestData);
+      } else {
+        // Создание нового комментария - отправляем POST запрос
+        // Бэкенд всегда установит created_at автоматически
+        const requestData: any = {
+          issue_id: issueId,
+          author_id: authorId,
+          comment: commentToSend,
+          status_type: statusToSend,
+        };
+
+        response = await taskStatusAPI.create(requestData);
+      }
 
       // Получаем обновленные данные из ответа бэкенда
       const savedStatus = response.data?.status;
       const finalComment = savedStatus?.comment || commentToSend;
       const finalStatusTypeFromBackend = savedStatus?.status_type || statusToSend;
-      const finalId = savedStatus?.id; // Получаем ID обновления из ответа бэкенда
-      const finalDate = savedStatus?.date || dateToSendToBackend; // Получаем дату из ответа бэкенда
-
-      console.log('Saved status from backend:', { finalId, finalComment, finalStatusTypeFromBackend, finalDate });
+      const finalId = savedStatus?.id;
 
       // После успешного сохранения, обновляем дату и originalComment в памяти
-      if (isToday && updateDateInStore) {
+      if (isToday && updateToSave) {
         setIssues(
           issues.map((i) => {
             if (i.id !== issueId) return i;
             return {
               ...i,
-              updates: i.updates.map((u) =>
-                u.date === updateDateInStore
-                  ? { ...u, id: finalId, date: finalDate, comment: finalComment, originalComment: finalComment, statusType: finalStatusTypeFromBackend }
-                  : u
-              ),
+              updates: i.updates.map((u) => {
+                // Используем ID обновления для точной идентификации
+                const isTargetUpdate = updateToSave.id ? u.id === updateToSave.id : u.date === updateDateInStore;
+                return isTargetUpdate
+                  ? {
+                      ...u,
+                      id: finalId,
+                      createdAt: savedStatus?.created_at,
+                      // date больше не нужно обновлять - используем 'today' или существующее значение
+                      date: u.date,
+                      comment: finalComment,
+                      originalComment: finalComment,
+                      statusType: finalStatusTypeFromBackend,
+                    }
+                  : u;
+              }),
             };
           })
         );
       } else {
         // Для остальных дат обновляем comment и originalComment
+        // Используем ID обновления для точной идентификации (если есть)
         setIssues(
           issues.map((i) => {
             if (i.id !== issueId) return i;
             return {
               ...i,
-              updates: i.updates.map((u) =>
-                u.date === columnDate
-                  ? { ...u, id: finalId, date: finalDate, comment: finalComment, originalComment: finalComment, statusType: finalStatusTypeFromBackend }
-                  : u
-              ),
+              updates: i.updates.map((u) => {
+                const isTargetUpdate = updateToSave && updateToSave.id
+                  ? u.id === updateToSave.id  // Если есть ID, используем его
+                  : u.date === columnDate;    // Иначе используем дату (для совместимости)
+
+                return isTargetUpdate
+                  ? {
+                      ...u,
+                      id: finalId,
+                      createdAt: savedStatus?.created_at,
+                      // date оставляем как есть - не обновляем
+                      date: u.date,
+                      comment: finalComment,
+                      originalComment: finalComment,
+                      statusType: finalStatusTypeFromBackend,
+                    }
+                  : u;
+              }),
             };
           })
         );
@@ -771,6 +1114,9 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
 
     setShowAutocomplete(false);
     setActiveCellKeyCompat(null);
+
+    // Закрываем меню статусов при потере фокуса
+    hideStatusMenu();
   };
 
   const cellWidth = 450;
@@ -1091,8 +1437,22 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
                 onEditingCellChange={setEditingCellKeyCompat}
                 onEditingDeadlineIdChange={setEditingDeadlineIdCompat}
                 onHoverCellChange={setHoveredCellKeyCompat}
-                onAddNewIssue={(parentIssueId, newIssue) => {
-                  // Handle adding new issue if needed
+                onAppendCommentForToday={handleAppendCommentForToday}
+                onAddNewIssue={(currentIssueId, newIssue) => {
+                  setIssues((prevIssues) => {
+                    // Находим индекс текущего issue
+                    const currentIndex = prevIssues.findIndex(i => i.id === currentIssueId);
+                    if (currentIndex !== -1) {
+                      const updated = [...prevIssues];
+                      // Вставляем новую строку сразу после текущей
+                      updated.splice(currentIndex + 1, 0, newIssue as Issue);
+                      return updated;
+                    }
+                    return prevIssues;
+                  });
+
+                  // Устанавливаем фокус на новую задачу
+                  setFocusIssueId(newIssue.id);
                 }}
                 onMouseEnter={() => setHoverTableHeaderCompat(true)}
                 onMouseLeave={() => setHoverTableHeaderCompat(false)}
