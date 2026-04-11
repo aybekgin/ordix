@@ -346,7 +346,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
           }, 0);
         }}
       >
-        <div style={{ display: 'flex', width: '100%', gap: '8px', alignItems: 'flex-start' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', width: '100%', gap: '4px' }}>
           <div style={{ flex: 1 }}>
             <Input.TextArea
               ref={(el) => {
@@ -436,6 +436,37 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
               }}
             />
           </div>
+
+          {/* Бадж со статусом из последнего комментария */}
+          {(() => {
+            // Получаем последний комментарий (последний элемент в updates)
+            const lastUpdate = issue.updates.length > 0 ? issue.updates[issue.updates.length - 1] : null;
+            const statusType = lastUpdate?.statusType;
+
+            if (statusType) {
+              const statusInfo = getStatusInfo(statusType);
+              return (
+                <div
+                  style={{
+                    padding: '2px 8px',
+                    borderRadius: '10px',
+                    backgroundColor: statusInfo.bgColor,
+                    border: `1px solid ${statusInfo.borderColor}`,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    alignSelf: 'flex-start',
+                  }}
+                  title={statusInfo.label}
+                >
+                  <span style={{ fontSize: '11px', fontWeight: 500, color: statusInfo.borderColor, whiteSpace: 'nowrap' }}>
+                    {statusInfo.label}
+                  </span>
+                </div>
+              );
+            }
+            return null;
+          })()}
         </div>
         <Button
           type="text"
@@ -931,37 +962,40 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                         </div>
                       ) : (
                         <>
-                          <Button
-                            type="text"
-                            size="small"
-                            icon={<UserAddOutlined />}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              // Cancel blur timeout when opening new cell
-                              if (blurTimeoutRef.current) {
-                                clearTimeout(blurTimeoutRef.current);
-                                blurTimeoutRef.current = null;
-                              }
-                              onResponsibleEditingChange(cellKey);
-                            }}
-                            style={{
-                              padding: '2px',
-                              minWidth: '20px',
-                              height: '20px',
-                              width: '20px',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              borderRadius: '50%',
-                              fontSize: '12px',
-                              color: '#fff',
-                              border: 'none',
-                              backgroundColor: '#1890ff',
-                              opacity: hoveredCellKey === cellKey ? 1 : 0.15,
-                              transition: 'opacity 0.2s ease',
+                          {/* Показываем кнопку добавления ответственного только если есть комментарий */}
+                          {update && (
+                            <Button
+                              type="text"
+                              size="small"
+                              icon={<UserAddOutlined />}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                // Cancel blur timeout when opening new cell
+                                if (blurTimeoutRef.current) {
+                                  clearTimeout(blurTimeoutRef.current);
+                                  blurTimeoutRef.current = null;
+                                }
+                                onResponsibleEditingChange(cellKey);
+                              }}
+                              style={{
+                                padding: '2px',
+                                minWidth: '20px',
+                                height: '20px',
+                                width: '20px',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                borderRadius: '50%',
+                                fontSize: '12px',
+                                color: '#fff',
+                                border: 'none',
+                                backgroundColor: '#1890ff',
+                                opacity: hoveredCellKey === cellKey ? 1 : 0.15,
+                                transition: 'opacity 0.2s ease',
                             }}
                             title="Добавить ответственного"
                           />
+                          )}
                         </>
                       )}
                     </>
