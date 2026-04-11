@@ -23,8 +23,8 @@ export class Issue {
   @Column({ type: 'varchar', length: 255 })
   name!: string;
 
-  @Column({ type: 'date' })
-  due_date!: string;
+  @Column({ type: 'date', nullable: true })
+  due_date!: string | null;
 
   @Column({ type: 'uuid', nullable: true })
   assignee_id!: string | null;

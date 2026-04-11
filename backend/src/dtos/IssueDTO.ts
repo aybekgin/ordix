@@ -1,7 +1,7 @@
 export class CreateIssueDTO {
   project_id!: string;
   name!: string;
-  due_date!: string; // YYYY-MM-DD
+  due_date?: string; // YYYY-MM-DD (optional)
   assignee_id?: string;
   parent_id?: string; // UUID родительской задачи для поддержки иерархии
   insert_after_id?: string; // ID вопроса ПОСЛЕ которого вставляем
@@ -20,7 +20,7 @@ export class UpdateIssueDTO {
 export class IssueResponseDTO {
   id!: string;
   name!: string;
-  due_date!: string;
+  due_date?: string | null;
   assignee_id?: string;
   parent_id?: string | null;
   number?: number | null;

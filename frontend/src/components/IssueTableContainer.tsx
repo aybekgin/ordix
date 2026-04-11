@@ -762,10 +762,6 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
       if (textareaValue.trim() && isNewIssue && projectId) {
         // Это новый issue - сохраняем в базу
         try {
-          // Генерируем due_date на сегодня
-          const today = new Date();
-          const dueDateStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-
           // Находим следующий сохраненный issue для insert_before_id (пропускаем временные)
           const currentIndex = issues.findIndex(i => i.id === issueId);
           let nextIssue = null;
@@ -780,7 +776,6 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
           const response = await issueAPI.create({
             project_id: projectId,
             name: textareaValue.trim(),
-            due_date: dueDateStr,
             insert_before_id: insertBeforeId, // Вставляем перед следующим вопросом в списке
           });
 

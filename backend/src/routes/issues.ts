@@ -13,9 +13,9 @@ router.post('/', async (req: Request, res: Response) => {
   try {
     const { project_id, name, due_date, assignee_id, parent_id, insert_after_id, insert_before_id } = req.body;
 
-    if (!project_id || !name || !due_date) {
+    if (!project_id || !name) {
       res.status(400).json({
-        error: 'project_id, name, and due_date are required',
+        error: 'project_id and name are required',
       });
       return;
     }

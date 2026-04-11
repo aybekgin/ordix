@@ -48,6 +48,9 @@ export class IssueProject {
   @Column({ type: 'bigint', default: 0 })
   rank!: number; // Новое поле для BIGINT ранга (Jira-style)
 
+  @Column({ type: 'integer', nullable: true })
+  number?: number | null; // Номер вопроса в рамках проекта
+
   @CreateDateColumn()
   created_at!: Date;
 }

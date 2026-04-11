@@ -16,7 +16,7 @@ export class IssueService {
   async createIssue(dto: CreateIssueDTO): Promise<IssueResponseDTO> {
     const issue = this.issueRepository.create({
       name: dto.name,
-      due_date: dto.due_date,
+      due_date: dto.due_date || null,
       assignee_id: dto.assignee_id || null,
       parent_id: dto.parent_id || null,
       // number будет установлен триггером БД, не передаём его
@@ -143,15 +143,20 @@ export class IssueService {
         link_type: IssueLinkType.ORIGIN,
         rank: rank,
       });
-      await this.issueProjectRepository.save(issueProject);
+      const savedIssueProject = await this.issueProjectRepository.save(issueProject);
+
+      // Reload issueProject to get the number assigned by the trigger
+      const reloadedIssueProject = await this.issueProjectRepository.findOne({
+        where: { id: savedIssueProject.id },
+      });
+
+      // Set number from issue_projects to issue for response
+      if (reloadedIssueProject?.number) {
+        savedIssue.number = reloadedIssueProject.number;
+      }
     }
 
-    // Reload the issue to get the number assigned by the trigger
-    const reloadedIssue = await this.issueRepository.findOne({
-      where: { id: savedIssue.id },
-    });
-
-    return new IssueResponseDTO(reloadedIssue || savedIssue);
+    return new IssueResponseDTO(savedIssue);
   }
 
   /**
@@ -354,6 +359,12 @@ export class IssueService {
       .addOrderBy('statusUpdates.created_at', 'ASC')
       .getMany();
 
+    // Создаем Map для быстрого доступа к номеру по issue_id
+    const issueNumberMap = new Map<string, number | null>();
+    issueProjects.forEach((ip) => {
+      issueNumberMap.set(ip.issue_id, ip.number || null);
+    });
+
     const issues = issueProjects.map((ip) => ip.issue);
 
     console.log(`[IssueService] Fetching issues for project ${projectId}, found ${issues.length} issues`);
@@ -370,7 +381,7 @@ export class IssueService {
       if (sortedUpdates.length === 0) {
         return {
           id: issue.id,
-          number: issue.number,
+          number: issueNumberMap.get(issue.id) || null,
           question: issue.name,
           parent_id: issue.parent_id,
           due_date: issue.due_date,
@@ -437,7 +448,7 @@ export class IssueService {
 
       return {
         id: issue.id,
-        number: issue.number,
+        number: issueNumberMap.get(issue.id) || null,
         question: issue.name,
         parent_id: issue.parent_id,
         due_date: issue.due_date,
