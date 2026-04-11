@@ -62,9 +62,9 @@ interface IssueTableRowProps {
   onDeadlineChange: (issueId: string, dateStr: string) => void;
   onStatusChange: (issueId: string, updateId: string | undefined, statusType: StatusType | null) => Promise<void>;
   onSetResponsible: (issueId: string, date: string | null, responsible: any) => Promise<void>;
-  onRemoveResponsible: (issueId: string, date: string | null, responsibleId: string) => void;
+  onRemoveResponsible: (issueId: string, updateId: string | undefined, responsibleId: string) => void;
   onResponsibleSearchChange: (query: string, issueId: string, cellDate: string | null) => void;
-  onResponsibleSearchSelect: (issueId: string, date: string | null, user: any, headerLabel?: string) => void;
+  onResponsibleSearchSelect: (issueId: string, updateId: string | undefined, user: any) => void;
   onResponsibleEditingChange: (cellKey: string | null) => void;
   onStatusMenuOpen: (cellKey: string | null) => void;
   onEditingCellChange: (cellKey: string | null) => void;
@@ -820,7 +820,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                             size="small"
                             onClick={(e) => {
                               e.stopPropagation();
-                              onRemoveResponsible(issue.id, header.date, responsible.id);
+                              onRemoveResponsible(issue.id, updateId, responsible.id);
                             }}
                             style={{ padding: '0 4px', minWidth: 'auto', height: 'auto', color: '#999' }}
                           >
