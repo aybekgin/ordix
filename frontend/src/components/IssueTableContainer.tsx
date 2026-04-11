@@ -73,6 +73,8 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
     handleSetResponsible,
     handleChangeStatus,
     handleRemoveResponsible,
+    handleSetIssueResponsible,
+    handleRemoveIssueResponsible,
   } = useIssueHandlers({
     issues,
     setIssues,
@@ -157,6 +159,12 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
   const textareaRefs = useRef<Record<string, HTMLTextAreaElement | null>>({});
   const originalQuestionRefs = useRef<Record<string, string>>({});
   const lastBlurTimestamp = useRef<Record<string, number>>({});
+
+  // State for issue responsible search
+  const [editingIssueResponsibleId, setEditingIssueResponsibleId] = useState<string | null>(null);
+  const [issueResponsibleSearchInput, setIssueResponsibleSearchInput] = useState('');
+  const [issueResponsibleSearchResults, setIssueResponsibleSearchResults] = useState<any[]>([]);
+  const [selectedIssueResponsibleIndex, setSelectedIssueResponsibleIndex] = useState(0);
 
   // Archive state for appendCommentForToday functionality
   const [archivingIssueId, setArchivingIssueId] = useState<string | null>(null);
@@ -495,6 +503,37 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
       }
     } else {
       setResponsibleSearchResultsCompat([]);
+    }
+  };
+
+  const handleIssueResponsibleSearch = async (query: string, issueId: string) => {
+    setIssueResponsibleSearchInput(query);
+    if (query.trim()) {
+      try {
+        const response = await userAPI.search(query);
+
+        // Получаем issue responsibles
+        const issue = issues.find((i) => i.id === issueId);
+        if (!issue) {
+          setIssueResponsibleSearchResults(response.data || []);
+          return;
+        }
+
+        const currentResponsibles = issue.responsibles || [];
+        const currentResponsibleIds = new Set(currentResponsibles.map((r) => r.id));
+
+        // Фильтруем пользователей - исключаем уже добавленных
+        const filteredResults = (response.data || []).filter(
+          (user) => !currentResponsibleIds.has(user.id)
+        );
+
+        setIssueResponsibleSearchResults(filteredResults);
+      } catch (error) {
+        console.error('Failed to search users:', error);
+        setIssueResponsibleSearchResults([]);
+      }
+    } else {
+      setIssueResponsibleSearchResults([]);
     }
   };
 
@@ -1333,6 +1372,10 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
                 responsibleSearchInput={responsibleSearchInput}
                 responsibleSearchResults={responsibleSearchResults}
                 selectedResponsibleIndex={selectedResponsibleIndex}
+                editingIssueResponsibleId={editingIssueResponsibleId}
+                issueResponsibleSearchInput={issueResponsibleSearchInput}
+                issueResponsibleSearchResults={issueResponsibleSearchResults}
+                selectedIssueResponsibleIndex={selectedIssueResponsibleIndex}
                 
                 // Refs
                 textareaRefs={textareaRefs}
@@ -1396,6 +1439,27 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
                   if (!cellKey) {
                     setResponsibleSearchInputCompat('');
                     setResponsibleSearchResultsCompat([]);
+                  }
+                }}
+                onSetIssueResponsible={async (issueId, userId, userName, userAccount) => {
+                  await handleSetIssueResponsible(issueId, userId, userName, userAccount);
+                }}
+                onRemoveIssueResponsible={async (issueId, responsibleId) => {
+                  await handleRemoveIssueResponsible(issueId, responsibleId);
+                }}
+                onIssueResponsibleSearchChange={handleIssueResponsibleSearch}
+                onIssueResponsibleSearchSelect={async (issueId, user) => {
+                  await handleSetIssueResponsible(issueId, user.id, user.name, user.account);
+                  setEditingIssueResponsibleId(null);
+                  setIssueResponsibleSearchInput('');
+                  setIssueResponsibleSearchResults([]);
+                }}
+                onIssueResponsibleEditingChange={(issueId) => {
+                  setEditingIssueResponsibleId(issueId);
+                  // Clear search results when closing the search field
+                  if (!issueId) {
+                    setIssueResponsibleSearchInput('');
+                    setIssueResponsibleSearchResults([]);
                   }
                 }}
                 onStatusMenuOpen={setStatusMenuCellKeyCompat}

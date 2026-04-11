@@ -26,6 +26,11 @@ export class IssueResponseDTO {
   number?: number | null;
   created_at!: Date;
   updated_at!: Date;
+  responsibles?: Array<{
+    id: string;
+    name: string;
+    account: string;
+  }>;
   statusUpdates?: Array<{
     id: string;
     comment: string;
@@ -52,6 +57,25 @@ export class IssueResponseDTO {
     this.number = data.number;
     this.created_at = data.created_at;
     this.updated_at = data.updated_at;
+
+    // Обрабатываем массив ответственных за issue
+    if (data.responsibles && Array.isArray(data.responsibles)) {
+      // Если это массив junction таблицы (с user объектами)
+      if (data.responsibles.length > 0 && data.responsibles[0].user) {
+        this.responsibles = data.responsibles.map((r: any) => ({
+          id: r.user.id,
+          name: r.user.name,
+          account: r.user.account,
+        }));
+      } else if (data.responsibles.length > 0 && data.responsibles[0].id) {
+        // Если это уже готовый массив пользователей
+        this.responsibles = data.responsibles.map((u: any) => ({
+          id: u.id,
+          name: u.name,
+          account: u.account,
+        }));
+      }
+    }
 
     // Включаем statusUpdates если они были загружены, удаляя избыточные поля
     if (data.statusUpdates && Array.isArray(data.statusUpdates)) {

@@ -78,6 +78,13 @@ export const issueAPI = {
   delete: (id: string) => api.delete(`/issues/${id}`),
   updateOrder: (projectId: string, issueId: string, newPosition: number) =>
     api.patch(`/issues/${projectId}/${issueId}/order`, { new_position: newPosition }),
+  // Ответственные за issue (не за комментарии)
+  addIssueResponsible: (issueId: string, userId: string) =>
+    api.post(`/issues/${issueId}/responsibles`, { user_id: userId }),
+  getIssueResponsibles: (issueId: string) => api.get(`/issues/${issueId}/responsibles`),
+  removeIssueResponsible: (issueId: string, userId: string) =>
+    api.delete(`/issues/${issueId}/responsibles/${userId}`),
+  // DEPRECATED: старые методы для обратной совместимости
   addResponsible: (issueId: string, userId: string) =>
     api.post(`/issues/${issueId}/responsibles`, { user_id: userId }),
   getResponsibles: (issueId: string) => api.get(`/issues/${issueId}/responsibles`),

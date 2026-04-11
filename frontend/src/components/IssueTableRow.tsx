@@ -49,6 +49,11 @@ interface IssueTableRowProps {
   responsibleSearchInput: string;
   responsibleSearchResults: any[];
   selectedResponsibleIndex: number;
+  // UI state для ответственных issue
+  editingIssueResponsibleId: string | null;
+  issueResponsibleSearchInput: string;
+  issueResponsibleSearchResults: any[];
+  selectedIssueResponsibleIndex: number;
 
   // Refs
   textareaRefs: React.MutableRefObject<Record<string, HTMLTextAreaElement | null>>;
@@ -66,6 +71,12 @@ interface IssueTableRowProps {
   onResponsibleSearchChange: (query: string, issueId: string, cellDate: string | null) => void;
   onResponsibleSearchSelect: (issueId: string, updateId: string | undefined, user: any) => void;
   onResponsibleEditingChange: (cellKey: string | null) => void;
+  // Handlers для ответственных issue
+  onSetIssueResponsible: (issueId: string, user: any) => Promise<void>;
+  onRemoveIssueResponsible: (issueId: string, responsibleId: string) => void;
+  onIssueResponsibleSearchChange: (query: string, issueId: string) => void;
+  onIssueResponsibleSearchSelect: (issueId: string, user: any) => void;
+  onIssueResponsibleEditingChange: (issueId: string | null) => void;
   onStatusMenuOpen: (cellKey: string | null) => void;
   onEditingCellChange: (cellKey: string | null) => void;
   onEditingDeadlineIdChange: (issueId: string | null) => void;
@@ -110,6 +121,10 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
   responsibleSearchInput,
   responsibleSearchResults,
   selectedResponsibleIndex,
+  editingIssueResponsibleId,
+  issueResponsibleSearchInput,
+  issueResponsibleSearchResults,
+  selectedIssueResponsibleIndex,
   textareaRefs,
   dragListeners,
   onCellChange,
@@ -123,6 +138,11 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
   onResponsibleSearchChange,
   onResponsibleSearchSelect,
   onResponsibleEditingChange,
+  onSetIssueResponsible,
+  onRemoveIssueResponsible,
+  onIssueResponsibleSearchChange,
+  onIssueResponsibleSearchSelect,
+  onIssueResponsibleEditingChange,
   onStatusMenuOpen,
   onEditingCellChange,
   onEditingDeadlineIdChange,
@@ -332,7 +352,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
           left: hiddenColumns.has('code')
             ? (issue.parent_id ? '30px' : 0)
             : (issue.parent_id ? `${codeColumnWidth + 30}px` : `${codeColumnWidth}px`),
-          zIndex: 9,
+          zIndex: editingIssueResponsibleId === issue.id ? 1000 : 9,
         }}
         onClick={(e) => {
           const cellKey = `${issue.id}-null`;
@@ -437,36 +457,167 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
             />
           </div>
 
-          {/* Бадж со статусом из последнего комментария */}
-          {(() => {
-            // Получаем последний комментарий (последний элемент в updates)
-            const lastUpdate = issue.updates.length > 0 ? issue.updates[issue.updates.length - 1] : null;
-            const statusType = lastUpdate?.statusType;
+          {/* Ответственные за issue */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginTop: '4px', position: 'relative', zIndex: 100 }}>
+            {/* Бадж со статусом из последнего комментария */}
+            {(() => {
+              // Получаем последний комментарий (последний элемент в updates)
+              const lastUpdate = issue.updates.length > 0 ? issue.updates[issue.updates.length - 1] : null;
+              const statusType = lastUpdate?.statusType;
 
-            if (statusType) {
-              const statusInfo = getStatusInfo(statusType);
-              return (
-                <div
-                  style={{
-                    padding: '2px 8px',
-                    borderRadius: '10px',
-                    backgroundColor: statusInfo.bgColor,
-                    border: `1px solid ${statusInfo.borderColor}`,
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    alignSelf: 'flex-start',
+              if (statusType) {
+                const statusInfo = getStatusInfo(statusType);
+                return (
+                  <div
+                    style={{
+                      padding: '2px 8px',
+                      borderRadius: '10px',
+                      backgroundColor: statusInfo.bgColor,
+                      border: `1px solid ${statusInfo.borderColor}`,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                    title={statusInfo.label}
+                  >
+                    <span style={{ fontSize: '11px', fontWeight: 500, color: statusInfo.borderColor, whiteSpace: 'nowrap' }}>
+                      {statusInfo.label}
+                    </span>
+                  </div>
+                );
+              }
+              return null;
+            })()}
+
+            {/* Показываем выбранных ответственных */}
+            {(issue.responsibles || []).map((responsible) => (
+              <div key={responsible.id} style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                <span style={{ fontSize: '12px', color: '#666', whiteSpace: 'nowrap' }}>{responsible.name}</span>
+                <Button
+                  type="text"
+                  size="small"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onRemoveIssueResponsible(issue.id, responsible.id);
                   }}
-                  title={statusInfo.label}
+                  style={{ padding: '0 4px', minWidth: 'auto', height: 'auto', color: '#999' }}
                 >
-                  <span style={{ fontSize: '11px', fontWeight: 500, color: statusInfo.borderColor, whiteSpace: 'nowrap' }}>
-                    {statusInfo.label}
-                  </span>
-                </div>
-              );
-            }
-            return null;
-          })()}
+                  ✕
+                </Button>
+              </div>
+            ))}
+
+            {/* Поле поиска или кнопка добавления */}
+            {editingIssueResponsibleId === issue.id ? (
+              <div style={{ position: 'relative', width: '200px', flexShrink: 0 }}>
+                <Input
+                  autoFocus
+                  placeholder="Поиск..."
+                  value={issueResponsibleSearchInput}
+                  onChange={(e) => {
+                    onIssueResponsibleSearchChange(e.target.value, issue.id);
+                  }}
+                  onKeyDown={async (e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      if (selectedIssueResponsibleIndex >= 0 && selectedIssueResponsibleIndex < issueResponsibleSearchResults.length) {
+                        const user = issueResponsibleSearchResults[selectedIssueResponsibleIndex];
+                        await onIssueResponsibleSearchSelect(issue.id, user);
+                        onIssueResponsibleEditingChange(null);
+                      }
+                    } else if (e.key === 'Escape') {
+                      e.preventDefault();
+                      onIssueResponsibleEditingChange(null);
+                    }
+                  }}
+                  onBlur={() => {
+                    setTimeout(() => {
+                      onIssueResponsibleEditingChange(null);
+                    }, 100);
+                  }}
+                  style={{
+                    backgroundColor: 'transparent',
+                    border: 'none',
+                    outline: 'none',
+                    boxShadow: 'none',
+                    borderRadius: '0',
+                    padding: '0',
+                    margin: '0',
+                    width: '100%',
+                  }}
+                />
+
+                {issueResponsibleSearchResults.length > 0 && (
+                  <div
+                    style={{
+                      position: 'absolute',
+                      top: '100%',
+                      left: 0,
+                      right: 0,
+                      backgroundColor: '#fff',
+                      border: '1px solid #d9d9d9',
+                      borderRadius: '4px',
+                      marginTop: '4px',
+                      zIndex: 10000,
+                      boxShadow: '0 2px 8px rgba(0,0,0,0.15)',
+                      maxHeight: '200px',
+                      overflowY: 'auto',
+                    }}
+                  >
+                    {issueResponsibleSearchResults.map((user: any) => (
+                      <div
+                        key={user.id}
+                        onMouseDown={async (e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          await onIssueResponsibleSearchSelect(issue.id, user);
+                          onIssueResponsibleEditingChange(null);
+                        }}
+                        style={{
+                          padding: '8px 12px',
+                          cursor: 'pointer',
+                          borderBottom: '1px solid #f0f0f0',
+                          backgroundColor: '#fff',
+                        }}
+                        onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#e6f7ff')}
+                        onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#fff')}
+                      >
+                        <div style={{ fontWeight: 500, fontSize: '14px' }}>{user.name}</div>
+                        <div style={{ fontSize: '12px', color: '#999' }}>@{user.account}</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <Button
+                type="text"
+                size="small"
+                icon={<UserAddOutlined />}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onIssueResponsibleEditingChange(issue.id);
+                }}
+                style={{
+                  padding: '2px',
+                  minWidth: '20px',
+                  height: '20px',
+                  width: '20px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  borderRadius: '50%',
+                  fontSize: '12px',
+                  color: '#fff',
+                  border: 'none',
+                  backgroundColor: '#1890ff',
+                  opacity: hoveredCellKey === `${issue.id}-null` ? 1 : 0.15,
+                  transition: 'opacity 0.2s ease',
+                }}
+                title="Добавить ответственного"
+              />
+            )}
+          </div>
         </div>
         <Button
           type="text"

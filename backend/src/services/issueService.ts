@@ -344,6 +344,8 @@ export class IssueService {
     const issueProjects = await this.issueProjectRepository
       .createQueryBuilder('ip')
       .leftJoinAndSelect('ip.issue', 'issue')
+      .leftJoinAndSelect('issue.responsibles', 'issueResponsibles')
+      .leftJoinAndSelect('issueResponsibles.user', 'issueResponsibleUser')
       .leftJoinAndSelect('issue.statusUpdates', 'statusUpdates')
       .leftJoinAndSelect('statusUpdates.responsibles', 'responsibles')
       .leftJoinAndSelect('responsibles.user', 'user')
@@ -423,12 +425,23 @@ export class IssueService {
 
       console.log(`[IssueService] Returning ${updates.length} updates for issue ${issue.id}`);
 
+      // Извлекаем ответственных за issue из junction таблицы
+      let issueResponsibles: any[] = [];
+      if (issue?.responsibles && Array.isArray(issue.responsibles)) {
+        issueResponsibles = issue.responsibles.map((r: any) => ({
+          id: r.user.id,
+          name: r.user.name,
+          account: r.user.account,
+        }));
+      }
+
       return {
         id: issue.id,
         number: issue.number,
         question: issue.name,
         parent_id: issue.parent_id,
         due_date: issue.due_date,
+        responsibles: issueResponsibles,
         updates,
       };
     });

@@ -75,6 +75,7 @@ export interface Issue {
   updates: DailyUpdate[];
   due_date?: string;
   parent_id?: string | null;
+  responsibles?: { id: string; name: string; account: string }[];
   isTemporary?: boolean;
   isNew?: boolean;
   parentIssueId?: string | null;
