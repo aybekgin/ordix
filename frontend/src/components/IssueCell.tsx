@@ -100,6 +100,23 @@ export const IssueCell: React.FC<IssueCellProps> = ({
   const updateId = useMemo(() => update?.id, [update]);
   const textareaElement = useMemo(() => textareaRefs.current[cellKey], [textareaRefs, cellKey]);
 
+  // Debug logs
+  React.useEffect(() => {
+    if (headerDate === 'last') {
+      console.log('🎯🎯🎯 IssueCell LAST column render:', {
+        cellKey,
+        headerDate,
+        editingResponsibleCellKey,
+        isEditingThis: editingResponsibleCellKey === cellKey,
+        responsibleSearchInput,
+        responsibleSearchResultsCount: responsibleSearchResults.length,
+      });
+    }
+  }, [headerDate, editingResponsibleCellKey, cellKey, responsibleSearchInput, responsibleSearchResults]);
+
+  // Log when clicking add responsible button
+  console.log('🔵 IssueCell render:', { headerDate, headerLabel, cellKey });
+
   /**
    * Единая функция расфокуса textarea и ячейки
    * Вызывается как при нажатии Escape, так и при обычном blur события
@@ -346,43 +363,65 @@ export const IssueCell: React.FC<IssueCellProps> = ({
                 }}
               />
 
-              {responsibleSearchResults.length > 0 && (
-                <div
-                  style={{
-                    position: 'absolute',
-                    top: '100%',
-                    left: 0,
-                    right: 0,
-                    backgroundColor: '#fff',
-                    border: '1px solid #d9d9d9',
-                    borderRadius: '4px',
-                    marginTop: '4px',
-                    zIndex: 1000,
-                    boxShadow: '0 2px 8px rgba(0,0,0,0.15)',
-                    maxHeight: '200px',
-                    overflowY: 'auto',
-                  }}
-                >
-                  {responsibleSearchResults.map((user: any) => (
-                    <div
-                      key={user.id}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onSetResponsible(user);
-                      }}
-                      style={{
-                        padding: '8px 12px',
-                        cursor: 'pointer',
-                        backgroundColor: '#fff',
-                      }}
-                      onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#f5f5f5')}
-                      onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#fff')}
-                    >
-                      {user.name}
-                    </div>
-                  ))}
-                </div>
-              )}
+              {responsibleSearchResults.length > 0 && (() => {
+                console.log('🎯 IssueCell: Rendering dropdown with', responsibleSearchResults.length, 'results');
+                return (
+                  <div
+                    style={{
+                      position: 'absolute',
+                      top: '100%',
+                      left: 0,
+                      right: 0,
+                      backgroundColor: '#fff',
+                      border: '1px solid #d9d9d9',
+                      borderRadius: '4px',
+                      marginTop: '4px',
+                      zIndex: 10000,
+                      boxShadow: '0 2px 8px rgba(0,0,0,0.15)',
+                      maxHeight: '200px',
+                      overflowY: 'auto',
+                      pointerEvents: 'auto',
+                    }}
+                    onClick={() => console.log('🎯 Dropdown clicked')}
+                    onMouseDown={() => console.log('🎯 Dropdown mousedown')}
+                  >
+                    {responsibleSearchResults.map((user: any, idx: number) => {
+                      console.log('🎯 IssueCell: Rendering user', idx, user.name);
+                      return (
+                        <div
+                          key={user.id}
+                          onMouseDown={(e) => {
+                            console.log('🎯 IssueCell: mousedown on user:', user);
+                            e.preventDefault();
+                            e.stopPropagation();
+                            console.log('🎯 IssueCell: calling onSetResponsible');
+                            onSetResponsible(user);
+                          }}
+                          onClick={(e) => {
+                            console.log('🎯 IssueCell: onClick on user:', user);
+                            e.preventDefault();
+                            e.stopPropagation();
+                            onSetResponsible(user);
+                          }}
+                          style={{
+                            padding: '8px 12px',
+                            cursor: 'pointer',
+                            backgroundColor: '#fff',
+                            pointerEvents: 'auto',
+                          }}
+                          onMouseEnter={(e) => {
+                            console.log('🎯 Mouse enter on:', user.name);
+                            e.currentTarget.style.backgroundColor = '#f5f5f5';
+                          }}
+                          onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#fff')}
+                        >
+                          {user.name}
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
             </div>
           ) : (
             <Button

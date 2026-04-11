@@ -122,11 +122,11 @@ describe('issueUpdaters', () => {
 
       const result = updateIssueUpdateById(issues, '1', 'u1', {
         comment: 'New comment',
-        status_type: 'IMPROVEMENT' as any,
+        status_type: 'DONE' as any,
       });
 
       expect(result[0].updates[0].comment).toBe('New comment');
-      expect(result[0].updates[0].status_type).toBe('IMPROVEMENT');
+      expect(result[0].updates[0].status_type).toBe('DONE');
     });
 
     it('should return original if update id not found', () => {
@@ -292,7 +292,7 @@ describe('issueUpdaters', () => {
       const issue = createMockIssue('1', 'Question', updates);
       const issues = [issue];
 
-      const statuses = ['BACKLOG', 'IMPROVEMENT', 'DECLINE', 'CLOSED', 'FROZEN', 'DONE', 'REVIEW', 'TEST', 'PROGRESS', 'BACKLOG'] as any[];
+      const statuses = ['BACKLOG', 'PROGRESS', 'FROZEN', 'REVIEW', 'TEST', 'DONE', 'CLOSED'] as any[];
 
       statuses.forEach(status => {
         const result = updateIssueUpdateStatus(issues, '1', 'u1', status);

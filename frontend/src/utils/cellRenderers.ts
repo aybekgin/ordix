@@ -186,23 +186,25 @@ export const getCellResponsibles = (
 };
 
 /**
- * Получить цвет фона по типу статуса
+ * Получить цвет фона по типу статуса (для ячеек таблицы)
+ * Используем светлые версии основных цветов статусов
  */
 export const getStatusColor = (statusType: StatusType | null | undefined): string => {
   switch (statusType) {
-    case 'CLOSED':
-      return '#e6f4ea'; // зеленый фон (закрыто)
-    case 'FROZEN':
-      return '#e8eaed'; // серый фон (замороженный)
-    case 'DONE':
-      return '#c8e6c9'; // темно-зеленый фон (исполнено)
-    case 'REVIEW':
-      return '#f3e5f5'; // фиолетовый фон (на ревью)
-    case 'TEST':
-      return '#f3e5f5'; // фиолетовый фон (на тесте)
-    case 'PROGRESS':
-      return '#e1f5fe'; // голубой фон (в работе)
     case 'BACKLOG':
+      return '#f5f5f5'; // светло-серый фон
+    case 'PROGRESS':
+      return '#e6f7ff'; // светло-синий фон
+    case 'FROZEN':
+      return '#fffbe6'; // светло-желтый фон
+    case 'REVIEW':
+      return '#fff7e6'; // светло-оранжевый фон
+    case 'TEST':
+      return '#fff1f0'; // светло-красный фон
+    case 'DONE':
+      return '#f6ffed'; // светло-зеленый фон
+    case 'CLOSED':
+      return '#e8f5e9'; // темно-зеленый фон (светлая версия)
     default:
       return '#fff'; // белый фон по умолчанию
   }
@@ -213,19 +215,20 @@ export const getStatusColor = (statusType: StatusType | null | undefined): strin
  */
 export const getStatusBorderColor = (statusType: StatusType | null | undefined): string => {
   switch (statusType) {
-    case 'CLOSED':
-      return '#34a853'; // зеленая рамка (закрыто)
-    case 'FROZEN':
-      return '#5f6368'; // серая рамка (замороженный)
-    case 'DONE':
-      return '#27ae60'; // темно-зеленая рамка (исполнено)
-    case 'REVIEW':
-      return '#6a1b9a'; // фиолетовая рамка (на ревью)
-    case 'TEST':
-      return '#6a1b9a'; // фиолетовая рамка (на тесте)
-    case 'PROGRESS':
-      return '#01579b'; // темно-голубая рамка (в работе)
     case 'BACKLOG':
+      return '#808080'; // серый
+    case 'PROGRESS':
+      return '#1890ff'; // синий
+    case 'FROZEN':
+      return '#faad14'; // желтый
+    case 'REVIEW':
+      return '#fa8c16'; // оранжевый
+    case 'TEST':
+      return '#f5222d'; // красный
+    case 'DONE':
+      return '#52c41a'; // зеленый
+    case 'CLOSED':
+      return '#389e0d'; // темно-зеленый
     default:
       return 'transparent'; // без рамки
   }
@@ -240,54 +243,54 @@ export const getStatusInfo = (statusType: StatusType | null | undefined) => {
     string,
     { label: string; icon: any; bgColor: string; iconColor: string; borderColor: string }
   > = {
-    CLOSED: {
-      label: 'Закрыто',
-      icon: CheckOutlined,
-      bgColor: '#e6f4ea',
-      iconColor: '#388e3c',
-      borderColor: '#34a853',
-    },
-    FROZEN: {
-      label: 'Заморожено',
-      icon: PauseOutlined,
-      bgColor: '#e8eaed',
-      iconColor: '#5f6368',
-      borderColor: '#5f6368',
-    },
-    DONE: {
-      label: 'Исполнено',
-      icon: CheckOutlined,
-      bgColor: '#c8e6c9',
-      iconColor: '#2e7d32',
-      borderColor: '#27ae60',
-    },
-    REVIEW: {
-      label: 'На ревью',
-      icon: RightOutlined,
-      bgColor: '#f3e5f5',
-      iconColor: '#7b1fa2',
-      borderColor: '#6a1b9a',
-    },
-    TEST: {
-      label: 'На тесте',
-      icon: RightOutlined,
-      bgColor: '#f3e5f5',
-      iconColor: '#7b1fa2',
-      borderColor: '#6a1b9a',
-    },
-    PROGRESS: {
-      label: 'В работе',
-      icon: RightOutlined,
-      bgColor: '#e1f5fe',
-      iconColor: '#0277bd',
-      borderColor: '#01579b',
-    },
     BACKLOG: {
       label: 'Бэклог',
       icon: RightOutlined,
       bgColor: '#f5f5f5',
-      iconColor: '#666',
-      borderColor: '#424242',
+      iconColor: '#808080',
+      borderColor: '#808080',
+    },
+    PROGRESS: {
+      label: 'В работе',
+      icon: RightOutlined,
+      bgColor: '#e6f7ff',
+      iconColor: '#1890ff',
+      borderColor: '#1890ff',
+    },
+    FROZEN: {
+      label: 'Заморожено',
+      icon: PauseOutlined,
+      bgColor: '#fffbe6',
+      iconColor: '#faad14',
+      borderColor: '#faad14',
+    },
+    REVIEW: {
+      label: 'На ревью',
+      icon: RightOutlined,
+      bgColor: '#fff7e6',
+      iconColor: '#fa8c16',
+      borderColor: '#fa8c16',
+    },
+    TEST: {
+      label: 'На тесте',
+      icon: RightOutlined,
+      bgColor: '#fff1f0',
+      iconColor: '#f5222d',
+      borderColor: '#f5222d',
+    },
+    DONE: {
+      label: 'Исполнено',
+      icon: CheckOutlined,
+      bgColor: '#f6ffed',
+      iconColor: '#52c41a',
+      borderColor: '#52c41a',
+    },
+    CLOSED: {
+      label: 'Закрыто',
+      icon: CheckOutlined,
+      bgColor: '#e8f5e9',
+      iconColor: '#389e0d',
+      borderColor: '#389e0d',
     },
   };
 

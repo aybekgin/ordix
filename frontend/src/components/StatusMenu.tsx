@@ -17,14 +17,12 @@ interface StatusMenuProps {
  */
 const AVAILABLE_STATUSES = [
   'BACKLOG',
-  'IMPROVEMENT',
-  'DECLINE',
-  'CLOSED',
+  'PROGRESS',
   'FROZEN',
-  'DONE',
   'REVIEW',
   'TEST',
-  'PROGRESS',
+  'DONE',
+  'CLOSED',
 ] as const;
 
 /**

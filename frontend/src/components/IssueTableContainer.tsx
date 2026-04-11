@@ -1363,24 +1363,32 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
                 }}
                 onStatusChange={handleChangeStatus}
                 onSetResponsible={(issueId, date, responsible) => {
+                  console.log('🔍 onSetResponsible called:', { issueId, date, responsible });
                   if (!date) return Promise.resolve();
                   // Find the update for this issue and date to get the updateId
                   const issue = issues.find((i) => i.id === issueId);
+                  console.log('🔍 Found issue:', issue);
                   if (!issue) return Promise.resolve();
 
                   let update = null;
                   // For 'last' column, get the actual previous comment
                   if (date === 'last') {
                     update = getPreviousComment(issue, todayStr);
+                    console.log('🔍 getPreviousComment result:', update);
+                    console.log('🔍 update?.id:', update?.id);
+                    console.log('🔍 All issue.updates:', issue.updates);
                   } else if (date === 'today' || date === todayStr) {
                     // For today's date, find by either 'today' or the actual date string
                     update = issue.updates.find((u) => u.date === 'today' || u.date === todayStr);
+                    console.log('🔍 Found today update:', update);
                   } else {
                     // For other dates, find the exact update
                     update = issue.updates.find((u) => u.date === date);
+                    console.log('🔍 Found update for date:', update);
                   }
 
                   const updateId = update?.id;
+                  console.log('🔍 Final updateId:', updateId);
                   return handleSetResponsible(issueId, updateId, responsible.id, responsible.name, responsible.account);
                 }}
                 onRemoveResponsible={(issueId, date, responsibleId) => {
@@ -1404,26 +1412,8 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
                   handleRemoveResponsible(issueId, updateId, responsibleId);
                 }}
                 onResponsibleSearchChange={handleResponsibleSearch}
-                onResponsibleSearchSelect={(issueId, date, user) => {
-                  // Find the update for this issue and date to get the updateId
-                  const issue = issues.find((i) => i.id === issueId);
-                  if (!issue) return;
-
-                  let update = null;
-
-                  // For 'last' column, get the actual previous comment
-                  if (date === 'last') {
-                    update = getPreviousComment(issue, todayStr);
-                  } else if (date === 'today' || date === todayStr) {
-                    // For today's date, find by either 'today' or the actual date string
-                    update = issue.updates.find((u) => u.date === 'today' || u.date === todayStr);
-                  } else {
-                    // For other dates, find the exact update
-                    update = issue.updates.find((u) => u.date === date);
-                  }
-
-                  const updateId = update?.id;
-                  handleSetResponsible(issueId, updateId, user.id, user.name, user.account);
+                onResponsibleSearchSelect={async (issueId, updateId, user) => {
+                  await handleSetResponsible(issueId, updateId, user.id, user.name, user.account);
                 }}
                 onResponsibleEditingChange={(cellKey) => {
                   setEditingResponsibleCellKeyCompat(cellKey);

@@ -1,1 +1,0 @@
-{"version":3,"file":"1772540100000-MigrateIssueProjects.d.ts","sourceRoot":"","sources":["../../src/migrations/1772540100000-MigrateIssueProjects.ts"],"names":[],"mappings":"AAAA,OAAO,EAAE,kBAAkB,EAAE,WAAW,EAAE,MAAM,SAAS,CAAC;AAE1D,qBAAa,iCAAkC,YAAW,kBAAkB;IAC7D,EAAE,CAAC,WAAW,EAAE,WAAW,GAAG,OAAO,CAAC,IAAI,CAAC;IAe3C,IAAI,CAAC,WAAW,EAAE,WAAW,GAAG,OAAO,CAAC,IAAI,CAAC;CAG3D"}

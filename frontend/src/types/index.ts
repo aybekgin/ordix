@@ -64,6 +64,8 @@ export interface DailyUpdate {
   originalComment?: string;
   createdAt?: string; // ISO datetime от бэкенда (дата и время создания комментария)
   responsibles?: { id: string; name: string; account: string }[];
+  author?: { id: string; name: string }; // Автор комментария
+  due_date?: string | null; // Срок в формате YYYY-MM-DD
 }
 
 export interface Issue {

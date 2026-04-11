@@ -28,17 +28,19 @@ export class IssueResponseDTO {
   updated_at!: Date;
   statusUpdates?: Array<{
     id: string;
-    issue_id: string;
-    author_id: string;
     comment: string;
     due_date: string | null;
     status_type: string;
     created_at: Date;
-    updated_at: Date;
     author: {
       id: string;
       name: string;
     };
+    responsibles?: Array<{
+      id: string;
+      name: string;
+      account: string;
+    }>;
   }>;
 
   constructor(data: any) {
@@ -53,20 +55,40 @@ export class IssueResponseDTO {
 
     // Включаем statusUpdates если они были загружены, удаляя избыточные поля
     if (data.statusUpdates && Array.isArray(data.statusUpdates)) {
-      this.statusUpdates = data.statusUpdates.map((update: any) => ({
-        id: update.id,
-        issue_id: update.issue_id,
-        author_id: update.author_id,
-        comment: update.comment,
-        due_date: update.due_date || null,
-        status_type: update.status_type,
-        created_at: update.created_at,
-        updated_at: update.updated_at,
-        author: update.author ? {
-          id: update.author.id,
-          name: update.author.name,
-        } : undefined,
-      })).filter((update: any) => update.author !== undefined); // удаляем записи без author
+      this.statusUpdates = data.statusUpdates.map((update: any) => {
+        // Обрабатываем массив ответственных
+        let responsibles: Array<{ id: string; name: string; account: string }> = [];
+        if (update.responsibles && Array.isArray(update.responsibles)) {
+          // Если это массив junction таблицы (с user объектами)
+          if (update.responsibles.length > 0 && update.responsibles[0].user) {
+            responsibles = update.responsibles.map((r: any) => ({
+              id: r.user.id,
+              name: r.user.name,
+              account: r.user.account,
+            }));
+          } else if (update.responsibles.length > 0 && update.responsibles[0].id) {
+            // Если это уже готовый массив пользователей
+            responsibles = update.responsibles.map((u: any) => ({
+              id: u.id,
+              name: u.name,
+              account: u.account,
+            }));
+          }
+        }
+
+        return {
+          id: update.id,
+          comment: update.comment,
+          due_date: update.due_date || null,
+          status_type: update.status_type,
+          created_at: update.created_at,
+          author: update.author ? {
+            id: update.author.id,
+            name: update.author.name,
+          } : undefined,
+          responsibles: responsibles.length > 0 ? responsibles : undefined,
+        };
+      }).filter((update: any) => update.author !== undefined); // удаляем записи без author
     }
   }
 }

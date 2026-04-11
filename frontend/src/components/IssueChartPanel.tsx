@@ -1,4 +1,5 @@
 import React from 'react';
+import { Collapse } from 'antd';
 import {
   ComposedChart,
   Bar,
@@ -11,98 +12,68 @@ import {
   ResponsiveContainer,
 } from 'recharts';
 import type { DailyUpdate, StatusType } from '../types';
+import { getStatusColor, getStatusLabel, getStatusScore, STATUS_COLORS } from '../utils/statusColors';
 
 interface IssueChartPanelProps {
   updates: DailyUpdate[];
 }
 
-// Конвертируем статус в числовое значение для линии тренда
-const getStatusScore = (statusType: StatusType | null | undefined): number => {
-  switch (statusType) {
-    case 'IMPROVEMENT':
-      return 3; // Улучшение
-    case 'FROZEN':
-      return 1; // Заморожено
-    case 'DECLINE':
-      return -1; // Ухудшение
-    case 'CLOSED':
-      return 2; // Закрыто (успех)
-    case 'DONE':
-      return 3; // Исполнено (успех)
-    case 'REVIEW':
-      return 2; // На рассмотрение
-    case 'TEST':
-      return 2; // На тестировании
-    case 'PROGRESS':
-      return 2; // В работе
-    case 'BACKLOG':
-      return 2; // Бэклог
-    default:
-      return 2;
+// Кастомный тултип для отображения комментария
+const CustomTooltip = ({ active, payload }: any) => {
+  if (active && payload && payload.length) {
+    const data = payload[0].payload;
+    return (
+      <div
+        style={{
+          backgroundColor: '#fff',
+          border: '1px solid #d9d9d9',
+          borderRadius: '4px',
+          padding: '12px',
+          maxWidth: '300px',
+        }}
+      >
+        <div style={{ fontWeight: 600, marginBottom: '8px' }}>{data.date}</div>
+        <div style={{ marginBottom: '4px' }}>
+          <span style={{ color: '#666' }}>Статус: </span>
+          <span style={{ color: data.color, fontWeight: 600 }}>{data.status}</span>
+        </div>
+        <div style={{ marginBottom: '4px' }}>
+          <span style={{ color: '#666' }}>Тренд здоровья: </span>
+          <span style={{ fontWeight: 600 }}>{data.score}</span>
+        </div>
+        <div style={{ marginBottom: '4px' }}>
+          <span style={{ color: '#666' }}>№ обновления: </span>
+          <span style={{ fontWeight: 600 }}>{data.index}</span>
+        </div>
+        <div style={{ marginBottom: '4px' }}>
+          <span style={{ color: '#666' }}>Дней с прошлого: </span>
+          <span style={{ fontWeight: 600, color: data.daysSinceLastUpdate > 7 ? '#ff4d4f' : '#52c41a' }}>
+            {data.daysSinceLastUpdate === 0 ? 'Первое обновление' : `${data.daysSinceLastUpdate} дн.`}
+          </span>
+        </div>
+        {data.comment && (
+          <div style={{ marginTop: '8px', paddingTop: '8px', borderTop: '1px solid #f0f0f0' }}>
+            <div style={{ color: '#666', fontSize: '12px', marginBottom: '4px' }}>Комментарий:</div>
+            <div style={{ fontSize: '13px', lineHeight: '1.5' }}>{data.comment}</div>
+          </div>
+        )}
+      </div>
+    );
   }
-};
-
-const getStatusColor = (statusType: StatusType | null | undefined): string => {
-  switch (statusType) {
-    case 'IMPROVEMENT':
-      return '#52c41a'; // зелёный
-    case 'CLOSED':
-      return '#722ed1'; // фиолетовый
-    case 'FROZEN':
-      return '#d4d4d8'; // серый
-    case 'DECLINE':
-      return '#f5222d'; // красный
-    case 'DONE':
-      return '#27ae60'; // темно-зеленый
-    case 'REVIEW':
-      return '#f57c00'; // оранжевый
-    case 'TEST':
-      return '#7b1fa2'; // фиолетовый
-    case 'PROGRESS':
-      return '#0277bd'; // голубой
-    case 'BACKLOG':
-      return '#1890ff'; // синий
-    default:
-      return '#1890ff';
-  }
-};
-
-const getStatusLabel = (statusType: string | undefined): string => {
-  switch (statusType) {
-    case 'IMPROVEMENT':
-      return 'Улучшение';
-    case 'CLOSED':
-      return 'Закрыто';
-    case 'FROZEN':
-      return 'Заморожено';
-    case 'DECLINE':
-      return 'Ухудшение';
-    case 'DONE':
-      return 'Исполнено';
-    case 'REVIEW':
-      return 'На рассмотрение';
-    case 'TEST':
-      return 'На тестировании';
-    case 'PROGRESS':
-      return 'В работе';
-    case 'BACKLOG':
-      return 'Бэклог';
-    default:
-      return 'Неизвестно';
-  }
+  return null;
 };
 
 export default function IssueChartPanel({ updates }: IssueChartPanelProps) {
-  // Берём последние 7 комментариев
-  const last7Updates = [...updates]
+  // Берём все комментарии и сортируем их по createdAt (включая время)
+  const sortedUpdates = [...updates]
     .sort((a, b) => {
-      const dateA = a.date === 'today' ? new Date() : new Date(a.date);
-      const dateB = b.date === 'today' ? new Date() : new Date(b.date);
+      // Используем createdAt если доступно, иначе используем date
+      const dateA = a.createdAt ? new Date(a.createdAt) : (a.date === 'today' ? new Date() : new Date(a.date));
+      const dateB = b.createdAt ? new Date(b.createdAt) : (b.date === 'today' ? new Date() : new Date(b.date));
       return dateA.getTime() - dateB.getTime();
-    })
-    .slice(-7);
+    });
 
-  if (last7Updates.length === 0) {
+  if (sortedUpdates.length === 0) {
     return (
       <div style={{ padding: '16px', textAlign: 'center', color: '#999' }}>
         Нет комментариев для отображения динамики
@@ -111,20 +82,46 @@ export default function IssueChartPanel({ updates }: IssueChartPanelProps) {
   }
 
   // Готовим данные для графика
-  const chartData = last7Updates.map((update, index) => {
+  const chartData = sortedUpdates.map((update, index) => {
     const statusType = (update.statusType || 'BACKLOG') as StatusType;
+
+    // Форматируем дату и время
+    let displayDate = update.date === 'today' ? 'Сегодня' : update.date;
+    if (update.createdAt) {
+      const dateTime = new Date(update.createdAt);
+      const timeStr = dateTime.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+      displayDate = `${displayDate} ${timeStr}`;
+    }
+
+    // Вычисляем количество дней с прошлого обновления
+    let daysSinceLastUpdate = 0;
+    if (index > 0) {
+      const currentDate = update.createdAt
+        ? new Date(update.createdAt)
+        : (update.date === 'today' ? new Date() : new Date(update.date));
+      const previousUpdate = sortedUpdates[index - 1];
+      const previousDate = previousUpdate.createdAt
+        ? new Date(previousUpdate.createdAt)
+        : (previousUpdate.date === 'today' ? new Date() : new Date(previousUpdate.date));
+
+      const diffInMs = currentDate.getTime() - previousDate.getTime();
+      daysSinceLastUpdate = Math.round(diffInMs / (1000 * 60 * 60 * 24));
+    }
+
     return {
       index: index + 1,
-      date: update.date === 'today' ? 'Сегодня' : update.date,
+      date: displayDate,
       score: getStatusScore(statusType),
       status: getStatusLabel(statusType),
       statusType: statusType,
       color: getStatusColor(statusType),
+      comment: update.comment || '',
+      daysSinceLastUpdate: daysSinceLastUpdate,
     };
   });
 
   // Подсчитываем количество каждого статуса
-  const statusCounts = last7Updates.reduce((acc, update) => {
+  const statusCounts = sortedUpdates.reduce((acc, update) => {
     const status = (update.statusType || 'BACKLOG') as StatusType;
     acc[status] = (acc[status] || 0) + 1;
     return acc;
@@ -180,30 +177,18 @@ export default function IssueChartPanel({ updates }: IssueChartPanelProps) {
             <YAxis
               yAxisId="right"
               orientation="right"
-              label={{ value: 'Количество обновлений', angle: 90, position: 'insideRight' }}
+              label={{ value: 'Дней между обновлениями', angle: 90, position: 'insideRight' }}
               tick={{ fontSize: 12 }}
             />
-            <Tooltip
-              contentStyle={{
-                backgroundColor: '#fff',
-                border: '1px solid #d9d9d9',
-                borderRadius: '4px',
-              }}
-              formatter={(value: any, name: string) => {
-                if (name === 'score') {
-                  return [value, 'Тренд здоровья'];
-                }
-                return [value, name];
-              }}
-            />
+            <Tooltip content={<CustomTooltip />} />
             <Legend
               verticalAlign="top"
               height={36}
               wrapperStyle={{ paddingBottom: '16px' }}
             />
 
-            {/* Столбцы для количества обновлений */}
-            <Bar yAxisId="right" dataKey="index" fill="#e8e8e8" name="№ обновления" />
+            {/* Столбцы для дней с прошлого обновления */}
+            <Bar yAxisId="right" dataKey="daysSinceLastUpdate" fill="#ff9c6e" name="Дней с прошлого обновления" />
 
             {/* Линия для тренда здоровья */}
             <Line
@@ -232,34 +217,41 @@ export default function IssueChartPanel({ updates }: IssueChartPanelProps) {
         </ResponsiveContainer>
       </div>
 
-      {/* Легенда со значениями статусов */}
-      <div
-        style={{
-          padding: '12px',
-          backgroundColor: '#f5f5f5',
-          borderRadius: '4px',
-          fontSize: '12px',
-        }}
-      >
-        <div style={{ fontWeight: 600, marginBottom: '8px' }}>Значения статусов:</div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-          <div>
-            <span style={{ color: '#52c41a', fontWeight: 600 }}>●</span> Улучшение = +3
-          </div>
-          <div>
-            <span style={{ color: '#722ed1', fontWeight: 600 }}>●</span> Закрыто = +2
-          </div>
-          <div>
-            <span style={{ color: '#1890ff', fontWeight: 600 }}>●</span> Обычное = +2
-          </div>
-          <div>
-            <span style={{ color: '#d4d4d8', fontWeight: 600 }}>●</span> Заморожено = +1
-          </div>
-          <div>
-            <span style={{ color: '#f5222d', fontWeight: 600 }}>●</span> Ухудшение = -1
-          </div>
-        </div>
-      </div>
+      {/* Легенда со значениями статусов - спойлер */}
+      <Collapse
+        ghost
+        items={[
+          {
+            key: '1',
+            label: <span style={{ fontWeight: 600, fontSize: '12px' }}>Значения статусов</span>,
+            children: (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px' }}>
+                <div>
+                  <span style={{ color: STATUS_COLORS.DONE, fontWeight: 600 }}>●</span> Исполнено = 3
+                </div>
+                <div>
+                  <span style={{ color: STATUS_COLORS.TEST, fontWeight: 600 }}>●</span> На тесте = 2
+                </div>
+                <div>
+                  <span style={{ color: STATUS_COLORS.REVIEW, fontWeight: 600 }}>●</span> На ревью = 1.5
+                </div>
+                <div>
+                  <span style={{ color: STATUS_COLORS.PROGRESS, fontWeight: 600 }}>●</span> В работе = 1
+                </div>
+                <div>
+                  <span style={{ color: STATUS_COLORS.FROZEN, fontWeight: 600 }}>●</span> Заморожено = 0.5
+                </div>
+                <div>
+                  <span style={{ color: STATUS_COLORS.BACKLOG, fontWeight: 600 }}>●</span> Бэклог = 0
+                </div>
+                <div>
+                  <span style={{ color: STATUS_COLORS.CLOSED, fontWeight: 600 }}>●</span> Закрыто = 0
+                </div>
+              </div>
+            ),
+          },
+        ]}
+      />
     </div>
   );
 }

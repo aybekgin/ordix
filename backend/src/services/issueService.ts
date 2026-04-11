@@ -168,7 +168,7 @@ export class IssueService {
   async getIssueById(issueId: string): Promise<IssueResponseDTO | null> {
     const issue = await this.issueRepository.findOne({
       where: { id: issueId },
-      relations: ['statusUpdates', 'statusUpdates.author'],
+      relations: ['statusUpdates', 'statusUpdates.author', 'statusUpdates.responsibles', 'statusUpdates.responsibles.user'],
     });
 
     if (!issue) {
@@ -389,16 +389,8 @@ export class IssueService {
 
       console.log(`[IssueService] Last update date: ${lastUpdateDateStr}, today: ${todayDateStr}, isToday: ${isLastCommentToday}`);
 
-      // Логика: если последний комментарий за сегодня → берем 2 последних
-      //         если за сегодня нет → берем 1 последний
-      let updatesForFrontend: any[];
-      if (isLastCommentToday && sortedUpdates.length >= 2) {
-        // Берем 2 последних комментария
-        updatesForFrontend = sortedUpdates.slice(-2);
-      } else {
-        // Берем только 1 последний
-        updatesForFrontend = sortedUpdates.slice(-1);
-      }
+      // Возвращаем ВСЕ обновления (нужны для работы с предыдущими комментариями)
+      const updatesForFrontend = sortedUpdates;
 
       // Преобразуем в формат фронтенда
       const updates = updatesForFrontend.map((update: any) => {

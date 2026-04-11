@@ -31,7 +31,7 @@ describe('StatusMenu', () => {
     it('should render all status options', () => {
       renderStatusMenu(true);
 
-      const statuses = ['BACKLOG', 'IMPROVEMENT', 'DECLINE', 'CLOSED', 'FROZEN', 'DONE', 'REVIEW', 'TEST', 'PROGRESS', 'BACKLOG'];
+      const statuses = ['BACKLOG', 'PROGRESS', 'FROZEN', 'REVIEW', 'TEST', 'DONE', 'CLOSED'];
       statuses.forEach(status => {
         // Check that status label exists
         expect(screen.getByText(status)).toBeInTheDocument();
@@ -39,9 +39,9 @@ describe('StatusMenu', () => {
     });
 
     it('should highlight current status', () => {
-      renderStatusMenu(true, 'IMPROVEMENT');
+      renderStatusMenu(true, 'PROGRESS');
 
-      const items = screen.getAllByText('IMPROVEMENT')[0];
+      const items = screen.getAllByText('PROGRESS')[0];
       // Parent div should have the highlight color
       expect(items.closest('div')?.parentElement?.style.backgroundColor).toBe('#e6f7ff');
     });
@@ -110,7 +110,7 @@ describe('StatusMenu', () => {
     it('should have hover effects on status items', () => {
       renderStatusMenu(true);
 
-      const items = screen.getAllByText(/^(NORMAL|IMPROVEMENT|DECLINE|CLOSED|FROZEN|DONE|REVIEW|TEST|PROGRESS|BACKLOG)$/);
+      const items = screen.getAllByText(/^(CLOSED|FROZEN|DONE|REVIEW|TEST|PROGRESS|BACKLOG)$/);
 
       items.forEach(item => {
         const parent = item.closest('div')?.parentElement;
@@ -134,7 +134,7 @@ describe('StatusMenu', () => {
       renderStatusMenu(true, null);
 
       // Should not throw and should render all options
-      const items = screen.getAllByText(/^(NORMAL|IMPROVEMENT|DECLINE|CLOSED|FROZEN|DONE|REVIEW|TEST|PROGRESS|BACKLOG)$/);
+      const items = screen.getAllByText(/^(CLOSED|FROZEN|DONE|REVIEW|TEST|PROGRESS|BACKLOG)$/);
       expect(items.length).toBeGreaterThan(0);
     });
 

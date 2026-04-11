@@ -64,7 +64,7 @@ interface IssueTableRowProps {
   onSetResponsible: (issueId: string, date: string | null, responsible: any) => Promise<void>;
   onRemoveResponsible: (issueId: string, date: string | null, responsibleId: string) => void;
   onResponsibleSearchChange: (query: string, issueId: string, cellDate: string | null) => void;
-  onResponsibleSearchSelect: (issueId: string, date: string | null, user: any) => void;
+  onResponsibleSearchSelect: (issueId: string, date: string | null, user: any, headerLabel?: string) => void;
   onResponsibleEditingChange: (cellKey: string | null) => void;
   onStatusMenuOpen: (cellKey: string | null) => void;
   onEditingCellChange: (cellKey: string | null) => void;
@@ -187,7 +187,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
         due_date: issueData.due_date,
         parent_id: issueData.parent_id,
         updates: (issueData.statusUpdates || []).map((update: any) => {
-          // Преобразуем created_at в формат ДД.ММ.ГГГГ
+          // Преобразуем created_at в формат ДД.ММ.ГГГГ (только дата без времени для date)
           let displayDate = todayStr;
           if (update.created_at) {
             const dateObj = new Date(update.created_at);
@@ -202,8 +202,10 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
             comment: update.comment,
             statusType: update.status_type,
             originalComment: update.comment,
-            createdAt: update.created_at,
-            responsibles: [], // statusUpdates не содержат responsibles
+            createdAt: update.created_at, // Сохраняем полную дату с временем для сортировки
+            responsibles: update.responsibles || [],
+            author: update.author,
+            due_date: update.due_date,
           };
         }),
       };
@@ -240,12 +242,15 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
       // Проверяем, что это ячейка текущего issue и это не вопрос (не 'null')
       if (editingCellKey.startsWith(issue.id + '-') && lastPart !== 'null') {
         // Автоматически открываем меню статусов только если оно еще не открыто для этой ячейки
-        if (statusMenuCellKey !== editingCellKey) {
+        // И только если НЕ редактируем ответственных
+        const isEditingResponsible = editingResponsibleCellKey === editingCellKey;
+
+        if (statusMenuCellKey !== editingCellKey && !isEditingResponsible) {
           onStatusMenuOpen(editingCellKey);
         }
       }
     }
-  }, [editingCellKey, issue.id, statusMenuCellKey, onStatusMenuOpen]);
+  }, [editingCellKey, issue.id, statusMenuCellKey, editingResponsibleCellKey, onStatusMenuOpen]);
 
   return (
     <DraggableIssueRow
@@ -761,22 +766,18 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
               {/* Ответственные и статус - показываются всегда */}
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', paddingLeft: '8px', marginTop: '4px', flexWrap: 'wrap', width: '100%' }}>
                 {(() => {
+                  // Get the actual update for this cell
+                  const update = header.date === 'last'
+                    ? getPreviousComment(issue, todayStr)
+                    : getUpdateForColumn(issue, header.date, todayStr);
+                  const updateId = update?.id;
+
                   const responsibles = getCellResponsiblesUtil(issue, header.date, todayStr);
                   const cellKey = `${issue.id}-${header.date}`;
                   const isEditingResponsible = editingResponsibleCellKey === cellKey;
                   const statusType = getCellStatusTypeUtil(issue, header.date, todayStr);
                   const statusInfo = getStatusInfo(statusType);
                   const IconComponent = statusInfo.icon;
-
-                  // Get the correct update for this cell
-                  let update = null;
-                  if (header.date === 'last') {
-                    // For 'last' column, get the previous comment
-                    update = getPreviousCommentByDate(issue, todayStr);
-                  } else {
-                    update = findUpdateByColumn(issue, header.date, todayStr);
-                  }
-                  const updateId = update?.id;
 
                   return (
                     <>
@@ -838,7 +839,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                             onChange={(e) => {
                               onResponsibleSearchChange(e.target.value, issue.id, header.date);
                             }}
-                            onKeyDown={(e) => {
+                            onKeyDown={async (e) => {
                               if (e.key === 'ArrowDown') {
                                 e.preventDefault();
                                 // TODO: handle arrow down
@@ -849,7 +850,11 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                                 e.preventDefault();
                                 if (selectedResponsibleIndex >= 0 && selectedResponsibleIndex < responsibleSearchResults.length) {
                                   const user = responsibleSearchResults[selectedResponsibleIndex];
-                                  onResponsibleSearchSelect(issue.id, header.date, user);
+                                  await onResponsibleSearchSelect(issue.id, updateId, user);
+                                  onResponsibleEditingChange(null);
+                                  // Prevent status menu from opening
+                                  onStatusMenuOpen(null);
+                                  onEditingCellChange(null);
                                 }
                               } else if (e.key === 'Escape') {
                                 e.preventDefault();
@@ -898,9 +903,15 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                               {responsibleSearchResults.map((user: any, index: number) => (
                                 <div
                                   key={user.id}
-                                  onClick={(e) => {
+                                  onMouseDown={async (e) => {
+                                    e.preventDefault();
                                     e.stopPropagation();
-                                    onResponsibleSearchSelect(issue.id, header.date, user);
+                                    await onResponsibleSearchSelect(issue.id, updateId, user);
+                                    // Close the search after successful selection
+                                    onResponsibleEditingChange(null);
+                                    // Prevent status menu from opening
+                                    onStatusMenuOpen(null);
+                                    onEditingCellChange(null);
                                   }}
                                   style={{
                                     padding: '8px 12px',
@@ -992,6 +1003,10 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                     gap: '8px',
                   }}
                   onClick={(e) => e.stopPropagation()}
+                  onMouseDown={(e) => {
+                    // Предотвращаем blur на textarea при клике на меню статусов
+                    e.preventDefault();
+                  }}
                 >
                   {(['BACKLOG', 'PROGRESS', 'FROZEN', 'REVIEW', 'TEST', 'DONE', 'CLOSED'] as const).map((st) => {
                     const stInfo = getStatusInfo(st as StatusType);
@@ -999,10 +1014,12 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                     return (
                       <div
                         key={st}
-                        onClick={(e) => {
+                        onClick={async (e) => {
                           e.stopPropagation();
-                          onStatusChange(issue.id, updateId, st as StatusType);
+                          await onStatusChange(issue.id, updateId, st as StatusType);
                           onStatusMenuOpen(null);
+                          // Выбор статуса завершает редактирование - вызываем blur
+                          handleTextareaBlur(cellKey, false);
                         }}
                         style={{
                           padding: '8px',
@@ -1112,10 +1129,10 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                       {[...fullIssueData.updates]
                         .sort((a, b) => {
-                          // Сортируем от новых к старым
-                          const dateA = a.date === 'today' ? todayStr : a.date;
-                          const dateB = b.date === 'today' ? todayStr : b.date;
-                          return dateB.localeCompare(dateA);
+                          // Сортируем от новых к старым по createdAt (включая время)
+                          const dateA = a.createdAt ? new Date(a.createdAt) : (a.date === 'today' ? new Date() : new Date(a.date));
+                          const dateB = b.createdAt ? new Date(b.createdAt) : (b.date === 'today' ? new Date() : new Date(b.date));
+                          return dateB.getTime() - dateA.getTime();
                         })
                         .map((update, index) => {
                           const statusInfo = getStatusInfo(update.statusType);
@@ -1151,7 +1168,24 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                                   {statusInfo.label}
                                 </span>
                               </div>
-                              <p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{update.comment}</p>
+                              <p style={{ margin: 0, whiteSpace: 'pre-wrap', marginBottom: '8px' }}>
+                                {update.comment}
+                                {update.author && (
+                                  <span style={{ fontWeight: 'bold', color: '#1890ff', marginLeft: '8px' }}>
+                                    (с) {update.author.name}
+                                  </span>
+                                )}
+                              </p>
+                              {update.due_date && (
+                                <div style={{ fontSize: '12px', color: '#666', marginBottom: '4px' }}>
+                                  Срок: {new Date(update.due_date).toLocaleDateString('ru-RU')}
+                                </div>
+                              )}
+                              {update.responsibles && update.responsibles.length > 0 && (
+                                <div style={{ fontSize: '12px', color: '#666' }}>
+                                  Ответственные: {update.responsibles.map(r => r.name).join(', ')}
+                                </div>
+                              )}
                             </div>
                           );
                         })}

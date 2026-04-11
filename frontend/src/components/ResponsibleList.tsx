@@ -47,6 +47,12 @@ export const ResponsibleList: React.FC<ResponsibleListProps> = ({
   onSearchKeyDown,
   onStopEditing,
 }) => {
+  console.log('🎯 ResponsibleList render:', {
+    isEditing,
+    searchResultsCount: searchResults.length,
+    onSearchSelect: typeof onSearchSelect,
+  });
+
   return (
     <>
       {/* Показываем выбранных ответственных */}
@@ -115,31 +121,48 @@ export const ResponsibleList: React.FC<ResponsibleListProps> = ({
                 maxHeight: '200px',
                 overflowY: 'auto',
               }}
+              onMouseDown={(e) => {
+                console.log('🎯 Dropdown container mousedown');
+              }}
             >
-              {searchResults.map((user: any, index: number) => (
-                <div
-                  key={user.id}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onSearchSelect(user);
-                  }}
-                  style={{
-                    padding: '8px 12px',
-                    cursor: 'pointer',
-                    borderBottom: '1px solid #f0f0f0',
-                    backgroundColor: selectedIndex === index ? '#e6f7ff' : '#fff',
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.backgroundColor = '#e6f7ff';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.backgroundColor = selectedIndex === index ? '#e6f7ff' : '#fff';
-                  }}
-                >
-                  <div style={{ fontWeight: 500, fontSize: '14px' }}>{user.name}</div>
-                  <div style={{ fontSize: '12px', color: '#999' }}>@{user.account}</div>
-                </div>
-              ))}
+              {searchResults.map((user: any, index: number) => {
+                console.log('🎯 Rendering search result:', user.name);
+                return (
+                  <div
+                    key={user.id}
+                    onClick={(e) => {
+                      console.log('🎯 onClick triggered for:', user);
+                      e.preventDefault();
+                      e.stopPropagation();
+                      onSearchSelect(user);
+                    }}
+                    onMouseDown={(e) => {
+                      console.log('🎯 onMouseDown triggered for:', user);
+                      e.preventDefault();
+                      e.stopPropagation();
+                      onSearchSelect(user);
+                    }}
+                    onPointerDown={(e) => {
+                      console.log('🎯 onPointerDown triggered for:', user);
+                    }}
+                    style={{
+                      padding: '8px 12px',
+                      cursor: 'pointer',
+                      borderBottom: '1px solid #f0f0f0',
+                      backgroundColor: selectedIndex === index ? '#e6f7ff' : '#fff',
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.backgroundColor = '#e6f7ff';
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.backgroundColor = selectedIndex === index ? '#e6f7ff' : '#fff';
+                    }}
+                  >
+                    <div style={{ fontWeight: 500, fontSize: '14px' }}>{user.name}</div>
+                    <div style={{ fontSize: '12px', color: '#999' }}>@{user.account}</div>
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>
