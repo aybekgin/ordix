@@ -64,7 +64,7 @@ interface IssueTableRowProps {
   onCellBlur: (cellKey: string) => void;
   onPaste: (e: React.ClipboardEvent<HTMLTextAreaElement>, issueId: string, date: string | null) => void;
   onQuestionChange: (issueId: string, value: string) => void;
-  onDeadlineChange: (issueId: string, dateStr: string) => void;
+  onDeadlineChange: (issueId: string, dateStr: string | null) => void;
   onStatusChange: (issueId: string, updateId: string | undefined, statusType: StatusType | null) => Promise<void>;
   onSetResponsible: (issueId: string, date: string | null, responsible: any) => Promise<void>;
   onRemoveResponsible: (issueId: string, updateId: string | undefined, responsibleId: string) => void;
@@ -365,6 +365,8 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
             }
           }, 0);
         }}
+        onMouseEnter={() => onHoverCellChange(`${issue.id}-question`)}
+        onMouseLeave={() => onHoverCellChange(null)}
       >
         <div style={{ display: 'flex', flexDirection: 'column', width: '100%', gap: '4px' }}>
           <div style={{ flex: 1 }}>
@@ -489,6 +491,58 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
               return null;
             })()}
 
+            {/* Бадж срока или иконка календаря */}
+            {issue.due_date ? (
+              <div
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onEditingDeadlineIdChange(issue.id);
+                }}
+                style={{
+                  padding: '2px 8px',
+                  borderRadius: '10px',
+                  backgroundColor: '#fff',
+                  border: '1px solid #d9d9d9',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                }}
+                title="Изменить срок"
+              >
+                <span style={{ fontSize: '11px', fontWeight: 500, color: '#666', whiteSpace: 'nowrap' }}>
+                  {dayjs(issue.due_date).format('DD.MM.YYYY')}
+                </span>
+              </div>
+            ) : (
+              <Button
+                type="text"
+                size="small"
+                icon={<CalendarOutlined />}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onEditingDeadlineIdChange(issue.id);
+                }}
+                style={{
+                  padding: '2px',
+                  minWidth: '20px',
+                  height: '20px',
+                  width: '20px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  borderRadius: '50%',
+                  fontSize: '12px',
+                  color: '#fff',
+                  border: 'none',
+                  backgroundColor: '#1890ff',
+                  opacity: hoveredCellKey === `${issue.id}-question` ? 1 : 0.15,
+                  transition: 'opacity 0.2s ease',
+                }}
+                title="Установить срок"
+              />
+            )}
+
             {/* Показываем выбранных ответственных */}
             {(issue.responsibles || []).map((responsible) => (
               <div key={responsible.id} style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
@@ -611,11 +665,40 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                   color: '#fff',
                   border: 'none',
                   backgroundColor: '#1890ff',
-                  opacity: hoveredCellKey === `${issue.id}-null` ? 1 : 0.15,
+                  opacity: hoveredCellKey === `${issue.id}-question` ? 1 : 0.15,
                   transition: 'opacity 0.2s ease',
                 }}
                 title="Добавить ответственного"
               />
+            )}
+
+            {/* DatePicker для установки срока */}
+            {editingDeadlineId === issue.id && (
+              <div style={{ position: 'absolute', zIndex: 10000 }}>
+                <DatePicker
+                  autoFocus
+                  open
+                  allowClear
+                  value={issue.due_date ? dayjs(issue.due_date) : null}
+                  onChange={async (date) => {
+                    if (date) {
+                      const dateStr = date.format('YYYY-MM-DD');
+                      await onDeadlineChange(issue.id, dateStr);
+                    } else {
+                      // Дата очищена - отправляем null
+                      await onDeadlineChange(issue.id, null);
+                    }
+                  }}
+                  onOpenChange={(open) => {
+                    if (!open) {
+                      onEditingDeadlineIdChange(null);
+                    }
+                  }}
+                  format="DD.MM.YYYY"
+                  placeholder="Выберите дату"
+                  style={{ width: '200px' }}
+                />
+              </div>
             )}
           </div>
         </div>
@@ -677,75 +760,6 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
         // Если есть originalComment, значит изначально был текст - не делаем disable
         const hasOriginalContent = update?.originalComment !== undefined;
         const isPreviousCommentsEmpty = header.date === 'last' && !cellValue.trim() && !hasOriginalContent;
-
-        // Special rendering for deadline column
-        if (header.date === 'deadline') {
-          const dueDateStr = issue.due_date;
-          const dueDate = dueDateStr ? dayjs(dueDateStr) : null;
-
-          return (
-            <div
-              key={`${issue.id}-deadline`}
-              style={{
-                width: `${getColumnWidth('deadline')}px`,
-                flexShrink: 0,
-                borderRight: isLastColumn ? 'none' : '1px solid #d9d9d9',
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                justifyContent: 'center',
-                padding: '8px',
-                backgroundColor: '#fff',
-                cursor: isQuestionEmpty ? 'not-allowed' : 'pointer',
-                opacity: isQuestionEmpty ? 0.5 : 1,
-                minHeight: '40px',
-                position: 'relative',
-              }}
-              onClick={() => {
-                if (!isQuestionEmpty) {
-                  onEditingDeadlineIdChange(issue.id);
-                }
-              }}
-            >
-              {editingDeadlineId === issue.id ? (
-                <DatePicker
-                  autoFocus
-                  open
-                  value={dueDate}
-                  onChange={async (date) => {
-                    if (date) {
-                      const dateStr = date.format('YYYY-MM-DD');
-                      onDeadlineChange(issue.id, dateStr);
-                    }
-                  }}
-                  onOpenChange={(open) => {
-                    if (!open) {
-                      onEditingDeadlineIdChange(null);
-                    }
-                  }}
-                  format="DD.MM.YYYY"
-                  style={{
-                    position: 'absolute',
-                    zIndex: 1000,
-                    border: 'none',
-                    outline: 'none',
-                    boxShadow: 'none',
-                    padding: '0',
-                    margin: '0',
-                  }}
-                />
-              ) : (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
-                  {dueDate ? (
-                    <span style={{ fontSize: '14px' }}>{dueDate.format('DD.MM.YY')}</span>
-                  ) : (
-                    <CalendarOutlined style={{ fontSize: '18px', color: '#999' }} />
-                  )}
-                </div>
-              )}
-            </div>
-          );
-        }
 
         // Проверяем если ячейка дизейбленая (пустая тема или нет предыдущих комментариев)
         const isCellDisabled = isQuestionEmpty || isPreviousCommentsEmpty;

@@ -51,6 +51,7 @@ const transformIssuesData = (data: any[]): Issue[] => {
     question: issue.question,
     due_date: issue.due_date,
     parent_id: issue.parent_id,
+    responsibles: issue.responsibles || [],
     updates: issue.updates.map((update: any) => {
       // Определяем дату для отображения
       let displayDate = update.date;

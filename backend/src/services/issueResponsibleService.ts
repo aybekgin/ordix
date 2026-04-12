@@ -28,7 +28,8 @@ export class IssueResponsibleService {
     });
 
     if (existing) {
-      throw new Error('User is already responsible for this issue');
+      // Пользователь уже ответственный - возвращаем существующую запись
+      return existing;
     }
 
     const responsible = this.responsibleRepository.create({

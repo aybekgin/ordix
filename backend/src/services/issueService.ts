@@ -218,12 +218,12 @@ export class IssueService {
       return null;
     }
 
-    const wasDueDateChanged = dto.due_date && dto.due_date !== issue.due_date;
+    const wasDueDateChanged = dto.due_date !== undefined && dto.due_date !== issue.due_date;
 
     if (dto.name) {
       issue.name = dto.name;
     }
-    if (dto.due_date) {
+    if (dto.due_date !== undefined) {
       issue.due_date = dto.due_date;
     }
     if (dto.assignee_id !== undefined) {
@@ -378,6 +378,16 @@ export class IssueService {
         new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
       );
 
+      // Преобразуем responsibles из junction table
+      let issueResponsibles: any[] = [];
+      if (issue?.responsibles && Array.isArray(issue.responsibles)) {
+        issueResponsibles = issue.responsibles.map((r: any) => ({
+          id: r.user.id,
+          name: r.user.name,
+          account: r.user.account,
+        }));
+      }
+
       if (sortedUpdates.length === 0) {
         return {
           id: issue.id,
@@ -385,6 +395,7 @@ export class IssueService {
           question: issue.name,
           parent_id: issue.parent_id,
           due_date: issue.due_date,
+          responsibles: issueResponsibles,
           updates: [],
         };
       }
@@ -435,16 +446,6 @@ export class IssueService {
       });
 
       console.log(`[IssueService] Returning ${updates.length} updates for issue ${issue.id}`);
-
-      // Извлекаем ответственных за issue из junction таблицы
-      let issueResponsibles: any[] = [];
-      if (issue?.responsibles && Array.isArray(issue.responsibles)) {
-        issueResponsibles = issue.responsibles.map((r: any) => ({
-          id: r.user.id,
-          name: r.user.name,
-          account: r.user.account,
-        }));
-      }
 
       return {
         id: issue.id,

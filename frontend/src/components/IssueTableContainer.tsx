@@ -206,8 +206,7 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
     const headers: ColumnHeader[] = [
       { date: null, label: 'Вопрос' },
       { date: 'last', label: 'Предыдущие комментарии' },
-      { date: 'today', label: 'Последний комментарий' },
-      { date: 'deadline', label: 'Срок' },
+      { date: 'today', label: 'Обновление на сегодня' },
     ];
 
     return headers;
@@ -241,10 +240,6 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
 
     // Если это сегодня и дата представлена реальной датой, используем 'today' для хранения
     const dateToUse = (columnDate === 'today' || columnDate === todayStr) ? 'today' : columnDate;
-
-    if (columnDate === null) {
-      console.log('handleCellChange question:', { issueId, value, allIssueIds: issues.map(i => i.id) });
-    }
 
     setIssues((prevIssues) => {
       const updatedIssues = prevIssues.map((issue) => {
@@ -750,14 +745,6 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
     } else if (columnDate === null) {
       // Сохраняем новый issue если это новый вопрос
       const isNewIssue = issue.isTemporary === true;
-
-      console.log('Question blur event:', {
-        issueId,
-        textareaValue: textareaValue.trim(),
-        isNewIssue,
-        projectId,
-        issue,
-      });
 
       if (textareaValue.trim() && isNewIssue && projectId) {
         // Это новый issue - сохраняем в базу
