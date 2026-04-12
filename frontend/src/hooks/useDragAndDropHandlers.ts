@@ -27,6 +27,35 @@ export const useDragAndDropHandlers = (
   message: MessageInstance
 ): UseDragAndDropHandlersReturn => {
   /**
+   * Helper function to check if an issue is a child of a parent
+   */
+  const isChildOf = (childId: string, parentId: string): boolean => {
+    let currentIssue = issues.find((i) => i.id === childId);
+    while (currentIssue?.parent_id) {
+      if (currentIssue.parent_id === parentId) {
+        return true;
+      }
+      currentIssue = issues.find((i) => i.id === currentIssue?.parent_id);
+    }
+    return false;
+  };
+
+  /**
+   * Helper function to get all descendants of an issue
+   */
+  const getAllDescendants = (issueId: string): string[] => {
+    const descendants: string[] = [];
+    const children = issues.filter((i) => i.parent_id === issueId);
+
+    for (const child of children) {
+      descendants.push(child.id);
+      descendants.push(...getAllDescendants(child.id));
+    }
+
+    return descendants;
+  };
+
+  /**
    * Handle drag end event - reorder issues
    */
   const handleDragEnd = async (event: DragEndEvent): Promise<void> => {
@@ -44,10 +73,120 @@ export const useDragAndDropHandlers = (
       return;
     }
 
-    // Create new array with reordered elements
-    const newIssues = [...issues];
-    const [movedIssue] = newIssues.splice(activeIndex, 1);
-    newIssues.splice(overIndex, 0, movedIssue);
+    const activeIssue = issues[activeIndex];
+    const overIssue = issues[overIndex];
+
+    // Запрет перетаскивания между родителями и их детьми
+    // 1. Нельзя вставлять задачу между родителем и его прямым дочерним элементом
+    if (activeIssue.parent_id === overIssue.id || overIssue.parent_id === activeIssue.id) {
+      message.warning({
+        content: '⚠ Нельзя перетаскивать задачу между родителем и его дочерним элементом',
+        duration: 2,
+        style: { marginTop: '20px' },
+      });
+      return;
+    }
+
+    // 2. Нельзя вставлять задачу между родителем и любым его потомком
+    const activeDescendants = getAllDescendants(activeIssue.id);
+    if (activeDescendants.includes(overIssue.id)) {
+      message.warning({
+        content: '⚠ Нельзя перетаскивать задачу в свои дочерние элементы',
+        duration: 2,
+        style: { marginTop: '20px' },
+      });
+      return;
+    }
+
+    // 3. Нельзя вставлять родителя в середину своих детей
+    if (isChildOf(overIssue.id, activeIssue.id)) {
+      message.warning({
+        content: '⚠ Нельзя перетаскивать задачу в середину своей иерархии',
+        duration: 2,
+        style: { marginTop: '20px' },
+      });
+      return;
+    }
+
+    // 4. Нельзя вставлять задачу между любым родителем и его детьми
+    // Проверяем, не разорвём ли мы цепочку родитель-ребёнок при вставке
+
+    // Определяем целевую позицию после удаления перемещаемого элемента
+    let checkPosition = overIndex;
+    if (activeIndex < overIndex) {
+      checkPosition = overIndex - 1; // Компенсируем сдвиг после удаления элемента
+    }
+
+    // Проверяем элемент перед целевой позицией
+    if (checkPosition > 0) {
+      const prevIssue = issues[checkPosition - 1];
+      const nextIssue = issues[checkPosition];
+
+      // Пропускаем проверку если один из элементов - это перемещаемая задача
+      if (prevIssue.id !== activeIssue.id && nextIssue.id !== activeIssue.id) {
+        // Если предыдущий элемент - родитель следующего, нельзя вставлять между ними
+        if (nextIssue.parent_id === prevIssue.id) {
+          message.warning({
+            content: '⚠ Нельзя разрывать связь между родителем и дочерним элементом',
+            duration: 2,
+            style: { marginTop: '20px' },
+          });
+          return;
+        }
+      }
+    }
+
+    // Проверяем элемент после целевой позиции
+    if (checkPosition < issues.length - 1) {
+      const currentIssue = issues[checkPosition];
+      const nextIssue = issues[checkPosition + 1];
+
+      // Пропускаем проверку если один из элементов - это перемещаемая задача
+      if (currentIssue.id !== activeIssue.id && nextIssue.id !== activeIssue.id) {
+        // Если следующий элемент - ребёнок текущего, нельзя вставлять между ними
+        if (nextIssue.parent_id === currentIssue.id) {
+          message.warning({
+            content: '⚠ Нельзя разрывать связь между родителем и дочерним элементом',
+            duration: 2,
+            style: { marginTop: '20px' },
+          });
+          return;
+        }
+      }
+    }
+
+    // Собираем все задачи, которые нужно переместить (родитель + все потомки)
+    const issuesToMove: Issue[] = [activeIssue];
+    const descendantIds = getAllDescendants(activeIssue.id);
+
+    // Собираем всех потомков в правильном порядке (как они идут в текущем списке)
+    const descendants = issues.filter(issue => descendantIds.includes(issue.id));
+    issuesToMove.push(...descendants);
+
+    // Создаём новый массив без перемещаемых задач
+    const remainingIssues = issues.filter(issue =>
+      issue.id !== activeIssue.id && !descendantIds.includes(issue.id)
+    );
+
+    // Находим новую позицию для вставки в массиве без перемещаемых задач
+    const newOverIndex = remainingIssues.findIndex(i => i.id === overIssue.id);
+
+    if (newOverIndex === -1) {
+      // Если целевая задача была среди перемещаемых (не должно произойти из-за валидаций выше)
+      return;
+    }
+
+    // Определяем, куда вставлять: до или после целевой задачи
+    // Если тащим вниз (activeIndex < overIndex), вставляем после overIssue
+    // Если тащим вверх (activeIndex > overIndex), вставляем до overIssue
+    const insertPosition = activeIndex < overIndex ? newOverIndex + 1 : newOverIndex;
+
+    // Вставляем все перемещаемые задачи в новую позицию
+    const newIssues = [
+      ...remainingIssues.slice(0, insertPosition),
+      ...issuesToMove,
+      ...remainingIssues.slice(insertPosition)
+    ];
 
     // Update local state for immediate visual feedback
     setIssues(newIssues);

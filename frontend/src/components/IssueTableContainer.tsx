@@ -1815,7 +1815,6 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
                   setFocusIssueId(newIssue.id);
                 }}
                 onCreateSubQuestion={(parentIssueId) => {
-                  console.log('onCreateSubQuestion called with parentIssueId:', parentIssueId);
                   // Создаем новую временную задачу с parent_id
                   const newSubQuestion: Issue = {
                     id: Math.random().toString(36).substr(2, 9),
@@ -1824,7 +1823,6 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
                     isTemporary: true,
                     parent_id: parentIssueId,
                   } as Issue;
-                  console.log('Created newSubQuestion:', newSubQuestion);
 
                   setIssues((prevIssues) => {
                     // Находим индекс родительского вопроса

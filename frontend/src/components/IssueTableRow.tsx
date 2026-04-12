@@ -879,11 +879,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
           <QuestionActionsMenu
             isOpen={true}
             onClose={() => onQuestionActionsMenuOpen(null)}
-            onAdopt={() => {
-              console.log('onAdopt handler in IssueTableRow called, issue.id:', issue.id);
-              console.log('onCreateSubQuestion:', onCreateSubQuestion);
-              onCreateSubQuestion(issue.id);
-            }}
+            onAdopt={() => onCreateSubQuestion(issue.id)}
           />
         )}
       </div>

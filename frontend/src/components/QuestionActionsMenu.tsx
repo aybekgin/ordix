@@ -81,15 +81,12 @@ export const QuestionActionsMenu: React.FC<QuestionActionsMenuProps> = ({
   onExpand,
   onAdopt,
 }) => {
-  console.log('QuestionActionsMenu render, isOpen:', isOpen, 'onAdopt:', onAdopt);
-
   // Не рендерим меню если оно закрыто
   if (!isOpen) {
     return null;
   }
 
   const handleActionClick = (actionKey: ActionType) => {
-    console.log('handleActionClick called with actionKey:', actionKey);
     switch (actionKey) {
       case 'escalate':
         onEscalate?.();
@@ -101,7 +98,6 @@ export const QuestionActionsMenu: React.FC<QuestionActionsMenuProps> = ({
         onExpand?.();
         break;
       case 'adopt':
-        console.log('adopt action clicked, onAdopt:', onAdopt);
         onAdopt?.();
         break;
     }
@@ -128,10 +124,7 @@ export const QuestionActionsMenu: React.FC<QuestionActionsMenuProps> = ({
         marginTop: '8px',
         pointerEvents: 'auto',
       }}
-      onClick={(e) => {
-        console.log('Menu container clicked');
-        e.stopPropagation();
-      }}
+      onClick={(e) => e.stopPropagation()}
     >
       {AVAILABLE_ACTIONS.map((action) => {
         const IconComponent = action.icon;
@@ -140,16 +133,13 @@ export const QuestionActionsMenu: React.FC<QuestionActionsMenuProps> = ({
           <div
             key={action.key}
             onMouseDown={(e) => {
-              console.log('Action button MOUSEDOWN:', action.key, action.label);
               e.preventDefault();
               e.stopPropagation();
               handleActionClick(action.key);
             }}
             onClick={(e) => {
-              console.log('Action button clicked:', action.key, action.label);
               e.preventDefault();
               e.stopPropagation();
-              handleActionClick(action.key);
             }}
             style={{
               padding: '8px',
