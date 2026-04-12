@@ -442,6 +442,7 @@ export class IssueService {
           comment: update?.comment || '',
           statusType: update?.status_type || 'BACKLOG',
           responsibles,
+          due_date: update?.due_date || null,
         };
       });
 

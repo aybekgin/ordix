@@ -75,6 +75,7 @@ const transformIssuesData = (data: any[]): Issue[] => {
         // ISO datetime от бэкенда (дата и время создания комментария)
         createdAt: update.created_at,
         responsibles: update.responsibles || [],
+        due_date: update.due_date || null,
       };
     }),
   }));

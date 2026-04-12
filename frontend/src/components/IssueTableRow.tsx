@@ -43,6 +43,7 @@ interface IssueTableRowProps {
   // UI state
   editingCellKey: string | null;
   editingDeadlineId: string | null;
+  editingCommentDeadlineCellKey: string | null; // Новый state для редактирования due_date комментариев
   statusMenuCellKey: string | null;
   editingResponsibleCellKey: string | null;
   hoveredCellKey: string | null;
@@ -65,6 +66,8 @@ interface IssueTableRowProps {
   onPaste: (e: React.ClipboardEvent<HTMLTextAreaElement>, issueId: string, date: string | null) => void;
   onQuestionChange: (issueId: string, value: string) => void;
   onDeadlineChange: (issueId: string, dateStr: string | null) => void;
+  onCommentDeadlineChange: (issueId: string, updateId: string, dateStr: string | null) => Promise<void>; // Новый handler для due_date комментариев
+  onCommentDeadlineEditingChange: (cellKey: string | null) => void; // Новый handler для управления state редактирования
   onStatusChange: (issueId: string, updateId: string | undefined, statusType: StatusType | null) => Promise<void>;
   onSetResponsible: (issueId: string, date: string | null, responsible: any) => Promise<void>;
   onRemoveResponsible: (issueId: string, updateId: string | undefined, responsibleId: string) => void;
@@ -115,6 +118,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
   questionColumnWidth,
   editingCellKey,
   editingDeadlineId,
+  editingCommentDeadlineCellKey,
   statusMenuCellKey,
   editingResponsibleCellKey,
   hoveredCellKey,
@@ -132,6 +136,8 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
   onPaste,
   onQuestionChange,
   onDeadlineChange,
+  onCommentDeadlineChange,
+  onCommentDeadlineEditingChange,
   onStatusChange,
   onSetResponsible,
   onRemoveResponsible,
@@ -262,15 +268,16 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
       // Проверяем, что это ячейка текущего issue и это не вопрос (не 'null')
       if (editingCellKey.startsWith(issue.id + '-') && lastPart !== 'null') {
         // Автоматически открываем меню статусов только если оно еще не открыто для этой ячейки
-        // И только если НЕ редактируем ответственных
+        // И только если НЕ редактируем ответственных и НЕ редактируем due_date комментария
         const isEditingResponsible = editingResponsibleCellKey === editingCellKey;
+        const isEditingCommentDeadline = editingCommentDeadlineCellKey === editingCellKey;
 
-        if (statusMenuCellKey !== editingCellKey && !isEditingResponsible) {
+        if (statusMenuCellKey !== editingCellKey && !isEditingResponsible && !isEditingCommentDeadline) {
           onStatusMenuOpen(editingCellKey);
         }
       }
     }
-  }, [editingCellKey, issue.id, statusMenuCellKey, editingResponsibleCellKey, onStatusMenuOpen]);
+  }, [editingCellKey, issue.id, statusMenuCellKey, editingResponsibleCellKey, editingCommentDeadlineCellKey, onStatusMenuOpen]);
 
   return (
     <DraggableIssueRow
@@ -511,7 +518,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                 title="Изменить срок"
               >
                 <span style={{ fontSize: '11px', fontWeight: 500, color: '#666', whiteSpace: 'nowrap' }}>
-                  {dayjs(issue.due_date).format('DD.MM.YYYY')}
+                  Срок: {dayjs(issue.due_date).format('DD.MM.YYYY')}
                 </span>
               </div>
             ) : (
@@ -542,24 +549,6 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                 title="Установить срок"
               />
             )}
-
-            {/* Показываем выбранных ответственных */}
-            {(issue.responsibles || []).map((responsible) => (
-              <div key={responsible.id} style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                <span style={{ fontSize: '12px', color: '#666', whiteSpace: 'nowrap' }}>{responsible.name}</span>
-                <Button
-                  type="text"
-                  size="small"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onRemoveIssueResponsible(issue.id, responsible.id);
-                  }}
-                  style={{ padding: '0 4px', minWidth: 'auto', height: 'auto', color: '#999' }}
-                >
-                  ✕
-                </Button>
-              </div>
-            ))}
 
             {/* Поле поиска или кнопка добавления */}
             {editingIssueResponsibleId === issue.id ? (
@@ -671,6 +660,24 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                 title="Добавить ответственного"
               />
             )}
+
+            {/* Показываем выбранных ответственных */}
+            {(issue.responsibles || []).map((responsible) => (
+              <div key={responsible.id} style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                <span style={{ fontSize: '12px', color: '#666', whiteSpace: 'nowrap' }}>{responsible.name}</span>
+                <Button
+                  type="text"
+                  size="small"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onRemoveIssueResponsible(issue.id, responsible.id);
+                  }}
+                  style={{ padding: '0 4px', minWidth: 'auto', height: 'auto', color: '#999' }}
+                >
+                  ✕
+                </Button>
+              </div>
+            ))}
 
             {/* DatePicker для установки срока */}
             {editingDeadlineId === issue.id && (
@@ -1007,23 +1014,61 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                         </div>
                       )}
 
-                      {/* Показываем выбранных ответственных */}
-                      {responsibles.map((responsible) => (
-                        <div key={responsible.id} style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                          <span style={{ fontSize: '12px', color: '#666', whiteSpace: 'nowrap' }}>{responsible.name}</span>
-                          <Button
-                            type="text"
-                            size="small"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onRemoveResponsible(issue.id, updateId, responsible.id);
-                            }}
-                            style={{ padding: '0 4px', minWidth: 'auto', height: 'auto', color: '#999' }}
-                          >
-                            ✕
-                          </Button>
-                        </div>
-                      ))}
+                      {/* Бадж срока (due_date) из комментария или кнопка для добавления */}
+                      {update && (
+                        <>
+                          {update.due_date ? (
+                            <div
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onCommentDeadlineEditingChange(cellKey);
+                              }}
+                              style={{
+                                padding: '2px 8px',
+                                borderRadius: '10px',
+                                backgroundColor: '#fff',
+                                border: '1px solid #d9d9d9',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                cursor: 'pointer',
+                              }}
+                              title="Изменить срок комментария"
+                            >
+                              <span style={{ fontSize: '11px', fontWeight: 500, color: '#666', whiteSpace: 'nowrap' }}>
+                                Срок: {dayjs(update.due_date).format('DD.MM.YYYY')}
+                              </span>
+                            </div>
+                          ) : (
+                            <Button
+                              type="text"
+                              size="small"
+                              icon={<CalendarOutlined />}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onCommentDeadlineEditingChange(cellKey);
+                              }}
+                              style={{
+                                padding: '2px',
+                                minWidth: '20px',
+                                height: '20px',
+                                width: '20px',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                borderRadius: '50%',
+                                fontSize: '12px',
+                                color: '#fff',
+                                border: 'none',
+                                backgroundColor: '#1890ff',
+                                opacity: hoveredCellKey === cellKey ? 1 : 0.15,
+                                transition: 'opacity 0.2s ease',
+                              }}
+                              title="Установить срок для комментария"
+                            />
+                          )}
+                        </>
+                      )}
 
                       {/* Поле поиска или кнопка добавления */}
                       {isEditingResponsible ? (
@@ -1163,10 +1208,66 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                           )}
                         </>
                       )}
+
+                      {/* Показываем выбранных ответственных */}
+                      {responsibles.map((responsible) => (
+                        <div key={responsible.id} style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                          <span style={{ fontSize: '12px', color: '#666', whiteSpace: 'nowrap' }}>{responsible.name}</span>
+                          <Button
+                            type="text"
+                            size="small"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onRemoveResponsible(issue.id, updateId, responsible.id);
+                            }}
+                            style={{ padding: '0 4px', minWidth: 'auto', height: 'auto', color: '#999' }}
+                          >
+                            ✕
+                          </Button>
+                        </div>
+                      ))}
                     </>
                   );
                 })()}
               </div>
+
+              {/* DatePicker для установки due_date комментария */}
+              {(() => {
+                const cellKey = `${issue.id}-${header.date}`;
+                const update = header.date === 'last'
+                  ? getPreviousComment(issue, todayStr)
+                  : getUpdateForColumn(issue, header.date, todayStr);
+                const updateId = update?.id;
+
+                return editingCommentDeadlineCellKey === cellKey && updateId && (
+                  <div
+                    style={{ position: 'absolute', zIndex: 10000, top: '100%', left: '8px', marginTop: '4px' }}
+                    onClick={(e) => e.stopPropagation()}
+                    onMouseDown={(e) => e.stopPropagation()}
+                  >
+                    <DatePicker
+                      autoFocus
+                      open
+                      allowClear
+                      value={update?.due_date ? dayjs(update.due_date) : null}
+                      onChange={async (date) => {
+                        if (updateId) {
+                          const dateStr = date ? date.format('YYYY-MM-DD') : null;
+                          await onCommentDeadlineChange(issue.id, updateId, dateStr);
+                        }
+                      }}
+                      onOpenChange={(open) => {
+                        if (!open) {
+                          onCommentDeadlineEditingChange(null);
+                        }
+                      }}
+                      format="DD.MM.YYYY"
+                      placeholder="Выберите дату"
+                      style={{ width: '200px' }}
+                    />
+                  </div>
+                );
+              })()}
             </div>
 
             {/* Меню выбора статуса - горизонтальное, позиционируется относительно ячейки */}

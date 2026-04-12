@@ -15,7 +15,7 @@ const statusService = new TaskStatusService();
  */
 router.post('/', async (req: Request, res: Response) => {
   try {
-    const { issue_id, author_id, comment, status_type, date, responsible_id } = req.body;
+    const { issue_id, author_id, comment, status_type, date, responsible_id, due_date } = req.body;
 
     console.log('[TaskStatus POST] Received payload:', {
       issue_id,
@@ -24,6 +24,7 @@ router.post('/', async (req: Request, res: Response) => {
       status_type,
       date,
       responsible_id,
+      due_date,
       receivedAt: new Date().toISOString(),
     });
 
@@ -49,6 +50,7 @@ router.post('/', async (req: Request, res: Response) => {
       status_type,
       date, // опциональная дата (ДД.ММ.ГГГГ формат)
       responsible_id, // опциональный ID ответственного
+      due_date, // опциональный срок в формате YYYY-MM-DD
     };
 
     const status = await statusService.createTaskStatus(dto);

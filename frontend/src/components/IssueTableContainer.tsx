@@ -166,6 +166,9 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
   const [issueResponsibleSearchResults, setIssueResponsibleSearchResults] = useState<any[]>([]);
   const [selectedIssueResponsibleIndex, setSelectedIssueResponsibleIndex] = useState(0);
 
+  // State for comment deadline editing
+  const [editingCommentDeadlineCellKey, setEditingCommentDeadlineCellKey] = useState<string | null>(null);
+
   // Archive state for appendCommentForToday functionality
   const [archivingIssueId, setArchivingIssueId] = useState<string | null>(null);
   const [archivedComments, setArchivedComments] = useState<Record<string, {
@@ -1359,6 +1362,7 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
                 // UI state
                 editingCellKey={editingCellKey}
                 editingDeadlineId={editingDeadlineId}
+                editingCommentDeadlineCellKey={editingCommentDeadlineCellKey}
                 statusMenuCellKey={statusMenuCellKey}
                 editingResponsibleCellKey={editingResponsibleCellKey}
                 hoveredCellKey={hoveredCellKey}
@@ -1396,6 +1400,34 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
                   } finally {
                     setEditingDeadlineIdCompat(null);
                   }
+                }}
+                onCommentDeadlineChange={async (issueId, updateId, dateStr) => {
+                  try {
+                    // Update on backend
+                    await taskStatusAPI.update(updateId, { due_date: dateStr });
+                    // Update local state
+                    setIssues((prevIssues) =>
+                      prevIssues.map((issue) =>
+                        issue.id === issueId
+                          ? {
+                              ...issue,
+                              updates: issue.updates.map((update) =>
+                                update.id === updateId ? { ...update, due_date: dateStr } : update
+                              ),
+                            }
+                          : issue
+                      )
+                    );
+                    message.success('Срок комментария обновлен');
+                  } catch (error) {
+                    console.error('Failed to update comment deadline:', error);
+                    message.error('Ошибка при обновлении срока комментария');
+                  } finally {
+                    setEditingCommentDeadlineCellKey(null);
+                  }
+                }}
+                onCommentDeadlineEditingChange={(cellKey) => {
+                  setEditingCommentDeadlineCellKey(cellKey);
                 }}
                 onStatusChange={handleChangeStatus}
                 onSetResponsible={(issueId, date, responsible) => {
