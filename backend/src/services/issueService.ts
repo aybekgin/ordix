@@ -134,8 +134,75 @@ export class IssueService {
 
           rank = Number(maxRankBigInt + BigInt(1000000000));
         }
+      } else if (dto.parent_id) {
+        // Если есть parent_id, но не указан insert_before_id/insert_after_id
+        // Вставляем сразу после родителя (или после последнего потомка родителя)
+
+        // Находим родительскую задачу
+        const parentIssueProject = await this.issueProjectRepository.findOne({
+          where: {
+            issue_id: dto.parent_id,
+            project_id: dto.project_id,
+          },
+          relations: ['issue'],
+        });
+
+        if (parentIssueProject) {
+          // Находим всех потомков родителя, чтобы вставить после последнего
+          const allDescendants = await this.getAllDescendants(dto.parent_id);
+
+          // Получаем все задачи проекта после родителя
+          const issuesAfterParent = await this.issueProjectRepository
+            .createQueryBuilder('ip')
+            .leftJoinAndSelect('ip.issue', 'issue')
+            .where('ip.project_id = :project_id', { project_id: dto.project_id })
+            .andWhere('ip.rank > :parentRank', { parentRank: parentIssueProject.rank })
+            .orderBy('ip.rank', 'ASC')
+            .getMany();
+
+          // Находим первую задачу, которая НЕ является потомком родителя
+          let insertAfterRank = parentIssueProject.rank;
+          let insertBeforeRank: number | null = null;
+
+          for (const issueProject of issuesAfterParent) {
+            if (!allDescendants.includes(issueProject.issue_id)) {
+              // Это первая задача после всех потомков
+              insertBeforeRank = issueProject.rank as number;
+              break;
+            }
+            // Это потомок, обновляем insertAfterRank
+            insertAfterRank = issueProject.rank as number;
+          }
+
+          // Вставляем между insertAfterRank и insertBeforeRank
+          const afterRankBigInt = typeof insertAfterRank === 'bigint'
+            ? insertAfterRank
+            : BigInt(insertAfterRank as any);
+
+          if (insertBeforeRank) {
+            const beforeRankBigInt = typeof insertBeforeRank === 'bigint'
+              ? insertBeforeRank
+              : BigInt(insertBeforeRank as any);
+            rank = Number((afterRankBigInt + beforeRankBigInt) / BigInt(2));
+          } else {
+            // Нет задач после потомков - добавляем в конец
+            rank = Number(afterRankBigInt + BigInt(1000000000));
+          }
+        } else {
+          // Родитель не найден в проекте - добавляем в конец
+          const maxRankResult = await this.issueProjectRepository
+            .createQueryBuilder('ip')
+            .select('MAX(ip.rank)', 'max_rank')
+            .where('ip.project_id = :project_id', { project_id: dto.project_id })
+            .getRawOne();
+
+          const maxRank = maxRankResult?.max_rank ?? 0;
+          const maxRankBigInt = typeof maxRank === 'bigint' ? maxRank : BigInt(maxRank as any);
+
+          rank = Number(maxRankBigInt + BigInt(1000000000));
+        }
       } else {
-        // Если ID не указан, добавляем в конец
+        // Если ID не указан и нет parent_id, добавляем в конец
         const maxRankResult = await this.issueProjectRepository
           .createQueryBuilder('ip')
           .select('MAX(ip.rank)', 'max_rank')
@@ -688,8 +755,58 @@ export class IssueService {
       newRank = 1000000000;
     }
 
-    // Обновляем ранг вопроса
+    // Обновляем ранг родительского вопроса
     currentIssueProject.rank = newRank;
     await this.issueProjectRepository.save(currentIssueProject);
+
+    // Если у перемещаемой задачи есть потомки, обновляем их rank
+    // чтобы они шли сразу после родителя
+    const descendants = await this.getAllDescendants(issueId);
+
+    if (descendants.length > 0) {
+      // Получаем все issue_projects для потомков
+      const descendantProjects = await this.issueProjectRepository
+        .createQueryBuilder('ip')
+        .leftJoinAndSelect('ip.issue', 'issue')
+        .where('ip.project_id = :projectId', { projectId })
+        .andWhere('ip.issue_id IN (:...descendants)', { descendants })
+        .getMany();
+
+      // Сортируем потомков в иерархическом порядке (родители перед детьми)
+      const sortedDescendants = this.sortByHierarchy(descendantProjects, issueId);
+
+      // Обновляем rank для каждого потомка последовательно
+      let currentRank = newRank;
+      const rankIncrement = BigInt(100000); // Небольшой инкремент между потомками
+
+      for (const descendantProject of sortedDescendants) {
+        currentRank = Number(BigInt(currentRank) + rankIncrement);
+        descendantProject.rank = currentRank;
+        await this.issueProjectRepository.save(descendantProject);
+      }
+    }
+  }
+
+  /**
+   * Сортирует задачи в иерархическом порядке (родители перед детьми)
+   */
+  private sortByHierarchy(issueProjects: any[], rootId: string): any[] {
+    const result: any[] = [];
+    const processedIds = new Set<string>();
+
+    const addWithChildren = (parentId: string) => {
+      const children = issueProjects.filter(
+        ip => ip.issue?.parent_id === parentId && !processedIds.has(ip.issue_id)
+      );
+
+      for (const child of children) {
+        result.push(child);
+        processedIds.add(child.issue_id);
+        addWithChildren(child.issue_id); // Рекурсивно добавляем потомков
+      }
+    };
+
+    addWithChildren(rootId);
+    return result;
   }
 }

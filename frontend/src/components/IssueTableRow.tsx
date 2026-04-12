@@ -371,19 +371,73 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
           }}
         >
           {/* Отрисовка вертикальных линий для показа иерархии */}
-          {Array.from({ length: level }).map((_, idx) => (
-            <div
-              key={idx}
-              style={{
-                position: 'absolute',
-                left: `${8 + idx * 16}px`,
-                top: 0,
-                bottom: 0,
-                width: '2px',
-                backgroundColor: getColorForLevel(idx),
-              }}
-            />
-          ))}
+          {Array.from({ length: level }).map((_, idx) => {
+            // idx - это уровень линии (0 для корневых, 1 для дочерних и т.д.)
+            // Находим предка текущей задачи на уровне idx+1 (поднимаемся на level - idx - 1 уровней вверх)
+
+            let ancestorAtTargetLevel = issue;
+            for (let i = 0; i < level - idx - 1; i++) {
+              const parent = sortedIssues.find(si => si.id === ancestorAtTargetLevel.parent_id);
+              if (!parent) break;
+              ancestorAtTargetLevel = parent;
+            }
+
+            // ancestorAtTargetLevel теперь на уровне idx + 1
+            // Проверяем, есть ли после текущей задачи еще сестринские задачи для ancestorAtTargetLevel
+            const ancestorParentId = ancestorAtTargetLevel.parent_id;
+
+            let shouldStopAtMiddle = true;
+
+            // Ищем следующие задачи в списке
+            for (let i = issueIndex + 1; i < sortedIssues.length; i++) {
+              const nextIssue = sortedIssues[i];
+
+              // Вычисляем уровень следующей задачи
+              let nextLevel = 0;
+              let temp = nextIssue;
+              while (temp.parent_id) {
+                nextLevel++;
+                temp = sortedIssues.find(si => si.id === temp.parent_id);
+                if (!temp) break;
+              }
+
+              // Если следующая задача на уровне строго меньше чем idx+1, значит вышли из поддерева
+              if (nextLevel < idx + 1) {
+                break;
+              }
+
+              // Если следующая задача на уровне idx+1 или глубже
+              if (nextLevel >= idx + 1) {
+                // Поднимаемся от следующей задачи до уровня idx+1
+                let nextAncestor = nextIssue;
+                for (let j = 0; j < nextLevel - idx - 1; j++) {
+                  const parent = sortedIssues.find(si => si.id === nextAncestor.parent_id);
+                  if (!parent) break;
+                  nextAncestor = parent;
+                }
+
+                // Если у этого предка тот же родитель, что у ancestorAtTargetLevel - линия продолжается
+                if (nextAncestor.parent_id === ancestorParentId) {
+                  shouldStopAtMiddle = false;
+                  break;
+                }
+              }
+            }
+
+            return (
+              <div
+                key={idx}
+                style={{
+                  position: 'absolute',
+                  left: `${8 + idx * 16}px`,
+                  top: 0,
+                  bottom: shouldStopAtMiddle ? '50%' : 0,
+                  width: '2px',
+                  backgroundColor: getColorForLevel(idx),
+                }}
+              />
+            );
+          })}
 
           {/* Горизонтальная линия к кнопке */}
           {level > 0 && (
@@ -403,31 +457,65 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
           <div style={{ width: `${level * 16}px` }} />
 
           {isParent ? (
-            <Button
-              type="text"
-              size="small"
-              onClick={(e) => {
-                e.stopPropagation();
-                onToggleCollapse();
-              }}
-              style={{
-                padding: '0',
-                minWidth: '16px',
-                height: '16px',
-                fontSize: '10px',
-                fontWeight: 'bold',
-                lineHeight: '1',
-                border: `2px solid ${currentColor}`,
-                borderRadius: '2px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: currentColor,
-                backgroundColor: '#fff',
-              }}
-            >
-              {isCollapsed ? '+' : '−'}
-            </Button>
+            <>
+              <Button
+                type="text"
+                size="small"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onToggleCollapse();
+                }}
+                style={{
+                  padding: '0',
+                  minWidth: '16px',
+                  height: '16px',
+                  fontSize: '10px',
+                  fontWeight: 'bold',
+                  lineHeight: '1',
+                  border: `2px solid ${currentColor}`,
+                  borderRadius: '2px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: currentColor,
+                  backgroundColor: '#fff',
+                  zIndex: 1,
+                }}
+              >
+                {isCollapsed ? '+' : '−'}
+              </Button>
+              {/* Вертикальная линия от кнопки до низа ячейки */}
+              {!isCollapsed && (() => {
+                // Находим последнюю дочернюю задачу текущей родительской задачи
+                let lastChildIndex = -1;
+                for (let i = issueIndex + 1; i < sortedIssues.length; i++) {
+                  if (sortedIssues[i].parent_id === issue.id) {
+                    lastChildIndex = i;
+                  } else if (!sortedIssues[i].parent_id ||
+                             (sortedIssues[i].parent_id !== issue.id &&
+                              !sortedIssues.slice(issueIndex + 1, i).some(si => si.id === sortedIssues[i].parent_id))) {
+                    // Встретили задачу не из нашего поддерева - прерываем поиск
+                    break;
+                  }
+                }
+
+                // Если есть дочерние задачи, линия идёт до низа, иначе не показываем
+                const hasChildren = lastChildIndex > issueIndex;
+
+                return hasChildren ? (
+                  <div
+                    style={{
+                      position: 'absolute',
+                      left: `${level * 16 + 8}px`,
+                      top: '50%',
+                      bottom: 0,
+                      width: '2px',
+                      backgroundColor: currentColor,
+                    }}
+                  />
+                ) : null;
+              })()}
+            </>
           ) : level > 0 ? (
             // Для дочерних задач без детей показываем маленький маркер
             <div
