@@ -14,6 +14,17 @@ export class IssueService {
    * Номер автоматически генерируется триггером БД при INSERT
    */
   async createIssue(dto: CreateIssueDTO): Promise<IssueResponseDTO> {
+    // Валидация parent_id при создании
+    if (dto.parent_id) {
+      const parentIssue = await this.issueRepository.findOne({
+        where: { id: dto.parent_id },
+      });
+
+      if (!parentIssue) {
+        throw new Error('Parent issue not found');
+      }
+    }
+
     const issue = this.issueRepository.create({
       name: dto.name,
       due_date: dto.due_date || null,
@@ -230,6 +241,19 @@ export class IssueService {
       issue.assignee_id = dto.assignee_id;
     }
     if (dto.parent_id !== undefined) {
+      // Валидация parent_id: нельзя установить себя или своего потомка как родителя
+      if (dto.parent_id) {
+        // Проверяем, что не пытаемся установить себя как родителя
+        if (dto.parent_id === issueId) {
+          throw new Error('Issue cannot be its own parent');
+        }
+
+        // Проверяем, что не пытаемся установить своего потомка как родителя (создание циклической зависимости)
+        const isDescendant = await this.isDescendantOf(dto.parent_id, issueId);
+        if (isDescendant) {
+          throw new Error('Cannot set a descendant as parent - would create a circular dependency');
+        }
+      }
       issue.parent_id = dto.parent_id || null;
     }
 
@@ -324,6 +348,44 @@ export class IssueService {
         ? await Promise.all(children.map((child) => this.getIssueWithHierarchy(child.id)))
         : [],
     };
+  }
+
+  /**
+   * Проверить, является ли childId потомком parentId
+   */
+  private async isDescendantOf(childId: string, parentId: string): Promise<boolean> {
+    let currentIssue = await this.issueRepository.findOne({
+      where: { id: childId },
+    });
+
+    while (currentIssue?.parent_id) {
+      if (currentIssue.parent_id === parentId) {
+        return true;
+      }
+      currentIssue = await this.issueRepository.findOne({
+        where: { id: currentIssue.parent_id },
+      });
+    }
+
+    return false;
+  }
+
+  /**
+   * Получить всех потомков задачи (рекурсивно)
+   */
+  private async getAllDescendants(issueId: string): Promise<string[]> {
+    const descendants: string[] = [];
+    const children = await this.issueRepository.find({
+      where: { parent_id: issueId },
+    });
+
+    for (const child of children) {
+      descendants.push(child.id);
+      const childDescendants = await this.getAllDescendants(child.id);
+      descendants.push(...childDescendants);
+    }
+
+    return descendants;
   }
 
   /**
@@ -470,6 +532,7 @@ export class IssueService {
         issue_id: issueId,
         project_id: projectId,
       },
+      relations: ['issue'],
     });
 
     if (!currentIssueProject) {
@@ -482,6 +545,7 @@ export class IssueService {
         issue_id: insertBeforeId,
         project_id: projectId,
       },
+      relations: ['issue'],
     });
 
     if (!insertBeforeIssueProject) {
@@ -492,6 +556,7 @@ export class IssueService {
     const allIssues = await this.issueProjectRepository.find({
       where: { project_id: projectId },
       order: { rank: 'ASC' },
+      relations: ['issue'],
     });
 
     // Находим индекс задачи перед которой нужно вставить
@@ -504,6 +569,17 @@ export class IssueService {
     // Получаем соседей для вставки (задача ДО insertBefore и сама insertBefore)
     const issueBefore = insertBeforeIndex > 0 ? allIssues[insertBeforeIndex - 1] : null;
     const issueAfter = allIssues[insertBeforeIndex]; // это и есть insertBeforeIssue
+
+    // Валидация: проверяем, что не разрываем связь между родителем и ребёнком
+    if (issueBefore && issueAfter) {
+      const beforeIssue = issueBefore.issue;
+      const afterIssue = issueAfter.issue;
+
+      // Нельзя вставлять между родителем и его ребёнком
+      if (afterIssue.parent_id === beforeIssue.id) {
+        throw new Error('Cannot break parent-child relationship: cannot insert between a parent and its child');
+      }
+    }
 
     let newRank: number;
 
@@ -541,6 +617,7 @@ export class IssueService {
         issue_id: issueId,
         project_id: projectId,
       },
+      relations: ['issue'],
     });
 
     if (!currentIssueProject) {
@@ -551,6 +628,7 @@ export class IssueService {
     const allIssues = await this.issueProjectRepository.find({
       where: { project_id: projectId },
       order: { rank: 'ASC' },
+      relations: ['issue'],
     });
 
     // Находим текущую позицию вопроса
@@ -561,9 +639,23 @@ export class IssueService {
       return;
     }
 
+    // Валидация: проверяем, не разрывает ли перемещение связь родитель-ребёнок
+    const movedIssue = currentIssueProject.issue;
+
     // Получаем соседей для новой позиции
     const issueBefore = newPosition > 0 ? allIssues[newPosition - 1] : null;
     const issueAfter = newPosition < allIssues.length - 1 ? allIssues[newPosition] : null;
+
+    // Проверяем, что не разрываем связь между родителем и ребёнком
+    if (issueBefore && issueAfter) {
+      const beforeIssue = issueBefore.issue;
+      const afterIssue = issueAfter.issue;
+
+      // Нельзя вставлять между родителем и его ребёнком
+      if (afterIssue.parent_id === beforeIssue.id) {
+        throw new Error('Cannot break parent-child relationship: cannot insert between a parent and its child');
+      }
+    }
 
     let newRank: number;
 

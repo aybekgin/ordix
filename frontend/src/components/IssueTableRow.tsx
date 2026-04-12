@@ -552,12 +552,14 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                   const currentValue = e.currentTarget.value.trim();
 
                   if (currentValue) {
-                    // Создаем новую строку сразу
+                    // Если текущая задача - родитель (isParent = true), создаем дочернюю задачу
+                    // Иначе создаем сестринскую (с тем же parent_id)
                     const newEmptyIssue = {
                       id: Math.random().toString(36).substr(2, 9),
                       question: '',
                       updates: [],
                       isTemporary: true,
+                      parent_id: isParent ? issue.id : (issue.parent_id || undefined),
                     };
 
                     onAddNewIssue(issue.id, newEmptyIssue);

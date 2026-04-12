@@ -76,6 +76,20 @@ export const useDragAndDropHandlers = (
     const activeIssue = issues[activeIndex];
     const overIssue = issues[overIndex];
 
+    // Ограничение перемещения дочерних задач
+    // Дочерние задачи можно перемещать только между сестринскими (с тем же parent_id)
+    if (activeIssue.parent_id) {
+      // Проверяем, что целевая задача - сестринская (имеет того же родителя)
+      if (activeIssue.parent_id !== overIssue.parent_id) {
+        message.warning({
+          content: '⚠ Дочерние задачи можно перемещать только между задачами с тем же родителем',
+          duration: 3,
+          style: { marginTop: '20px' },
+        });
+        return;
+      }
+    }
+
     // Запрет перетаскивания между родителями и их детьми
     // 1. Нельзя вставлять задачу между родителем и его прямым дочерним элементом
     if (activeIssue.parent_id === overIssue.id || overIssue.parent_id === activeIssue.id) {
