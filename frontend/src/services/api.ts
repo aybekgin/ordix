@@ -76,8 +76,13 @@ export const issueAPI = {
   create: (data: any) => api.post('/issues', data),
   update: (id: string, data: any) => api.put(`/issues/${id}`, data),
   delete: (id: string) => api.delete(`/issues/${id}`),
-  updateOrder: (projectId: string, issueId: string, newPosition: number) =>
-    api.patch(`/issues/${projectId}/${issueId}/order`, { new_position: newPosition }),
+  updateOrder: (projectId: string, issueId: string, newPositionOrInsertBeforeId: number | string) => {
+    // Если передан string - это insert_before_id, если number - это new_position
+    const body = typeof newPositionOrInsertBeforeId === 'string'
+      ? { insert_before_id: newPositionOrInsertBeforeId }
+      : { new_position: newPositionOrInsertBeforeId };
+    return api.patch(`/issues/${projectId}/${issueId}/order`, body);
+  },
   // Ответственные за issue (не за комментарии)
   addIssueResponsible: (issueId: string, userId: string) =>
     api.post(`/issues/${issueId}/responsibles`, { user_id: userId }),

@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowUpOutlined, ArrowDownOutlined, BorderHorizontalOutlined, RollbackOutlined } from '@ant-design/icons';
+import { ArrowUpOutlined, ArrowDownOutlined, BorderHorizontalOutlined, PlusOutlined } from '@ant-design/icons';
 
 /**
  * Интерфейс для пропсов компонента QuestionActionsMenu
@@ -56,8 +56,8 @@ const AVAILABLE_ACTIONS: ActionInfo[] = [
   },
   {
     key: 'adopt',
-    label: 'Удочерить',
-    icon: RollbackOutlined,
+    label: 'Подвопрос',
+    icon: PlusOutlined,
     color: '#722ed1',
     bgColor: '#f9f0ff',
   },
@@ -81,12 +81,15 @@ export const QuestionActionsMenu: React.FC<QuestionActionsMenuProps> = ({
   onExpand,
   onAdopt,
 }) => {
+  console.log('QuestionActionsMenu render, isOpen:', isOpen, 'onAdopt:', onAdopt);
+
   // Не рендерим меню если оно закрыто
   if (!isOpen) {
     return null;
   }
 
   const handleActionClick = (actionKey: ActionType) => {
+    console.log('handleActionClick called with actionKey:', actionKey);
     switch (actionKey) {
       case 'escalate':
         onEscalate?.();
@@ -98,6 +101,7 @@ export const QuestionActionsMenu: React.FC<QuestionActionsMenuProps> = ({
         onExpand?.();
         break;
       case 'adopt':
+        console.log('adopt action clicked, onAdopt:', onAdopt);
         onAdopt?.();
         break;
     }
@@ -115,15 +119,19 @@ export const QuestionActionsMenu: React.FC<QuestionActionsMenuProps> = ({
         backgroundColor: '#fff',
         border: 0,
         borderRadius: '8px',
-        zIndex: 999999,
+        zIndex: 9999999,
         boxShadow: 'rgb(255 255 255) 0px 0px 15px 16px',
         padding: '12px',
         display: 'flex',
         flexDirection: 'row',
         gap: '8px',
         marginTop: '8px',
+        pointerEvents: 'auto',
       }}
-      onClick={(e) => e.stopPropagation()}
+      onClick={(e) => {
+        console.log('Menu container clicked');
+        e.stopPropagation();
+      }}
     >
       {AVAILABLE_ACTIONS.map((action) => {
         const IconComponent = action.icon;
@@ -131,7 +139,15 @@ export const QuestionActionsMenu: React.FC<QuestionActionsMenuProps> = ({
         return (
           <div
             key={action.key}
+            onMouseDown={(e) => {
+              console.log('Action button MOUSEDOWN:', action.key, action.label);
+              e.preventDefault();
+              e.stopPropagation();
+              handleActionClick(action.key);
+            }}
             onClick={(e) => {
+              console.log('Action button clicked:', action.key, action.label);
+              e.preventDefault();
               e.stopPropagation();
               handleActionClick(action.key);
             }}

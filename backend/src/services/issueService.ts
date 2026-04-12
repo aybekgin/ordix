@@ -461,6 +461,77 @@ export class IssueService {
   }
 
   /**
+   * Обновить порядок отображения issues в проекте по insert_before_id
+   */
+  async updateIssueOrderByInsertBefore(projectId: string, issueId: string, insertBeforeId: string): Promise<void> {
+    // Получаем информацию о перемещаемом вопросе
+    const currentIssueProject = await this.issueProjectRepository.findOne({
+      where: {
+        issue_id: issueId,
+        project_id: projectId,
+      },
+    });
+
+    if (!currentIssueProject) {
+      throw new Error('Issue not found in this project');
+    }
+
+    // Получаем информацию о задаче перед которой нужно вставить
+    const insertBeforeIssueProject = await this.issueProjectRepository.findOne({
+      where: {
+        issue_id: insertBeforeId,
+        project_id: projectId,
+      },
+    });
+
+    if (!insertBeforeIssueProject) {
+      throw new Error('Insert before issue not found in this project');
+    }
+
+    // Получаем все вопросы проекта, отсортированные по rank
+    const allIssues = await this.issueProjectRepository.find({
+      where: { project_id: projectId },
+      order: { rank: 'ASC' },
+    });
+
+    // Находим индекс задачи перед которой нужно вставить
+    const insertBeforeIndex = allIssues.findIndex(ip => ip.id === insertBeforeIssueProject.id);
+
+    if (insertBeforeIndex === -1) {
+      throw new Error('Insert before issue not found in project');
+    }
+
+    // Получаем соседей для вставки (задача ДО insertBefore и сама insertBefore)
+    const issueBefore = insertBeforeIndex > 0 ? allIssues[insertBeforeIndex - 1] : null;
+    const issueAfter = allIssues[insertBeforeIndex]; // это и есть insertBeforeIssue
+
+    let newRank: number;
+
+    if (issueBefore && issueAfter) {
+      // Вставляем между issueBefore и insertBeforeIssue
+      const rankBeforeBigInt = typeof issueBefore.rank === 'bigint'
+        ? issueBefore.rank
+        : BigInt(issueBefore.rank as any);
+      const rankAfterBigInt = typeof issueAfter.rank === 'bigint'
+        ? issueAfter.rank
+        : BigInt(issueAfter.rank as any);
+
+      newRank = Number((rankBeforeBigInt + rankAfterBigInt) / BigInt(2));
+    } else {
+      // Вставляем в начало (перед первой задачей)
+      const rankAfterBigInt = typeof issueAfter.rank === 'bigint'
+        ? issueAfter.rank
+        : BigInt(issueAfter.rank as any);
+
+      newRank = Number(rankAfterBigInt / BigInt(2));
+    }
+
+    // Обновляем ранг вопроса
+    currentIssueProject.rank = newRank;
+    await this.issueProjectRepository.save(currentIssueProject);
+  }
+
+  /**
    * Обновить порядок отображения issues в проекте (BIGINT rank-based)
    */
   async updateIssueOrder(projectId: string, issueId: string, newPosition: number): Promise<void> {

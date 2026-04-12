@@ -90,6 +90,7 @@ interface IssueTableRowProps {
   onHoverCellChange: (cellKey: string | null) => void;
   onAppendCommentForToday: (issueId: string) => void;
   onAddNewIssue: (parentIssueId: string, newIssue: Issue) => void;
+  onCreateSubQuestion: (parentIssueId: string) => void;
   onMouseEnter: () => void;
   onMouseLeave: () => void;
   onDragListenersChange: (listeners: any, attributes: any) => void;
@@ -170,6 +171,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
   onHoverCellChange,
   onAppendCommentForToday,
   onAddNewIssue,
+  onCreateSubQuestion,
   onMouseEnter,
   onMouseLeave,
   onDragListenersChange,
@@ -545,77 +547,6 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                 if (e.key === 'Escape') {
                   e.currentTarget.blur();
                 }
-                if (e.key === 'Tab') {
-                  e.preventDefault();
-
-                  // Вычисляем текущий уровень задачи
-                  const getCurrentLevel = (task: any): number => {
-                    let lvl = 0;
-                    let currentTask = task;
-                    while (currentTask.parent_id) {
-                      lvl++;
-                      currentTask = sortedIssues.find(i => i.id === currentTask.parent_id) || currentTask;
-                      if (lvl > 10) break;
-                    }
-                    return lvl;
-                  };
-
-                  const currentLevel = getCurrentLevel(issue);
-                  const currentIndex = sortedIssues.findIndex(i => i.id === issue.id);
-
-                  if (e.shiftKey) {
-                    // Shift+Tab: снимаем дочерность (поднимаем на уровень выше)
-                    if (currentLevel === 0) {
-                      // Уже на корневом уровне, ничего не делаем
-                      message.info('Задача уже на корневом уровне');
-                      return;
-                    }
-
-                    // Находим родителя текущей задачи
-                    const parent = sortedIssues.find(i => i.id === issue.parent_id);
-                    if (parent) {
-                      // Берём parent_id родителя и становимся его "сестрой"
-                      await onParentChange(issue.id, parent.parent_id || null);
-                    }
-                  } else {
-                    // Tab: увеличиваем уровень вложенности
-                    // Для задач уровня 0: ищем ближайшую задачу уровня 0 выше и становимся её дочерней (уровень 1)
-                    // Для задач уровня 1+: ищем ближайшую задачу того же уровня выше и становимся её дочерней (берём её id)
-
-                    let targetParentId = null;
-                    let foundSameLevelTask = false;
-
-                    // Идём вверх от текущей позиции
-                    for (let i = currentIndex - 1; i >= 0; i--) {
-                      const candidateIssue = sortedIssues[i];
-                      const candidateLevel = getCurrentLevel(candidateIssue);
-
-                      if (currentLevel === 0) {
-                        // Для корневых задач: ищем другую корневую задачу и становимся её дочерней
-                        if (candidateLevel === 0) {
-                          targetParentId = candidateIssue.id;
-                          foundSameLevelTask = true;
-                          break;
-                        }
-                      } else {
-                        // Для задач с уровнем > 0: ищем задачу того же уровня и берём её id
-                        if (candidateLevel === currentLevel) {
-                          targetParentId = candidateIssue.id;
-                          foundSameLevelTask = true;
-                          break;
-                        }
-                      }
-                    }
-
-                    // Применяем изменения только если нашли подходящую задачу
-                    if (foundSameLevelTask) {
-                      await onParentChange(issue.id, targetParentId);
-                    } else {
-                      // Не нашли задачу того же уровня - ничего не делаем
-                      message.info('Нет подходящей задачи выше для изменения уровня');
-                    }
-                  }
-                }
                 if (e.key === 'Enter') {
                   e.preventDefault();
                   const currentValue = e.currentTarget.value.trim();
@@ -948,6 +879,11 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
           <QuestionActionsMenu
             isOpen={true}
             onClose={() => onQuestionActionsMenuOpen(null)}
+            onAdopt={() => {
+              console.log('onAdopt handler in IssueTableRow called, issue.id:', issue.id);
+              console.log('onCreateSubQuestion:', onCreateSubQuestion);
+              onCreateSubQuestion(issue.id);
+            }}
           />
         )}
       </div>

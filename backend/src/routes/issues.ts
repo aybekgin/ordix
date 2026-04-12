@@ -192,20 +192,26 @@ router.get('/project/:projectId/root', async (req: Request, res: Response) => {
 /**
  * PATCH /api/issues/:projectId/:issueId/order
  * Обновить порядок отображения issue в проекте
+ * Принимает либо new_position (числовой индекс), либо insert_before_id (ID задачи перед которой вставить)
  */
 router.patch('/:projectId/:issueId/order', async (req: Request, res: Response) => {
   try {
     const { projectId, issueId } = req.params as any;
-    const { new_position } = req.body;
+    const { new_position, insert_before_id } = req.body;
 
-    if (new_position === undefined || new_position < 0) {
+    // Поддерживаем оба формата для обратной совместимости
+    if (insert_before_id) {
+      // Новый формат: передан ID задачи перед которой нужно вставить
+      await issueService.updateIssueOrderByInsertBefore(projectId, issueId, insert_before_id);
+    } else if (new_position !== undefined && new_position >= 0) {
+      // Старый формат: передана позиция
+      await issueService.updateIssueOrder(projectId, issueId, new_position);
+    } else {
       res.status(400).json({
-        error: 'new_position is required and must be >= 0',
+        error: 'Either new_position or insert_before_id is required',
       });
       return;
     }
-
-    await issueService.updateIssueOrder(projectId, issueId, new_position);
 
     res.json({ message: 'Issue order updated successfully' });
   } catch (error: any) {

@@ -777,6 +777,7 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
             project_id: projectId,
             name: textareaValue.trim(),
             insert_before_id: insertBeforeId, // Вставляем перед следующим вопросом в списке
+            parent_id: issue.parent_id || undefined, // Передаем parent_id если это подвопрос
           });
 
           // Сохраняем оригинальное значение вопроса для новосозданного issue с его новым ID
@@ -826,6 +827,16 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
             style: { marginTop: '20px' },
           });
         }
+      } else if (!textareaValue.trim() && isNewIssue) {
+        // Если текст пустой и это временный issue - удаляем его
+        setIssues((prevIssues) => prevIssues.filter((i) => i.id !== issueId));
+
+        // Очищаем refs
+        delete originalQuestionRefs.current[`${issueId}-null`];
+        delete textareaRefs.current[`${issueId}-null`];
+
+        // Скрываем строку добавления если это была та строка
+        setShowAddIssueRowCompat(false);
       } else if (!isNewIssue) {
         // Это существующий issue (но не новый созданный)
         const cellKey = `${issueId}-null`;
@@ -1544,14 +1555,147 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
                 }}
                 onParentChange={async (issueId, parentId) => {
                   try {
+                    // Функция для получения уровня задачи
+                    const getIssueLevel = (issue: Issue): number => {
+                      let lvl = 0;
+                      let currentIssue = issue;
+                      while (currentIssue.parent_id) {
+                        lvl++;
+                        currentIssue = issues.find(i => i.id === currentIssue.parent_id) || currentIssue;
+                        if (lvl > 10) break;
+                      }
+                      return lvl;
+                    };
+
+                    // Функция для получения всех потомков задачи (дети, внуки и т.д.)
+                    const getAllDescendants = (taskId: string): string[] => {
+                      const descendants: string[] = [];
+                      const children = issues.filter(i => i.parent_id === taskId);
+
+                      children.forEach(child => {
+                        descendants.push(child.id);
+                        descendants.push(...getAllDescendants(child.id));
+                      });
+
+                      return descendants;
+                    };
+
+                    const currentIssue = issues.find(i => i.id === issueId);
+                    if (!currentIssue) return;
+
+                    const oldParentId = currentIssue.parent_id;
+                    const oldLevel = getIssueLevel(currentIssue);
+
                     // Update on backend
                     await issueAPI.update(issueId, { parent_id: parentId });
-                    // Update local state
-                    setIssues((prevIssues) =>
-                      prevIssues.map((issue) =>
+
+                    // Вычисляем новый уровень после изменения parent_id
+                    const newIssue = { ...currentIssue, parent_id: parentId };
+                    const newLevel = parentId ? getIssueLevel(issues.find(i => i.id === parentId)!) + 1 : 0;
+
+                    // Проверяем, снимается ли дочерность (уровень уменьшается)
+                    const isUnindenting = newLevel < oldLevel;
+
+                    if (isUnindenting) {
+                      // Снятие дочерности - проверяем нужно ли перемещать
+
+                      // Создаем временный массив с обновленным parent_id для корректного вычисления уровней
+                      const tempIssues = issues.map((issue) =>
                         issue.id === issueId ? { ...issue, parent_id: parentId } : issue
-                      )
-                    );
+                      );
+
+                      // Функция для вычисления уровня во временном массиве
+                      const getTempLevel = (issue: Issue): number => {
+                        let lvl = 0;
+                        let currentIssue = issue;
+                        while (currentIssue.parent_id) {
+                          lvl++;
+                          currentIssue = tempIssues.find(i => i.id === currentIssue.parent_id) || currentIssue;
+                          if (lvl > 10) break;
+                        }
+                        return lvl;
+                      };
+
+                      const currentIndex = tempIssues.findIndex(i => i.id === issueId);
+
+                      // Ищем первую задачу того же нового уровня ниже текущей позиции
+                      // Игнорируем задачи с уровнем больше newLevel (они остаются внутри родителя)
+                      let targetIssue: Issue | null = null;
+                      for (let i = currentIndex + 1; i < tempIssues.length; i++) {
+                        const candidate = tempIssues[i];
+                        const candidateLevel = getTempLevel(candidate);
+
+                        // Нашли задачу того же уровня - это наша цель
+                        if (candidateLevel === newLevel) {
+                          targetIssue = candidate;
+                          break;
+                        }
+
+                        // Если встретили задачу меньшего уровня (более высокого уровня в иерархии),
+                        // останавливаемся - дальше идти не нужно
+                        if (candidateLevel < newLevel) {
+                          break;
+                        }
+
+                        // Если уровень больше - пропускаем (это вложенные задачи)
+                      }
+
+                      if (targetIssue) {
+                        // Нашли задачу того же уровня ниже - нужно переместить
+                        const descendantIds = getAllDescendants(issueId);
+                        const allMovingIds = [issueId, ...descendantIds];
+
+                        // Update parent_id on backend
+                        await issueAPI.update(issueId, { parent_id: parentId });
+
+                        // Переранжируем через API (передаем insert_before_id)
+                        if (projectId) {
+                          await issueAPI.updateOrder(projectId, issueId, targetIssue.id);
+                        }
+
+                        // Обновляем локальное состояние
+                        setIssues((prevIssues) => {
+                          const updatedIssues = prevIssues.map((issue) =>
+                            issue.id === issueId ? { ...issue, parent_id: parentId } : issue
+                          );
+
+                          // Извлекаем перемещаемую группу задач (задача + все потомки)
+                          const movingIssues = updatedIssues.filter(i => allMovingIds.includes(i.id));
+                          const remainingIssues = updatedIssues.filter(i => !allMovingIds.includes(i.id));
+
+                          // Находим позицию для вставки в оставшемся массиве
+                          const insertIndex = remainingIssues.findIndex(i => i.id === targetIssue!.id);
+
+                          // Вставляем группу на новую позицию (перед targetIssue)
+                          const result = [
+                            ...remainingIssues.slice(0, insertIndex),
+                            ...movingIssues,
+                            ...remainingIssues.slice(insertIndex)
+                          ];
+
+                          return result;
+                        });
+                      } else {
+                        // Не нашли задачу того же уровня ниже - просто обновляем parent_id
+                        await issueAPI.update(issueId, { parent_id: parentId });
+
+                        setIssues((prevIssues) =>
+                          prevIssues.map((issue) =>
+                            issue.id === issueId ? { ...issue, parent_id: parentId } : issue
+                          )
+                        );
+                      }
+                    } else {
+                      // Удочерение (увеличение уровня) - не перемещаем
+                      await issueAPI.update(issueId, { parent_id: parentId });
+
+                      setIssues((prevIssues) =>
+                        prevIssues.map((issue) =>
+                          issue.id === issueId ? { ...issue, parent_id: parentId } : issue
+                        )
+                      );
+                    }
+
                     if (parentId) {
                       message.success('Задача стала дочерней');
                     } else {
@@ -1670,6 +1814,43 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
                   // Устанавливаем фокус на новую задачу
                   setFocusIssueId(newIssue.id);
                 }}
+                onCreateSubQuestion={(parentIssueId) => {
+                  console.log('onCreateSubQuestion called with parentIssueId:', parentIssueId);
+                  // Создаем новую временную задачу с parent_id
+                  const newSubQuestion: Issue = {
+                    id: Math.random().toString(36).substr(2, 9),
+                    question: '',
+                    updates: [],
+                    isTemporary: true,
+                    parent_id: parentIssueId,
+                  } as Issue;
+                  console.log('Created newSubQuestion:', newSubQuestion);
+
+                  setIssues((prevIssues) => {
+                    // Находим индекс родительского вопроса
+                    const parentIndex = prevIssues.findIndex(i => i.id === parentIssueId);
+                    if (parentIndex !== -1) {
+                      const updated = [...prevIssues];
+                      // Вставляем новую строку сразу после родительского вопроса
+                      updated.splice(parentIndex + 1, 0, newSubQuestion);
+                      return updated;
+                    }
+                    return prevIssues;
+                  });
+
+                  // Автоматически разворачиваем родителя
+                  setCollapsedParents(prev => {
+                    const newSet = new Set(prev);
+                    newSet.delete(parentIssueId);
+                    return newSet;
+                  });
+
+                  // Устанавливаем фокус на новую подзадачу
+                  setFocusIssueId(newSubQuestion.id);
+
+                  // Закрываем меню действий
+                  setQuestionActionsMenuIssueIdCompat(null);
+                }}
                 onMouseEnter={() => setHoverTableHeaderCompat(true)}
                 onMouseLeave={() => setHoverTableHeaderCompat(false)}
                 onDragListenersChange={(listeners, attributes) => setDragListener(issue.id, listeners, attributes)}
@@ -1686,6 +1867,115 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
                 );
               });
             })()}
+
+            {/* Три пустых неактивных строки в конце таблицы */}
+            {[1, 2, 3].map((emptyRowIndex) => {
+              const hasChildIssues = issues.some(issue => issue.parent_id);
+              const getIssueLevel = (issue: Issue): number => {
+                let level = 0;
+                let currentIssue = issue;
+                while (currentIssue.parent_id) {
+                  level++;
+                  currentIssue = issues.find(i => i.id === currentIssue.parent_id) || currentIssue;
+                  if (level > 10) break;
+                }
+                return level;
+              };
+              const maxLevel = hasChildIssues ? Math.max(0, ...issues.map(getIssueLevel)) : 0;
+              const hierarchyColumnWidth = hasChildIssues ? 30 + maxLevel * 16 : 0;
+
+              return (
+                <div key={`empty-row-${emptyRowIndex}`} style={{ display: 'flex', width: '100%' }}>
+                  {/* Колонка иерархии */}
+                  {hasChildIssues && (
+                    <div
+                      style={{
+                        width: `${hierarchyColumnWidth}px`,
+                        minHeight: '60px',
+                        borderRight: '1px solid #d9d9d9',
+                        borderBottom: '1px solid #d9d9d9',
+                        backgroundColor: '#fafafa',
+                        flexShrink: 0,
+                      }}
+                    />
+                  )}
+
+                  {/* Колонка с кодом */}
+                  {!hiddenColumns.has('code') && (
+                    <div
+                      style={{
+                        width: `${codeColumnWidth}px`,
+                        minHeight: '60px',
+                        borderRight: '1px solid #d9d9d9',
+                        borderBottom: '1px solid #d9d9d9',
+                        backgroundColor: '#fafafa',
+                        flexShrink: 0,
+                        position: 'sticky',
+                        left: hasChildIssues ? `${hierarchyColumnWidth}px` : 0,
+                        zIndex: 9,
+                      }}
+                    />
+                  )}
+
+                  {/* Колонка "Вопрос" */}
+                  <div
+                    style={{
+                      ...(hiddenColumns.has('last') && hiddenColumns.has('today')
+                        ? { flex: 1, minWidth: 0 }
+                        : { width: `${questionColumnWidth}px`, flexShrink: 0 }
+                      ),
+                      minHeight: '60px',
+                      borderRight: '1px solid #d9d9d9',
+                      borderBottom: '1px solid #d9d9d9',
+                      backgroundColor: '#fafafa',
+                      position: 'sticky',
+                      left: hiddenColumns.has('code')
+                        ? (hasChildIssues ? `${hierarchyColumnWidth}px` : 0)
+                        : (hasChildIssues ? `${codeColumnWidth + hierarchyColumnWidth}px` : `${codeColumnWidth}px`),
+                      zIndex: 9,
+                      display: 'flex',
+                      alignItems: 'center',
+                      padding: '8px',
+                      color: '#999',
+                      fontSize: '14px',
+                    }}
+                  >
+                    Вопрос отсутствует
+                  </div>
+
+                  {/* Колонки дат */}
+                  {columnHeaders.slice(1).map((header, index, visibleHeaders) => {
+                    if (header.date === 'last' && hiddenColumns.has('last')) return null;
+                    if (header.date === 'today' && hiddenColumns.has('today')) return null;
+
+                    const isLastColumn = index === visibleHeaders.length - 1;
+
+                    return (
+                      <div
+                        key={`${header.label}-empty-${emptyRowIndex}`}
+                        style={{
+                          ...(getColumnWidth(header.date) !== undefined
+                            ? { width: `${getColumnWidth(header.date)}px`, flexShrink: 0 }
+                            : { flex: 1, minWidth: 0 }
+                          ),
+                          minHeight: '60px',
+                          borderRight: isLastColumn ? 'none' : '1px solid #d9d9d9',
+                          borderBottom: '1px solid #d9d9d9',
+                          backgroundColor: '#fafafa',
+                          display: 'flex',
+                          alignItems: 'center',
+                          padding: '8px',
+                          color: '#999',
+                          fontSize: '14px',
+                        }}
+                      >
+                        Нет комментариев
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })}
 
           </div>
 
