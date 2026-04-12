@@ -995,6 +995,10 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
       // TODO: получить из auth вместо hardcoded UUID
       const authorId = localStorage.getItem('userId') || '1771003c-b89d-41ff-b613-206bb28d8f43';
 
+      // Проверяем, был ли выбран статус через меню (сохранен в data-атрибуте textarea)
+      const textarea = textareaRefs.current[cellKey];
+      const pendingStatusType = (textarea as any)?.__pendingStatusType;
+
       // Парсим команду из комментария
       const { text: cleanedComment, status: statusType, hasCommand } = parseCommand(textareaValue);
 
@@ -1013,9 +1017,16 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
         return;
       }
 
-      // Отправляем статус только если есть команда с слешом
-      // Если нет команды, не отправляем статус (null)
-      const statusToSend = hasCommand ? statusType : null;
+      // Определяем статус для отправки:
+      // 1. Если есть pendingStatusType (выбран через меню) - используем его
+      // 2. Иначе если есть команда - используем статус из команды
+      // 3. Иначе null
+      const statusToSend = pendingStatusType || (hasCommand ? statusType : null);
+
+      // Очищаем pendingStatusType после использования
+      if (textarea && (textarea as any).__pendingStatusType) {
+        delete (textarea as any).__pendingStatusType;
+      }
 
       // Проверяем, это редактирование существующего или создание нового
       const isEditing = updateToSave?.id && !updateToSave.id.startsWith('temp-');
@@ -1108,7 +1119,7 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
       }
 
       // Обновляем значение в textarea на очищенный комментарий (без команды)
-      const textarea = textareaRefs.current[cellKey];
+      // Используем уже объявленную переменную textarea выше
       if (textarea) {
         textarea.value = finalComment;
       }

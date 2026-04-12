@@ -1213,12 +1213,31 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                     return (
                       <div
                         key={st}
+                        onMouseDown={(e) => {
+                          e.preventDefault(); // Предотвращаем blur textarea
+                          e.stopPropagation();
+                        }}
                         onClick={async (e) => {
                           e.stopPropagation();
-                          await onStatusChange(issue.id, updateId, st as StatusType);
-                          onStatusMenuOpen(null);
-                          // Выбор статуса завершает редактирование - вызываем blur
-                          handleTextareaBlur(cellKey, false);
+
+                          // Проверяем, новый ли комментарий (временный ID)
+                          const isNewComment = updateId?.startsWith('temp-');
+
+                          if (isNewComment) {
+                            // Для нового комментария: сохраняем выбранный статус в data-атрибуте textarea
+                            const textarea = textareaRefs.current[cellKey];
+                            if (textarea) {
+                              (textarea as any).__pendingStatusType = st;
+                            }
+                            onStatusMenuOpen(null);
+                            // Вызываем blur для сохранения с новым статусом
+                            handleTextareaBlur(cellKey, false);
+                          } else {
+                            // Для существующего комментария: обновляем статус
+                            await onStatusChange(issue.id, updateId, st as StatusType);
+                            onStatusMenuOpen(null);
+                            handleTextareaBlur(cellKey, false);
+                          }
                         }}
                         style={{
                           padding: '8px',

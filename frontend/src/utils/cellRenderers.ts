@@ -3,7 +3,7 @@
  * Extracted from ProjectDetailsPage for better reusability and testability
  */
 
-import { ArrowUpOutlined, ArrowDownOutlined, CheckOutlined, PauseOutlined, RightOutlined } from '@ant-design/icons';
+import { ArrowUpOutlined, ArrowDownOutlined, CheckOutlined, PauseOutlined, RightOutlined, StopOutlined, IssuesCloseOutlined, FileSearchOutlined, FileOutlined } from '@ant-design/icons';
 import type { Issue, DailyUpdate, StatusType } from '../types';
 import { formatDateForDisplay, formatISODateTimeForDisplay } from './dateUtils';
 import { getLastItem, getSecondLastItem, getComparableDate, isTodayDate } from './dateHelpers';
@@ -245,7 +245,7 @@ export const getStatusInfo = (statusType: StatusType | null | undefined) => {
   > = {
     BACKLOG: {
       label: 'Бэклог',
-      icon: RightOutlined,
+      icon: FileOutlined,
       bgColor: '#f5f5f5',
       iconColor: '#808080',
       borderColor: '#808080',
@@ -266,17 +266,17 @@ export const getStatusInfo = (statusType: StatusType | null | undefined) => {
     },
     REVIEW: {
       label: 'На ревью',
-      icon: RightOutlined,
-      bgColor: '#fff7e6',
-      iconColor: '#fa8c16',
-      borderColor: '#fa8c16',
+      icon: FileSearchOutlined,
+      bgColor: '#fff0f6',
+      iconColor: '#eb2f96',
+      borderColor: '#eb2f96',
     },
     TEST: {
       label: 'На тесте',
-      icon: RightOutlined,
-      bgColor: '#fff1f0',
-      iconColor: '#f5222d',
-      borderColor: '#f5222d',
+      icon: IssuesCloseOutlined,
+      bgColor: '#f9f0ff',
+      iconColor: '#722ed1',
+      borderColor: '#722ed1',
     },
     DONE: {
       label: 'Исполнено',
@@ -287,7 +287,7 @@ export const getStatusInfo = (statusType: StatusType | null | undefined) => {
     },
     CLOSED: {
       label: 'Закрыто',
-      icon: CheckOutlined,
+      icon: StopOutlined,
       bgColor: '#e8f5e9',
       iconColor: '#389e0d',
       borderColor: '#389e0d',
