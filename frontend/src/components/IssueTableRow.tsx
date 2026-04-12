@@ -1,11 +1,12 @@
 import React, { useMemo, useRef, useEffect, useState } from 'react';
 import dayjs from 'dayjs';
-import { Button, Input, DatePicker, Modal } from 'antd';
+import { Button, Input, DatePicker, Modal, message } from 'antd';
 import { SearchOutlined, CalendarOutlined, UserAddOutlined, PlusOutlined } from '@ant-design/icons';
 import DraggableIssueRow from './DraggableIssueRow';
 import CommandAutocomplete from './CommandAutocomplete';
 import IssueDetailsPanel from './IssueDetailsPanel';
 import IssueChartPanel from './IssueChartPanel';
+import QuestionActionsMenu from './QuestionActionsMenu';
 import {
   getCellText as getCellTextUtil,
   getCellHighlight as getCellHighlightUtil,
@@ -45,6 +46,7 @@ interface IssueTableRowProps {
   editingDeadlineId: string | null;
   editingCommentDeadlineCellKey: string | null; // Новый state для редактирования due_date комментариев
   statusMenuCellKey: string | null;
+  questionActionsMenuIssueId: string | null;
   editingResponsibleCellKey: string | null;
   hoveredCellKey: string | null;
   responsibleSearchInput: string;
@@ -81,6 +83,7 @@ interface IssueTableRowProps {
   onIssueResponsibleSearchSelect: (issueId: string, user: any) => void;
   onIssueResponsibleEditingChange: (issueId: string | null) => void;
   onStatusMenuOpen: (cellKey: string | null) => void;
+  onQuestionActionsMenuOpen: (issueId: string | null) => void;
   onEditingCellChange: (cellKey: string | null) => void;
   onEditingDeadlineIdChange: (issueId: string | null) => void;
   onHoverCellChange: (cellKey: string | null) => void;
@@ -120,6 +123,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
   editingDeadlineId,
   editingCommentDeadlineCellKey,
   statusMenuCellKey,
+  questionActionsMenuIssueId,
   editingResponsibleCellKey,
   hoveredCellKey,
   responsibleSearchInput,
@@ -150,6 +154,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
   onIssueResponsibleSearchSelect,
   onIssueResponsibleEditingChange,
   onStatusMenuOpen,
+  onQuestionActionsMenuOpen,
   onEditingCellChange,
   onEditingDeadlineIdChange,
   onHoverCellChange,
@@ -279,6 +284,26 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
     }
   }, [editingCellKey, issue.id, statusMenuCellKey, editingResponsibleCellKey, editingCommentDeadlineCellKey, onStatusMenuOpen]);
 
+  // Автоматически открывать меню действий при редактировании вопроса
+  useEffect(() => {
+    if (editingCellKey) {
+      const cellKeyParts = editingCellKey.split('-');
+      const lastPart = cellKeyParts[cellKeyParts.length - 1];
+
+      // Проверяем, что это вопрос (последняя часть cellKey === 'null')
+      if (editingCellKey.startsWith(issue.id + '-') && lastPart === 'null') {
+        // Автоматически открываем меню действий только если оно еще не открыто
+        // И только если НЕ редактируем ответственных issue и НЕ редактируем due_date issue
+        const isEditingIssueResponsible = editingIssueResponsibleId === issue.id;
+        const isEditingIssueDeadline = editingDeadlineId === issue.id;
+
+        if (questionActionsMenuIssueId !== issue.id && !isEditingIssueResponsible && !isEditingIssueDeadline) {
+          onQuestionActionsMenuOpen(issue.id);
+        }
+      }
+    }
+  }, [editingCellKey, issue.id, questionActionsMenuIssueId, editingIssueResponsibleId, editingDeadlineId, onQuestionActionsMenuOpen]);
+
   return (
     <DraggableIssueRow
       issueId={issue.id}
@@ -359,7 +384,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
           left: hiddenColumns.has('code')
             ? (issue.parent_id ? '30px' : 0)
             : (issue.parent_id ? `${codeColumnWidth + 30}px` : `${codeColumnWidth}px`),
-          zIndex: editingIssueResponsibleId === issue.id ? 1000 : 9,
+          zIndex: editingIssueResponsibleId === issue.id || questionActionsMenuIssueId === issue.id ? 1000 : 9,
         }}
         onClick={(e) => {
           const cellKey = `${issue.id}-null`;
@@ -375,7 +400,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
         onMouseEnter={() => onHoverCellChange(`${issue.id}-question`)}
         onMouseLeave={() => onHoverCellChange(null)}
       >
-        <div style={{ display: 'flex', flexDirection: 'column', width: '100%', gap: '4px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', width: '100%', gap: '4px', position: 'relative' }}>
           <div style={{ flex: 1 }}>
             <Input.TextArea
               ref={(el) => {
@@ -399,9 +424,25 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
               onPaste={(e) => {
                 onPaste(e, issue.id, null);
               }}
-              onKeyDown={(e) => {
+              onKeyDown={async (e) => {
                 if (e.key === 'Escape') {
                   e.currentTarget.blur();
+                }
+                if (e.key === 'Tab') {
+                  e.preventDefault();
+                  // Найти задачу, которая стоит выше
+                  const currentIndex = sortedIssues.findIndex(i => i.id === issue.id);
+                  if (currentIndex > 0) {
+                    const previousIssue = sortedIssues[currentIndex - 1];
+                    // Установить parentId как id предыдущей задачи
+                    try {
+                      await issueAPI.update(issue.id, { parent_id: previousIssue.id });
+                      message.success('Задача стала подзадачей');
+                    } catch (error) {
+                      console.error('Failed to update parent_id:', error);
+                      message.error('Не удалось обновить иерархию задачи');
+                    }
+                  }
                 }
                 if (e.key === 'Enter') {
                   e.preventDefault();
@@ -461,6 +502,9 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                   issueId = (e.target as any).__issueId;
                 }
                 const cellKey = `${issueId}-null`;
+                // Закрываем меню действий с вопросом и ячейку редактирования
+                onQuestionActionsMenuOpen(null);
+                onEditingCellChange(null);
                 onCellBlur(cellKey);
               }}
             />
@@ -726,6 +770,14 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
             justifyContent: 'center',
           }}
         />
+
+        {/* Меню действий с вопросом */}
+        {questionActionsMenuIssueId === issue.id && (
+          <QuestionActionsMenu
+            isOpen={true}
+            onClose={() => onQuestionActionsMenuOpen(null)}
+          />
+        )}
       </div>
 
       {/* Столбцы дат */}

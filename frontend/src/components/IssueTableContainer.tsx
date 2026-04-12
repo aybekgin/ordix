@@ -100,6 +100,8 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
     setHoverButton,
     showStatusMenu,
     hideStatusMenu,
+    showQuestionActionsMenu,
+    hideQuestionActionsMenu,
     selectIssue,
     showAddIssueRow,
     hideAddIssueRow,
@@ -121,6 +123,7 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
   const hoveredCellKey = uiState.hover.cellKey;
   const selectedResponsibleIndex = uiState.responsibleSearch.selectedIndex;
   const statusMenuCellKey = uiState.statusMenuCellKey;
+  const questionActionsMenuIssueId = uiState.questionActionsMenuIssueId;
   const showAddIssueRowUI = uiState.showAddIssueRow;
   const hoverTableHeader = uiState.hover.tableHeader;
   const hoverButton = uiState.hover.button;
@@ -149,6 +152,10 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
   const setStatusMenuCellKeyCompat = (cellKey: string | null) => {
     if (cellKey) showStatusMenu(cellKey);
     else hideStatusMenu();
+  };
+  const setQuestionActionsMenuIssueIdCompat = (issueId: string | null) => {
+    if (issueId) showQuestionActionsMenu(issueId);
+    else hideQuestionActionsMenu();
   };
   const setShowAddIssueRowCompat = (show: boolean) => {
     if (show) showAddIssueRow();
@@ -1364,6 +1371,7 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
                 editingDeadlineId={editingDeadlineId}
                 editingCommentDeadlineCellKey={editingCommentDeadlineCellKey}
                 statusMenuCellKey={statusMenuCellKey}
+                questionActionsMenuIssueId={questionActionsMenuIssueId}
                 editingResponsibleCellKey={editingResponsibleCellKey}
                 hoveredCellKey={hoveredCellKey}
                 responsibleSearchInput={responsibleSearchInput}
@@ -1488,6 +1496,7 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
                   }
                 }}
                 onStatusMenuOpen={setStatusMenuCellKeyCompat}
+                onQuestionActionsMenuOpen={setQuestionActionsMenuIssueIdCompat}
                 onEditingCellChange={setEditingCellKeyCompat}
                 onEditingDeadlineIdChange={setEditingDeadlineIdCompat}
                 onHoverCellChange={setHoveredCellKeyCompat}

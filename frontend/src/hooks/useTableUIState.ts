@@ -40,6 +40,7 @@ interface TableUIState {
 
   // Menus and panels
   statusMenuCellKey: string | null;
+  questionActionsMenuIssueId: string | null;
   selectedIssue: any | null;
   showAddIssueRow: boolean;
   focusIssueId: string | null;
@@ -79,6 +80,8 @@ type TableUIAction =
   // Menu/panel actions
   | { type: 'SHOW_STATUS_MENU'; payload: string }
   | { type: 'HIDE_STATUS_MENU' }
+  | { type: 'SHOW_QUESTION_ACTIONS_MENU'; payload: string }
+  | { type: 'HIDE_QUESTION_ACTIONS_MENU' }
   | { type: 'SELECT_ISSUE'; payload: any | null }
   | { type: 'SHOW_ADD_ISSUE_ROW' }
   | { type: 'HIDE_ADD_ISSUE_ROW' }
@@ -117,6 +120,7 @@ const initialState: TableUIState = {
     button: false,
   },
   statusMenuCellKey: null,
+  questionActionsMenuIssueId: null,
   selectedIssue: null,
   showAddIssueRow: false,
   focusIssueId: null,
@@ -229,6 +233,10 @@ function tableUIReducer(
       return { ...state, statusMenuCellKey: action.payload };
     case 'HIDE_STATUS_MENU':
       return { ...state, statusMenuCellKey: null };
+    case 'SHOW_QUESTION_ACTIONS_MENU':
+      return { ...state, questionActionsMenuIssueId: action.payload };
+    case 'HIDE_QUESTION_ACTIONS_MENU':
+      return { ...state, questionActionsMenuIssueId: null };
     case 'SELECT_ISSUE':
       return { ...state, selectedIssue: action.payload };
     case 'SHOW_ADD_ISSUE_ROW':
@@ -296,6 +304,8 @@ export interface UseTableUIStateReturn {
   // Menus/panels
   showStatusMenu: (cellKey: string) => void;
   hideStatusMenu: () => void;
+  showQuestionActionsMenu: (issueId: string) => void;
+  hideQuestionActionsMenu: () => void;
   selectIssue: (issue: any | null) => void;
   showAddIssueRow: () => void;
   hideAddIssueRow: () => void;
@@ -387,6 +397,14 @@ export const useTableUIState = (): UseTableUIStateReturn => {
     dispatch({ type: 'HIDE_STATUS_MENU' });
   }, []);
 
+  const showQuestionActionsMenu = useCallback((issueId: string) => {
+    dispatch({ type: 'SHOW_QUESTION_ACTIONS_MENU', payload: issueId });
+  }, []);
+
+  const hideQuestionActionsMenu = useCallback(() => {
+    dispatch({ type: 'HIDE_QUESTION_ACTIONS_MENU' });
+  }, []);
+
   const selectIssue = useCallback((issue: any | null) => {
     dispatch({ type: 'SELECT_ISSUE', payload: issue });
   }, []);
@@ -441,6 +459,8 @@ export const useTableUIState = (): UseTableUIStateReturn => {
     setHoverButton,
     showStatusMenu,
     hideStatusMenu,
+    showQuestionActionsMenu,
+    hideQuestionActionsMenu,
     selectIssue,
     showAddIssueRow: showAddIssueRowFn,
     hideAddIssueRow: hideAddIssueRowFn,
