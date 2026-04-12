@@ -179,6 +179,9 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
   // State for comment deadline editing
   const [editingCommentDeadlineCellKey, setEditingCommentDeadlineCellKey] = useState<string | null>(null);
 
+  // State for permanent new issue row
+  const [permanentRowQuestion, setPermanentRowQuestion] = useState('');
+
   // Archive state for appendCommentForToday functionality
   const [archivingIssueId, setArchivingIssueId] = useState<string | null>(null);
   const [archivedComments, setArchivedComments] = useState<Record<string, {
@@ -212,7 +215,6 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
 
   // Focus on new issue
   useFocusOnNewIssue(focusIssueId, clearFocusIssueId, textareaRefs);
-
 
   // Генерируем заголовки столбцов на основе projectColumns и данных
   const generateColumnHeaders = (): ColumnHeader[] => {
@@ -253,6 +255,12 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
 
     // Если это сегодня и дата представлена реальной датой, используем 'today' для хранения
     const dateToUse = (columnDate === 'today' || columnDate === todayStr) ? 'today' : columnDate;
+
+    // Если это постоянная строка, обновляем её отдельное состояние
+    if (issueId === 'permanent-new-issue-row' && columnDate === null) {
+      setPermanentRowQuestion(value);
+      return;
+    }
 
     setIssues((prevIssues) => {
       const updatedIssues = prevIssues.map((issue) => {
@@ -584,9 +592,21 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
     }
     lastBlurTimestamp.current[cellKey] = now;
 
-    // Находим issue
-    const issue = issues.find((i) => i.id === issueId);
-    if (!issue) return;
+    // Для постоянной строки создаём временный issue объект
+    const isPermanentRow = issueId === 'permanent-new-issue-row';
+    let issue: Issue | undefined;
+
+    if (isPermanentRow) {
+      issue = {
+        id: 'permanent-new-issue-row',
+        question: permanentRowQuestion,
+        updates: [],
+        isTemporary: true,
+      } as Issue;
+    } else {
+      issue = issues.find((i) => i.id === issueId);
+      if (!issue) return;
+    }
 
     // Проверяем, это сегодня или нет
     const isToday = columnDate === 'today' || columnDate === todayStr;
@@ -762,6 +782,7 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
       if (textareaValue.trim() && isNewIssue && projectId) {
         // Это новый issue - сохраняем в базу
         try {
+
           // Находим следующий сохраненный issue для insert_before_id (пропускаем временные)
           const currentIndex = issues.findIndex(i => i.id === issueId);
           let nextIssue = null;
@@ -790,19 +811,38 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
           originalQuestionRefs.current[`${newIssueId}-null`] = textareaValue.trim();
 
           // Обновляем ID в локальном состоянии, убираем isTemporary и добавляем isNew, и сохраняем номер
-          setIssues((prevIssues) => {
-            const updatedIssues = prevIssues.map((i) => {
-              if (i.id === issueId) {
-                return { ...i, id: newIssueId, number: newIssueNumber, isTemporary: false, isNew: true };
-              }
-              return i;
-            });
+          if (isPermanentRow) {
+            // Для постоянной строки добавляем новый вопрос в конец перед постоянной строкой
+            setIssues((prevIssues) => [
+              ...prevIssues,
+              {
+                id: newIssueId,
+                number: newIssueNumber,
+                question: textareaValue.trim(),
+                updates: [],
+                isTemporary: false,
+                isNew: true,
+              } as Issue,
+            ]);
 
-            return updatedIssues;
-          });
+            // Очищаем состояние постоянной строки
+            setPermanentRowQuestion('');
+          } else {
+            // Для обычной временной строки просто обновляем её
+            setIssues((prevIssues) =>
+              prevIssues.map((i) => {
+                if (i.id === issueId) {
+                  return { ...i, id: newIssueId, number: newIssueNumber, isTemporary: false, isNew: true };
+                }
+                return i;
+              })
+            );
+          }
 
-          // Скрываем строку добавления после успешного создания
-          setShowAddIssueRowCompat(false);
+          // Скрываем строку добавления после успешного создания (только для не-постоянной строки)
+          if (!isPermanentRow) {
+            setShowAddIssueRowCompat(false);
+          }
 
           // Устанавливаем фокус на textarea "Сегодня" для только что созданного issue
           setTimeout(() => {
@@ -828,6 +868,15 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
           });
         }
       } else if (!textareaValue.trim() && isNewIssue) {
+        // Если это постоянная строка для добавления - не удаляем её
+        if (isPermanentRow) {
+          // Очищаем состояние и refs
+          setPermanentRowQuestion('');
+          delete originalQuestionRefs.current[`${issueId}-null`];
+          delete textareaRefs.current[`${issueId}-null`];
+          return; // Не удаляем строку
+        }
+
         // Если текст пустой и это временный issue - удаляем его
         setIssues((prevIssues) => prevIssues.filter((i) => i.id !== issueId));
 
@@ -1186,7 +1235,7 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
       onDragEnd={handleDragEnd}
     >
       <SortableContext
-        items={issues.map((i) => i.id)}
+        items={issues.filter((i) => i.id !== 'permanent-new-issue-row').map((i) => i.id)}
         strategy={verticalListSortingStrategy}
       >
         <div style={{ flex: 1, overflow: 'auto', padding: '16px', display: 'flex', flexDirection: 'column', backgroundColor: '#fff', width: '100%' }}>
@@ -1488,7 +1537,20 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
               // Фильтруем видимые задачи
               const visibleIssues = issues.filter(isIssueVisible);
 
-              return visibleIssues.map((issue, issueIndex, sortedIssues) => {
+              // Проверяем, есть ли сохранённые вопросы
+              const hasSavedIssues = issues.some(issue => !issue.isTemporary);
+
+              // Добавляем постоянную строку для нового вопроса в конец если есть сохранённые вопросы
+              const issuesToRender = hasSavedIssues
+                ? [...visibleIssues, {
+                    id: 'permanent-new-issue-row',
+                    question: permanentRowQuestion,
+                    updates: [],
+                    isTemporary: true,
+                  } as Issue]
+                : visibleIssues;
+
+              return issuesToRender.map((issue, issueIndex, sortedIssues) => {
                 // Проверяем, является ли эта задача родительской
                 const isParent = issues.some(i => i.parent_id === issue.id);
                 const isCollapsed = collapsedParents.has(issue.id);

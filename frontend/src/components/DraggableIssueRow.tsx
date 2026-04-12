@@ -23,6 +23,14 @@ export const DraggableIssueRow: React.FC<DraggableIssueRowProps> = ({
   onMouseLeave,
   onDragListenersChange,
 }) => {
+  // Не применяем drag-and-drop для постоянной строки добавления
+  const isPermanentRow = issueId === 'permanent-new-issue-row';
+
+  const sortableResult = useSortable({
+    id: issueId,
+    disabled: isPermanentRow, // Отключаем сортировку для постоянной строки
+  });
+
   const {
     setNodeRef,
     transform,
@@ -31,17 +39,18 @@ export const DraggableIssueRow: React.FC<DraggableIssueRowProps> = ({
     isOver,
     listeners,
     attributes,
-  } = useSortable({ id: issueId });
+  } = sortableResult;
 
   // Notify parent of drag listeners/attributes so they can apply to code column
   // Only run once on mount to get initial listeners
+  // Не отправляем listeners для постоянной строки
   React.useEffect(() => {
-    if (onDragListenersChange) {
+    if (onDragListenersChange && !isPermanentRow) {
       onDragListenersChange(listeners, attributes);
     }
   }, [issueId]);
 
-  const style = {
+  const style = isPermanentRow ? {} : {
     transform: CSS.Transform.toString(transform),
     transition: transition || 'none',
     opacity: isDragging ? 0.5 : 1,

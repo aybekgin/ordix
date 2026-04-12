@@ -553,10 +553,10 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
             fontWeight: '400',
             color: '#000',
             textAlign: 'center',
-            cursor: 'grab',
+            cursor: issue.id === 'permanent-new-issue-row' ? 'default' : 'grab',
           }}
-          {...(dragListeners[issue.id]?.listeners || {})}
-          {...(dragListeners[issue.id]?.attributes || {})}
+          {...(issue.id !== 'permanent-new-issue-row' ? (dragListeners[issue.id]?.listeners || {}) : {})}
+          {...(issue.id !== 'permanent-new-issue-row' ? (dragListeners[issue.id]?.attributes || {}) : {})}
         >
           {projectCode && issue.number ? `${projectCode}-${issue.number}` : ''}
         </div>
