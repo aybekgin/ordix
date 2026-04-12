@@ -68,6 +68,7 @@ interface IssueTableRowProps {
   onPaste: (e: React.ClipboardEvent<HTMLTextAreaElement>, issueId: string, date: string | null) => void;
   onQuestionChange: (issueId: string, value: string) => void;
   onDeadlineChange: (issueId: string, dateStr: string | null) => void;
+  onParentChange: (issueId: string, parentId: string | null) => Promise<void>; // Handler для изменения иерархии
   onCommentDeadlineChange: (issueId: string, updateId: string, dateStr: string | null) => Promise<void>; // Новый handler для due_date комментариев
   onCommentDeadlineEditingChange: (cellKey: string | null) => void; // Новый handler для управления state редактирования
   onStatusChange: (issueId: string, updateId: string | undefined, statusType: StatusType | null) => Promise<void>;
@@ -93,6 +94,14 @@ interface IssueTableRowProps {
   onMouseLeave: () => void;
   onDragListenersChange: (listeners: any, attributes: any) => void;
   getColumnWidth: (date: string | null) => number | undefined;
+
+  // Hierarchy props
+  hasChildIssues: boolean;
+  isParent: boolean;
+  isCollapsed: boolean;
+  level: number;
+  hierarchyColumnWidth: number;
+  onToggleCollapse: () => void;
 }
 
 /**
@@ -140,6 +149,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
   onPaste,
   onQuestionChange,
   onDeadlineChange,
+  onParentChange,
   onCommentDeadlineChange,
   onCommentDeadlineEditingChange,
   onStatusChange,
@@ -164,6 +174,12 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
   onMouseLeave,
   onDragListenersChange,
   getColumnWidth,
+  hasChildIssues,
+  isParent,
+  isCollapsed,
+  level,
+  hierarchyColumnWidth,
+  onToggleCollapse,
 }) => {
   // Track blur timeout to prevent it from interfering with opening new cells
   const blurTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -314,11 +330,29 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
       onMouseLeave={onMouseLeave}
       onDragListenersChange={onDragListenersChange}
     >
-      {/* Дополнительная ячейка для подзадач */}
-      {issue.parent_id && (
+      {/* Столбец с кнопками +/- для иерархии (показывается только если есть вложенные задачи) */}
+      {hasChildIssues && (() => {
+        // Цвета для разных уровней вложенности
+        const levelColors = [
+          '#1890ff', // Уровень 0 - синий
+          '#52c41a', // Уровень 1 - зелёный
+          '#faad14', // Уровень 2 - оранжевый
+          '#f5222d', // Уровень 3 - красный
+          '#722ed1', // Уровень 4 - фиолетовый
+          '#13c2c2', // Уровень 5 - бирюзовый
+          '#eb2f96', // Уровень 6 - розовый
+        ];
+
+        const getColorForLevel = (lvl: number) => {
+          return levelColors[lvl % levelColors.length];
+        };
+
+        const currentColor = getColorForLevel(level);
+
+        return (
         <div
           style={{
-            width: '30px',
+            width: `${hierarchyColumnWidth}px`,
             borderRight: '1px solid #d9d9d9',
             borderLeft: 'none',
             borderTop: 'none',
@@ -328,9 +362,85 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
             position: 'sticky',
             left: 0,
             zIndex: 9,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'flex-start',
+            padding: '4px',
           }}
-        />
-      )}
+        >
+          {/* Отрисовка вертикальных линий для показа иерархии */}
+          {Array.from({ length: level }).map((_, idx) => (
+            <div
+              key={idx}
+              style={{
+                position: 'absolute',
+                left: `${8 + idx * 16}px`,
+                top: 0,
+                bottom: 0,
+                width: '2px',
+                backgroundColor: getColorForLevel(idx),
+              }}
+            />
+          ))}
+
+          {/* Горизонтальная линия к кнопке */}
+          {level > 0 && (
+            <div
+              style={{
+                position: 'absolute',
+                left: `${8 + (level - 1) * 16}px`,
+                top: '50%',
+                width: `${16}px`,
+                height: '2px',
+                backgroundColor: getColorForLevel(level - 1),
+              }}
+            />
+          )}
+
+          {/* Отступ для кнопки */}
+          <div style={{ width: `${level * 16}px` }} />
+
+          {isParent ? (
+            <Button
+              type="text"
+              size="small"
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleCollapse();
+              }}
+              style={{
+                padding: '0',
+                minWidth: '16px',
+                height: '16px',
+                fontSize: '10px',
+                fontWeight: 'bold',
+                lineHeight: '1',
+                border: `2px solid ${currentColor}`,
+                borderRadius: '2px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: currentColor,
+                backgroundColor: '#fff',
+              }}
+            >
+              {isCollapsed ? '+' : '−'}
+            </Button>
+          ) : level > 0 ? (
+            // Для дочерних задач без детей показываем маленький маркер
+            <div
+              style={{
+                width: '6px',
+                height: '6px',
+                borderRadius: '50%',
+                backgroundColor: currentColor,
+                marginLeft: '5px',
+              }}
+            />
+          ) : null}
+        </div>
+        );
+      })()}
 
       {/* Столбец с кодом задачи */}
       {!hiddenColumns.has('code') && (
@@ -347,7 +457,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
             flexShrink: 0,
             backgroundColor: '#fff',
             position: 'sticky',
-            left: issue.parent_id ? '30px' : 0,
+            left: hasChildIssues ? `${hierarchyColumnWidth}px` : 0,
             zIndex: 9,
             fontSize: '16px',
             fontWeight: '400',
@@ -368,7 +478,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
           ...(hiddenColumns.has('last') && hiddenColumns.has('today')
             ? { flex: 1, minWidth: 0 }
             : {
-                width: issue.parent_id ? `${questionColumnWidth - 30}px` : `${questionColumnWidth}px`,
+                width: `${questionColumnWidth}px`,
                 flexShrink: 0,
               }
           ),
@@ -379,11 +489,11 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
           padding: '8px',
           backgroundColor: '#fff',
           cursor: 'text',
-          borderLeft: !issue.parent_id ? 'none' : 'none',
+          borderLeft: 'none',
           position: 'sticky',
           left: hiddenColumns.has('code')
-            ? (issue.parent_id ? '30px' : 0)
-            : (issue.parent_id ? `${codeColumnWidth + 30}px` : `${codeColumnWidth}px`),
+            ? (hasChildIssues ? `${hierarchyColumnWidth}px` : 0)
+            : (hasChildIssues ? `${codeColumnWidth + hierarchyColumnWidth}px` : `${codeColumnWidth}px`),
           zIndex: editingIssueResponsibleId === issue.id || questionActionsMenuIssueId === issue.id ? 1000 : 9,
         }}
         onClick={(e) => {
@@ -425,22 +535,84 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                 onPaste(e, issue.id, null);
               }}
               onKeyDown={async (e) => {
+                // Ctrl+Enter, Cmd+Enter, Alt+Enter, Option+Enter - сохранить и blur
+                if (e.key === 'Enter' && (e.ctrlKey || e.metaKey || e.altKey)) {
+                  e.preventDefault();
+                  e.currentTarget.blur();
+                  return;
+                }
+
                 if (e.key === 'Escape') {
                   e.currentTarget.blur();
                 }
                 if (e.key === 'Tab') {
                   e.preventDefault();
-                  // Найти задачу, которая стоит выше
+
+                  // Вычисляем текущий уровень задачи
+                  const getCurrentLevel = (task: any): number => {
+                    let lvl = 0;
+                    let currentTask = task;
+                    while (currentTask.parent_id) {
+                      lvl++;
+                      currentTask = sortedIssues.find(i => i.id === currentTask.parent_id) || currentTask;
+                      if (lvl > 10) break;
+                    }
+                    return lvl;
+                  };
+
+                  const currentLevel = getCurrentLevel(issue);
                   const currentIndex = sortedIssues.findIndex(i => i.id === issue.id);
-                  if (currentIndex > 0) {
-                    const previousIssue = sortedIssues[currentIndex - 1];
-                    // Установить parentId как id предыдущей задачи
-                    try {
-                      await issueAPI.update(issue.id, { parent_id: previousIssue.id });
-                      message.success('Задача стала подзадачей');
-                    } catch (error) {
-                      console.error('Failed to update parent_id:', error);
-                      message.error('Не удалось обновить иерархию задачи');
+
+                  if (e.shiftKey) {
+                    // Shift+Tab: снимаем дочерность (поднимаем на уровень выше)
+                    if (currentLevel === 0) {
+                      // Уже на корневом уровне, ничего не делаем
+                      message.info('Задача уже на корневом уровне');
+                      return;
+                    }
+
+                    // Находим родителя текущей задачи
+                    const parent = sortedIssues.find(i => i.id === issue.parent_id);
+                    if (parent) {
+                      // Берём parent_id родителя и становимся его "сестрой"
+                      await onParentChange(issue.id, parent.parent_id || null);
+                    }
+                  } else {
+                    // Tab: увеличиваем уровень вложенности
+                    // Для задач уровня 0: ищем ближайшую задачу уровня 0 выше и становимся её дочерней (уровень 1)
+                    // Для задач уровня 1+: ищем ближайшую задачу того же уровня выше и становимся её дочерней (берём её id)
+
+                    let targetParentId = null;
+                    let foundSameLevelTask = false;
+
+                    // Идём вверх от текущей позиции
+                    for (let i = currentIndex - 1; i >= 0; i--) {
+                      const candidateIssue = sortedIssues[i];
+                      const candidateLevel = getCurrentLevel(candidateIssue);
+
+                      if (currentLevel === 0) {
+                        // Для корневых задач: ищем другую корневую задачу и становимся её дочерней
+                        if (candidateLevel === 0) {
+                          targetParentId = candidateIssue.id;
+                          foundSameLevelTask = true;
+                          break;
+                        }
+                      } else {
+                        // Для задач с уровнем > 0: ищем задачу того же уровня и берём её id
+                        if (candidateLevel === currentLevel) {
+                          targetParentId = candidateIssue.id;
+                          foundSameLevelTask = true;
+                          break;
+                        }
+                      }
+                    }
+
+                    // Применяем изменения только если нашли подходящую задачу
+                    if (foundSameLevelTask) {
+                      await onParentChange(issue.id, targetParentId);
+                    } else {
+                      // Не нашли задачу того же уровня - ничего не делаем
+                      message.info('Нет подходящей задачи выше для изменения уровня');
                     }
                   }
                 }
@@ -832,6 +1004,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                 : { flex: 1, minWidth: 0 }
               ),
               borderRight: isLastColumn ? 'none' : '1px solid #d9d9d9',
+              borderTop: issue.parent_id ? '1px solid #d9d9d9' : 'none',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'flex-start',

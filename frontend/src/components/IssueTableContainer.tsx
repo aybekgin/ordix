@@ -173,6 +173,9 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
   const [issueResponsibleSearchResults, setIssueResponsibleSearchResults] = useState<any[]>([]);
   const [selectedIssueResponsibleIndex, setSelectedIssueResponsibleIndex] = useState(0);
 
+  // Состояние для отслеживания свернутых родительских задач
+  const [collapsedParents, setCollapsedParents] = useState<Set<string>>(new Set());
+
   // State for comment deadline editing
   const [editingCommentDeadlineCellKey, setEditingCommentDeadlineCellKey] = useState<string | null>(null);
 
@@ -1187,8 +1190,63 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
                 onMouseEnter={() => setHoverTableHeaderCompat(true)}
                 onMouseLeave={() => setHoverTableHeaderCompat(false)}
               >
+                {/* Пустая колонка для столбца с кнопками +/- (показывается только если есть вложенные задачи) */}
+                {(() => {
+                  const hasChildIssues = issues.some(issue => issue.parent_id);
+                  if (!hasChildIssues) return null;
+
+                  const getIssueLevel = (issue: Issue): number => {
+                    let level = 0;
+                    let currentIssue = issue;
+                    while (currentIssue.parent_id) {
+                      level++;
+                      currentIssue = issues.find(i => i.id === currentIssue.parent_id) || currentIssue;
+                      if (level > 10) break;
+                    }
+                    return level;
+                  };
+
+                  const maxLevel = Math.max(0, ...issues.map(getIssueLevel));
+                  const hierarchyColumnWidth = 30 + maxLevel * 16;
+
+                  return (
+                    <div
+                      style={{
+                        width: `${hierarchyColumnWidth}px`,
+                        height: '70px',
+                        borderRight: '1px solid #d9d9d9',
+                        borderBottom: '1px solid #d9d9d9',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        backgroundColor: '#f0f2f5',
+                        flexShrink: 0,
+                        position: 'sticky',
+                        left: 0,
+                        zIndex: 11,
+                        borderTopLeftRadius: '8px',
+                      }}
+                    />
+                  );
+                })()}
+
                 {/* Колонка с кодом задачи */}
-                {!hiddenColumns.has('code') && (
+                {!hiddenColumns.has('code') && (() => {
+                  const hasChildIssues = issues.some(issue => issue.parent_id);
+                  const getIssueLevel = (issue: Issue): number => {
+                    let level = 0;
+                    let currentIssue = issue;
+                    while (currentIssue.parent_id) {
+                      level++;
+                      currentIssue = issues.find(i => i.id === currentIssue.parent_id) || currentIssue;
+                      if (level > 10) break;
+                    }
+                    return level;
+                  };
+                  const maxLevel = hasChildIssues ? Math.max(0, ...issues.map(getIssueLevel)) : 0;
+                  const hierarchyColumnWidth = hasChildIssues ? 30 + maxLevel * 16 : 0;
+
+                  return (
                   <div
                     style={{
                       width: `${codeColumnWidth}px`,
@@ -1203,17 +1261,34 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
                       flexShrink: 0,
                       padding: '8px',
                       position: 'sticky',
-                      left: 0,
+                      left: hierarchyColumnWidth,
                       zIndex: 11,
                       fontSize: '12px',
-                      borderTopLeftRadius: '8px',
+                      borderTopLeftRadius: hasChildIssues ? '0' : '8px',
                     }}
                   >
                     <span>№</span>
                   </div>
-                )}
+                  );
+                })()}
 
                 {/* Колонка "Вопрос" */}
+                {(() => {
+                  const hasChildIssues = issues.some(issue => issue.parent_id);
+                  const getIssueLevel = (issue: Issue): number => {
+                    let level = 0;
+                    let currentIssue = issue;
+                    while (currentIssue.parent_id) {
+                      level++;
+                      currentIssue = issues.find(i => i.id === currentIssue.parent_id) || currentIssue;
+                      if (level > 10) break;
+                    }
+                    return level;
+                  };
+                  const maxLevel = hasChildIssues ? Math.max(0, ...issues.map(getIssueLevel)) : 0;
+                  const hierarchyColumnWidth = hasChildIssues ? 30 + maxLevel * 16 : 0;
+
+                  return (
                 <div
                   style={{
                     ...(hiddenColumns.has('last') && hiddenColumns.has('today')
@@ -1230,9 +1305,11 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
                     backgroundColor: '#f0f2f5',
                     padding: '8px',
                     position: 'sticky',
-                    left: hiddenColumns.has('code') ? 0 : `${codeColumnWidth}px`,
+                    left: hiddenColumns.has('code')
+                      ? hierarchyColumnWidth
+                      : (codeColumnWidth + hierarchyColumnWidth),
                     zIndex: 11,
-                    borderTopLeftRadius: hiddenColumns.has('code') ? '8px' : '0px',
+                    borderTopLeftRadius: (hiddenColumns.has('code') && !hasChildIssues) ? '8px' : '0px',
                   }}
                 >
                   <span>Вопрос {projectName && `${projectName}`}</span>
@@ -1240,6 +1317,8 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
                     {projectId && <ColumnVisibilityMenu projectId={projectId} columns={projectColumns} hiddenColumns={hiddenColumns} onToggleVisibility={handleToggleColumnVisibility} />}
                   </div>
                 </div>
+                  );
+                })()}
 
                 {/* Заголовки дат */}
                 {columnHeaders.slice(1).map((header, index, visibleHeaders) => {
@@ -1350,7 +1429,61 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
             </div>
 
             {/* Строки с данными */}
-            {[...issues].map((issue, issueIndex, sortedIssues) => (
+            {(() => {
+              // Функция для переключения сворачивания/разворачивания
+              const toggleCollapse = (parentId: string) => {
+                setCollapsedParents(prev => {
+                  const newSet = new Set(prev);
+                  if (newSet.has(parentId)) {
+                    newSet.delete(parentId);
+                  } else {
+                    newSet.add(parentId);
+                  }
+                  return newSet;
+                });
+              };
+
+              // Функция для вычисления уровня вложенности задачи
+              const getIssueLevel = (issue: Issue): number => {
+                let level = 0;
+                let currentIssue = issue;
+                while (currentIssue.parent_id) {
+                  level++;
+                  currentIssue = issues.find(i => i.id === currentIssue.parent_id) || currentIssue;
+                  if (level > 10) break; // Защита от бесконечного цикла
+                }
+                return level;
+              };
+
+              // Проверяем есть ли в проекте задачи с вложениями
+              const hasChildIssues = issues.some(issue => issue.parent_id);
+
+              // Вычисляем максимальный уровень вложенности для определения ширины столбца
+              const maxLevel = Math.max(0, ...issues.map(getIssueLevel));
+              const hierarchyColumnWidth = hasChildIssues ? 30 + maxLevel * 16 : 0;
+
+              // Рекурсивная функция для проверки, виден ли issue (учитывает всех родителей)
+              const isIssueVisible = (issue: Issue): boolean => {
+                if (!issue.parent_id) return true; // Корневые задачи всегда видны
+
+                const parent = issues.find(i => i.id === issue.parent_id);
+                if (!parent) return true; // Если родитель не найден, показываем
+
+                if (collapsedParents.has(issue.parent_id)) return false; // Родитель свернут
+
+                return isIssueVisible(parent); // Проверяем видимость родителя
+              };
+
+              // Фильтруем видимые задачи
+              const visibleIssues = issues.filter(isIssueVisible);
+
+              return visibleIssues.map((issue, issueIndex, sortedIssues) => {
+                // Проверяем, является ли эта задача родительской
+                const isParent = issues.some(i => i.parent_id === issue.id);
+                const isCollapsed = collapsedParents.has(issue.id);
+                const level = getIssueLevel(issue);
+
+                return (
               <IssueTableRow
                 key={issue.id}
                 issue={issue}
@@ -1407,6 +1540,26 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
                     message.error('Ошибка при обновлении срока');
                   } finally {
                     setEditingDeadlineIdCompat(null);
+                  }
+                }}
+                onParentChange={async (issueId, parentId) => {
+                  try {
+                    // Update on backend
+                    await issueAPI.update(issueId, { parent_id: parentId });
+                    // Update local state
+                    setIssues((prevIssues) =>
+                      prevIssues.map((issue) =>
+                        issue.id === issueId ? { ...issue, parent_id: parentId } : issue
+                      )
+                    );
+                    if (parentId) {
+                      message.success('Задача стала дочерней');
+                    } else {
+                      message.success('Задача стала корневой');
+                    }
+                  } catch (error) {
+                    console.error('Failed to update parent_id:', error);
+                    message.error('Не удалось обновить иерархию задачи');
                   }
                 }}
                 onCommentDeadlineChange={async (issueId, updateId, dateStr) => {
@@ -1521,8 +1674,18 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
                 onMouseLeave={() => setHoverTableHeaderCompat(false)}
                 onDragListenersChange={(listeners, attributes) => setDragListener(issue.id, listeners, attributes)}
                 getColumnWidth={getColumnWidth}
+
+                // Hierarchy props
+                hasChildIssues={hasChildIssues}
+                isParent={isParent}
+                isCollapsed={isCollapsed}
+                level={level}
+                hierarchyColumnWidth={hierarchyColumnWidth}
+                onToggleCollapse={() => toggleCollapse(issue.id)}
               />
-            ))}
+                );
+              });
+            })()}
 
           </div>
 
