@@ -1,12 +1,16 @@
 import 'reflect-metadata';
+import './types'; // Load type augmentations
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import { initializeDatabase } from './config/database';
 import usersRouter from './routes/users';
 import authRouter from './routes/auth';
+import adminRouter from './routes/admin';
+import companiesRouter from './routes/companies';
 import projectsRouter from './routes/projects';
 import projectColumnsRouter from './routes/projectColumns';
+import projectMembersRouter from './routes/projectMembers';
 import issuesRouter from './routes/issues';
 import issueResponsiblesRouter from './routes/issueResponsibles';
 import taskStatusRouter from './routes/taskStatus';
@@ -27,9 +31,12 @@ app.get('/api/health', (req, res) => {
 });
 
 app.use('/api/auth', authRouter);
+app.use('/api/admin', adminRouter);
 app.use('/api/users', usersRouter);
+app.use('/api/companies', companiesRouter);
 app.use('/api/projects', projectsRouter);
 app.use('/api/projects', projectColumnsRouter);
+app.use('/api/projects/:projectId/members', projectMembersRouter);
 app.use('/api/issues', issuesRouter);
 app.use('/api/issues', issueResponsiblesRouter);
 app.use('/api/task-status', taskStatusRouter);

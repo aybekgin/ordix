@@ -13,6 +13,7 @@ import { Project } from './Project';
 export enum IssueLinkType {
   ORIGIN = 'ORIGIN',
   ESCALATED = 'ESCALATED',
+  SHARED = 'SHARED',
 }
 
 @Entity('issue_projects')

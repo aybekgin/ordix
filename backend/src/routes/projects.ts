@@ -1,21 +1,81 @@
 import { Router, Request, Response } from 'express';
 import { ProjectService } from '../services/projectService';
 import { CreateProjectDTO, UpdateProjectDTO } from '../dtos/ProjectDTO';
+import { authMiddleware } from '../middleware/authMiddleware';
+import { requireProjectAccess, requireProjectEdit } from '../middleware/projectMiddleware';
 
 const router = Router();
 const projectService = new ProjectService();
 
+// All routes require authentication
+router.use(authMiddleware);
+
 /**
  * POST /api/projects
  * Создать новый проект
+ * Requires: User must be MEMBER or higher in the company (OWNER, ADMIN, MEMBER)
  */
 router.post('/', async (req: Request, res: Response) => {
   try {
-    const { name, code, manager_id, description, parent_id } = req.body;
+    const { name, code, manager_id, description, parent_id, company_id } = req.body;
 
     if (!name || !manager_id) {
       res.status(400).json({
         error: 'Name and manager_id are required',
+      });
+      return;
+    }
+
+    // company_id required only for root projects (no parent_id)
+    if (!parent_id && !company_id) {
+      res.status(400).json({
+        error: 'company_id is required for root projects',
+      });
+      return;
+    }
+
+    if (!req.userId) {
+      res.status(401).json({ error: 'User not authenticated' });
+      return;
+    }
+
+    // Determine company_id to check permissions
+    let effectiveCompanyId = company_id;
+    if (parent_id) {
+      // For child projects, get company_id from parent
+      const { Project } = await import('../entities/Project');
+      const { AppDataSource } = await import('../config/database');
+      const projectRepo = AppDataSource.getRepository(Project);
+      const parent = await projectRepo.findOne({ where: { id: parent_id } });
+      if (!parent) {
+        res.status(400).json({ error: 'Parent project not found' });
+        return;
+      }
+      effectiveCompanyId = parent.company_id;
+    }
+
+    // Check if user has CREATE_PROJECT permission in company
+    // OWNER, ADMIN, MEMBER can create projects. VIEWER cannot.
+    const { AppDataSource } = await import('../config/database');
+    const { CompanyUser, CompanyRole } = await import('../entities/CompanyUser');
+    const companyUserRepo = AppDataSource.getRepository(CompanyUser);
+
+    const companyUser = await companyUserRepo.findOne({
+      where: {
+        company_id: effectiveCompanyId,
+        user_id: req.userId,
+      },
+    });
+
+    if (!companyUser) {
+      res.status(403).json({ error: 'Access denied. You are not a member of this company.' });
+      return;
+    }
+
+    // VIEWER cannot create projects
+    if (companyUser.role === CompanyRole.VIEWER) {
+      res.status(403).json({
+        error: 'Access denied. VIEWER role cannot create projects. Required role: MEMBER or higher.'
       });
       return;
     }
@@ -25,7 +85,8 @@ router.post('/', async (req: Request, res: Response) => {
       code: code || undefined,
       manager_id,
       description: description || null,
-      parent_id: parent_id || null
+      parent_id: parent_id || null,
+      company_id: company_id || undefined
     };
     const project = await projectService.createProject(dto);
 
@@ -53,9 +114,9 @@ router.get('/', async (req: Request, res: Response) => {
 
 /**
  * GET /api/projects/:id
- * Получить проект по ID
+ * Получить проект по ID - требует доступ к проекту
  */
-router.get('/:id', async (req: Request, res: Response) => {
+router.get('/:id', requireProjectAccess, async (req: Request, res: Response) => {
   try {
     const { id } = req.params as any;
     const project = await projectService.getProjectById(id);
@@ -87,9 +148,9 @@ router.get('/manager/:managerId', async (req: Request, res: Response) => {
 
 /**
  * PUT /api/projects/:id
- * Обновить проект
+ * Обновить проект - требует EDIT права
  */
-router.put('/:id', async (req: Request, res: Response) => {
+router.put('/:id', requireProjectAccess, requireProjectEdit, async (req: Request, res: Response) => {
   try {
     const { id } = req.params as any;
     const dto: UpdateProjectDTO = req.body;
@@ -112,9 +173,9 @@ router.put('/:id', async (req: Request, res: Response) => {
 
 /**
  * DELETE /api/projects/:id
- * Удалить проект
+ * Удалить проект - требует EDIT права
  */
-router.delete('/:id', async (req: Request, res: Response) => {
+router.delete('/:id', requireProjectAccess, requireProjectEdit, async (req: Request, res: Response) => {
   try {
     const { id } = req.params as any;
     const success = await projectService.deleteProject(id);
@@ -131,12 +192,19 @@ router.delete('/:id', async (req: Request, res: Response) => {
 });
 
 /**
- * GET /api/projects/tree
- * Получить полное дерево проектов
+ * GET /api/projects/tree/all?companyIds=id1,id2,id3
+ * Получить полное дерево проектов с опциональной фильтрацией по компаниям
  */
 router.get('/tree/all', async (req: Request, res: Response) => {
   try {
-    const projects = await projectService.getProjectTree();
+    const { companyIds } = req.query;
+    let companyIdArray: string[] | undefined;
+
+    if (companyIds && typeof companyIds === 'string') {
+      companyIdArray = companyIds.split(',').filter(id => id.trim());
+    }
+
+    const projects = await projectService.getProjectTree(companyIdArray);
     res.json(projects);
   } catch (error: any) {
     res.status(500).json({ error: error.message || 'Failed to fetch project tree' });

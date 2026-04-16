@@ -14,7 +14,7 @@ export default function LoginPage() {
     try {
       await login(values);
       message.success('Login successful');
-      navigate('/dashboard');
+      navigate('/'); // Redirect to home page or projects
     } catch (error: any) {
       message.error(error.response?.data?.error || 'Login failed');
     } finally {

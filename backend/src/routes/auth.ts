@@ -1,19 +1,16 @@
+/// <reference path="../types/express.d.ts" />
 import { Router, Request, Response } from 'express';
 import { AuthService } from '../services/authService';
-import { RegisterDTO, LoginDTO, AuthResponseDTO } from '../dtos/AuthDTO';
-import { v4 as uuidv4 } from 'uuid';
+import { RegisterDTO, LoginDTO } from '../dtos/AuthDTO';
+import { authMiddleware } from '../middleware/authMiddleware';
 
 const router = Router();
 const authService = new AuthService();
 
-// Простая функция для генерации token
-function generateToken(): string {
-  return uuidv4();
-}
-
 /**
  * POST /api/auth/register
  * Регистрация нового пользователя
+ * Note: Registration doesn't return tokens - user must login after
  */
 router.post('/register', async (req: Request, res: Response) => {
   try {
@@ -35,12 +32,10 @@ router.post('/register', async (req: Request, res: Response) => {
     };
 
     const user = await authService.register(registerDTO);
-    const token = generateToken();
 
     res.status(201).json({
-      message: 'User registered successfully',
+      message: 'User registered successfully. Please login to get access tokens.',
       user,
-      token,
     });
   } catch (error: any) {
     res.status(400).json({ error: error.message || 'Registration failed' });
@@ -49,7 +44,7 @@ router.post('/register', async (req: Request, res: Response) => {
 
 /**
  * POST /api/auth/login
- * Логин пользователя
+ * Логин пользователя - возвращает JWT токены
  */
 router.post('/login', async (req: Request, res: Response) => {
   try {
@@ -68,13 +63,13 @@ router.post('/login', async (req: Request, res: Response) => {
       password,
     };
 
-    const user = await authService.login(loginDTO);
-    const token = generateToken();
+    const result = await authService.login(loginDTO);
 
     res.status(200).json({
       message: 'Login successful',
-      user,
-      token,
+      user: result.user,
+      accessToken: result.accessToken,
+      refreshToken: result.refreshToken,
     });
   } catch (error: any) {
     res.status(401).json({ error: error.message || 'Login failed' });
@@ -82,27 +77,109 @@ router.post('/login', async (req: Request, res: Response) => {
 });
 
 /**
- * POST /api/auth/change-password
- * Изменить пароль
+ * POST /api/auth/refresh
+ * Обновить access token используя refresh token
  */
-router.post('/change-password', async (req: Request, res: Response) => {
+router.post('/refresh', async (req: Request, res: Response) => {
   try {
-    const { userId, oldPassword, newPassword } = req.body;
+    const { refreshToken } = req.body;
 
-    // Валидация
-    if (!userId || !oldPassword || !newPassword) {
+    if (!refreshToken) {
       res.status(400).json({
-        error: 'UserId, oldPassword and newPassword are required',
+        error: 'Refresh token is required',
       });
       return;
     }
 
-    await authService.updatePassword(userId, oldPassword, newPassword);
+    const tokens = await authService.refreshAccessToken(refreshToken);
+
+    res.status(200).json({
+      message: 'Token refreshed successfully',
+      accessToken: tokens.accessToken,
+      refreshToken: tokens.refreshToken,
+    });
+  } catch (error: any) {
+    res.status(401).json({ error: error.message || 'Token refresh failed' });
+  }
+});
+
+/**
+ * POST /api/auth/logout
+ * Выйти из системы - отозвать refresh token
+ */
+router.post('/logout', async (req: Request, res: Response) => {
+  try {
+    const { refreshToken } = req.body;
+
+    if (!refreshToken) {
+      res.status(400).json({
+        error: 'Refresh token is required',
+      });
+      return;
+    }
+
+    await authService.logout(refreshToken);
+
+    res.status(200).json({
+      message: 'Logout successful',
+    });
+  } catch (error: any) {
+    res.status(400).json({ error: error.message || 'Logout failed' });
+  }
+});
+
+/**
+ * POST /api/auth/change-password
+ * Изменить пароль - требует аутентификации
+ */
+router.post('/change-password', authMiddleware, async (req: Request, res: Response) => {
+  try {
+    const { oldPassword, newPassword } = req.body;
+
+    // Валидация
+    if (!oldPassword || !newPassword) {
+      res.status(400).json({
+        error: 'oldPassword and newPassword are required',
+      });
+      return;
+    }
+
+    // userId берется из JWT токена через authMiddleware
+    if (!req.userId) {
+      res.status(401).json({ error: 'User not authenticated' });
+      return;
+    }
+
+    await authService.updatePassword(req.userId, oldPassword, newPassword);
     res.status(200).json({
       message: 'Password changed successfully',
     });
   } catch (error: any) {
     res.status(400).json({ error: error.message || 'Failed to change password' });
+  }
+});
+
+/**
+ * GET /api/auth/me
+ * Получить информацию о текущем пользователе
+ */
+router.get('/me', authMiddleware, async (req: Request, res: Response) => {
+  try {
+    if (!req.userId) {
+      res.status(401).json({ error: 'User not authenticated' });
+      return;
+    }
+
+    const user = await authService.getUserById(req.userId);
+
+    if (!user) {
+      res.status(404).json({ error: 'User not found' });
+      return;
+    }
+
+    res.status(200).json(user);
+  } catch (error: any) {
+    res.status(500).json({ error: error.message || 'Failed to get user info' });
   }
 });
 

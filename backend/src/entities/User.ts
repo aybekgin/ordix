@@ -4,7 +4,10 @@ import {
   Column,
   CreateDateColumn,
   UpdateDateColumn,
+  ManyToOne,
+  JoinColumn,
 } from 'typeorm';
+import { Company } from './Company';
 
 @Entity('users')
 export class User {
@@ -22,6 +25,13 @@ export class User {
 
   @Column({ type: 'varchar', length: 255 })
   password!: string;
+
+  @Column({ type: 'uuid', nullable: true })
+  primary_company_id!: string | null;
+
+  @ManyToOne(() => Company, { nullable: true })
+  @JoinColumn({ name: 'primary_company_id' })
+  primaryCompany!: Company | null;
 
   @CreateDateColumn()
   created_at!: Date;

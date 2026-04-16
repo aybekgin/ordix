@@ -1,13 +1,18 @@
 import { useState, useEffect } from 'react';
 import { Table, Button, Modal, Form, Input, Select, Space, message, Popconfirm, Spin, TreeSelect, Tooltip } from 'antd';
-import { PlusOutlined, EditOutlined, DeleteOutlined } from '@ant-design/icons';
+import { PlusOutlined, EditOutlined, DeleteOutlined, TeamOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
-import { projectAPI, userAPI } from '../services/api';
-import { Project } from '../types';
+import { projectAPI, userAPI, companyAPI } from '../services/api';
+import { Project, Company } from '../types';
 
 interface User {
   id: string;
   name: string;
+}
+
+interface CompanyWithRole {
+  company: Company;
+  role: string;
 }
 
 interface TableProject extends Project {
@@ -19,6 +24,8 @@ export default function ProjectsPage() {
   const navigate = useNavigate();
   const [projects, setProjects] = useState<TableProject[]>([]);
   const [users, setUsers] = useState<User[]>([]);
+  const [companies, setCompanies] = useState<CompanyWithRole[]>([]);
+  const [selectedCompanyIds, setSelectedCompanyIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingProject, setEditingProject] = useState<Project | null>(null);
@@ -26,14 +33,18 @@ export default function ProjectsPage() {
   const [form] = Form.useForm();
 
   useEffect(() => {
-    fetchProjects();
+    fetchCompanies();
     fetchUsers();
   }, []);
+
+  useEffect(() => {
+    fetchProjects();
+  }, [selectedCompanyIds]);
 
   const fetchProjects = async () => {
     setLoading(true);
     try {
-      const response = await projectAPI.getTree();
+      const response = await projectAPI.getTree(selectedCompanyIds.length > 0 ? selectedCompanyIds : undefined);
       const flatProjects = response.data as Project[];
       const treeProjects = buildTableTree(flatProjects);
       setProjects(treeProjects);
@@ -45,6 +56,17 @@ export default function ProjectsPage() {
       setProjects([]);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchCompanies = async () => {
+    try {
+      const response = await companyAPI.getAll();
+      setCompanies(response.data);
+      // Select all companies by default
+      setSelectedCompanyIds(response.data.map((c: CompanyWithRole) => c.company.id));
+    } catch (error) {
+      message.error('Failed to fetch companies');
     }
   };
 
@@ -106,6 +128,7 @@ export default function ProjectsPage() {
         description: project.description || undefined,
         manager_id: project.manager_id,
         parent_id: project.parent_id || undefined,
+        company_id: project.company_id || undefined,
       });
     } else {
       setEditingProject(null);
@@ -113,6 +136,16 @@ export default function ProjectsPage() {
     }
     setIsModalOpen(true);
   };
+
+  // Get parent project's company_id for displaying in form
+  const getParentProject = (parentId: string | undefined) => {
+    if (!parentId) return null;
+    const allProjects = flattenProjects(projects);
+    return allProjects.find((p) => p.id === parentId);
+  };
+
+  const selectedParentId = Form.useWatch('parent_id', form);
+  const parentProject = getParentProject(selectedParentId);
 
   const handleSubmit = async (values: any) => {
     try {
@@ -193,6 +226,11 @@ export default function ProjectsPage() {
     return keys;
   };
 
+  const getCompanyName = (companyId: string | null | undefined) => {
+    if (!companyId) return '-';
+    return companies.find((c) => c.company.id === companyId)?.company.name || 'Unknown';
+  };
+
   const columns = [
     {
       title: 'Name',
@@ -215,6 +253,12 @@ export default function ProjectsPage() {
           {text}
         </span>
       ),
+    },
+    {
+      title: 'Company',
+      key: 'company',
+      width: 150,
+      render: (_: any, record: TableProject) => getCompanyName(record.company_id),
     },
     {
       title: 'Description',
@@ -241,9 +285,15 @@ export default function ProjectsPage() {
     {
       title: 'Actions',
       key: 'actions',
-      width: 100,
+      width: 150,
       render: (_: any, record: TableProject) => (
         <Space size="small">
+          <Button
+            shape="circle"
+            icon={<TeamOutlined />}
+            onClick={() => navigate(`/projects/${record.id}/members`)}
+            title="Members"
+          />
           <Button
             type="primary"
             shape="circle"
@@ -268,10 +318,25 @@ export default function ProjectsPage() {
   return (
     <div style={{ width: '100%', display: 'flex', flexDirection: 'column', height: '100%', padding: '24px' }}>
       {/* Header */}
-      <div style={{ marginBottom: '24px' }}>
+      <div style={{ marginBottom: '24px', display: 'flex', gap: '16px', alignItems: 'center' }}>
         <Button type="primary" icon={<PlusOutlined />} onClick={() => showModal()}>
           Add Project
         </Button>
+        <Select
+          mode="multiple"
+          placeholder="Filter by companies"
+          style={{ minWidth: 300, flex: 1 }}
+          value={selectedCompanyIds}
+          onChange={setSelectedCompanyIds}
+          allowClear
+          maxTagCount="responsive"
+        >
+          {companies.map((c) => (
+            <Select.Option key={c.company.id} value={c.company.id}>
+              {c.company.name}
+            </Select.Option>
+          ))}
+        </Select>
       </div>
 
       {/* Table with tree structure */}
@@ -357,6 +422,29 @@ export default function ProjectsPage() {
               treeDefaultExpandAll
             />
           </Form.Item>
+
+          {parentProject ? (
+            <Form.Item label="Company (inherited from parent)">
+              <Input
+                value={companies.find((c) => c.company.id === parentProject.company_id)?.company.name || 'Unknown'}
+                disabled
+              />
+            </Form.Item>
+          ) : (
+            <Form.Item
+              label="Company"
+              name="company_id"
+              rules={[{ required: !editingProject?.parent_id, message: 'Please select company' }]}
+            >
+              <Select placeholder="Select company">
+                {companies.map((c) => (
+                  <Select.Option key={c.company.id} value={c.company.id}>
+                    {c.company.name}
+                  </Select.Option>
+                ))}
+              </Select>
+            </Form.Item>
+          )}
         </Form>
       </Modal>
     </div>

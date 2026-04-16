@@ -1,15 +1,21 @@
 import { Router, Request, Response } from 'express';
 import { IssueService } from '../services/issueService';
 import { CreateIssueDTO, UpdateIssueDTO } from '../dtos/IssueDTO';
+import { authMiddleware } from '../middleware/authMiddleware';
+import { canCreateIssue, canAccessIssue, canEditIssue } from '../middleware/issueMiddleware';
 
 const router = Router();
 const issueService = new IssueService();
 
+// All routes require authentication
+router.use(authMiddleware);
+
 /**
  * POST /api/issues
  * Создать новый issue
+ * Requires: OWNER, EDITOR, or CONTRIBUTOR permission in the project
  */
-router.post('/', async (req: Request, res: Response) => {
+router.post('/', canCreateIssue, async (req: Request, res: Response) => {
   try {
     const { project_id, name, due_date, assignee_id, parent_id, insert_after_id, insert_before_id } = req.body;
 
@@ -57,8 +63,9 @@ router.get('/', async (req: Request, res: Response) => {
 /**
  * GET /api/issues/:id
  * Получить issue по ID
+ * Requires: Access to at least one of the issue's projects
  */
-router.get('/:id', async (req: Request, res: Response) => {
+router.get('/:id', canAccessIssue, async (req: Request, res: Response) => {
   try {
     const { id } = req.params as any;
     const issue = await issueService.getIssueById(id);
@@ -153,8 +160,9 @@ router.get('/assignee/:assigneeId', async (req: Request, res: Response) => {
 /**
  * PUT /api/issues/:id
  * Обновить issue
+ * Requires: OWNER or EDITOR permission in at least one of the issue's projects
  */
-router.put('/:id', async (req: Request, res: Response) => {
+router.put('/:id', canEditIssue, async (req: Request, res: Response) => {
   try {
     const { id } = req.params as any;
     const dto: UpdateIssueDTO = req.body;
@@ -222,8 +230,9 @@ router.patch('/:projectId/:issueId/order', async (req: Request, res: Response) =
 /**
  * DELETE /api/issues/:id
  * Удалить issue
+ * Requires: OWNER or EDITOR permission in at least one of the issue's projects
  */
-router.delete('/:id', async (req: Request, res: Response) => {
+router.delete('/:id', canEditIssue, async (req: Request, res: Response) => {
   try {
     const { id } = req.params as any;
     const success = await issueService.deleteIssue(id);

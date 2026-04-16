@@ -10,13 +10,22 @@ export class ProjectService {
    * Создать новый проект
    */
   async createProject(dto: CreateProjectDTO): Promise<ProjectResponseDTO> {
-    // Validate parent_id if provided
+    let companyId = dto.company_id;
+
+    // Validate parent_id if provided and inherit company_id
     if (dto.parent_id) {
-      const parentExists = await this.projectRepository.findOne({
+      const parent = await this.projectRepository.findOne({
         where: { id: dto.parent_id },
       });
-      if (!parentExists) {
+      if (!parent) {
         throw new Error('Parent project not found');
+      }
+      // Child projects inherit company_id from parent
+      companyId = parent.company_id;
+    } else {
+      // Root projects must have company_id
+      if (!companyId) {
+        throw new Error('company_id is required for root projects');
       }
     }
 
@@ -50,6 +59,7 @@ export class ProjectService {
       description: dto.description || null,
       manager_id: dto.manager_id,
       parent_id: dto.parent_id || null,
+      company_id: companyId,
     });
 
     const savedProject = await this.projectRepository.save(project);
@@ -102,6 +112,11 @@ export class ProjectService {
       return null;
     }
 
+    // Prevent changing company_id for child projects
+    if (dto.company_id !== undefined && project.parent_id) {
+      throw new Error('Cannot change company_id for child projects. Company is inherited from parent.');
+    }
+
     if (dto.name) {
       project.name = dto.name;
     }
@@ -132,18 +147,29 @@ export class ProjectService {
       // Validate parent_id
       if (dto.parent_id) {
         // Check if parent exists
-        const parentExists = await this.projectRepository.findOne({
+        const parent = await this.projectRepository.findOne({
           where: { id: dto.parent_id },
         });
-        if (!parentExists) {
+        if (!parent) {
           throw new Error('Parent project not found');
         }
         // Check for circular dependency
         if (await this.wouldCreateCircularDependency(projectId, dto.parent_id)) {
           throw new Error('Cannot create circular dependency: parent cannot be a descendant of this project');
         }
+        // When setting a parent, inherit company_id from parent
+        project.company_id = parent.company_id;
+      } else {
+        // When removing parent, company_id must be provided
+        if (!dto.company_id && !project.company_id) {
+          throw new Error('company_id is required when removing parent');
+        }
       }
       project.parent_id = dto.parent_id || null;
+    }
+    if (dto.company_id !== undefined && !project.parent_id) {
+      // Only allow changing company_id for root projects
+      project.company_id = dto.company_id;
     }
 
     const updatedProject = await this.projectRepository.save(project);
@@ -169,26 +195,54 @@ export class ProjectService {
 
   /**
    * Получить полное дерево проектов с использованием рекурсивного CTE
+   * @param companyIds - optional array of company IDs to filter by
    */
-  async getProjectTree(): Promise<any[]> {
-    const projects = await this.projectRepository.query(`
-      WITH RECURSIVE project_tree AS (
-        -- Base case: root projects (no parent)
-        SELECT p.id, p.name, p.code, p.description, p.manager_id, p.parent_id, p.created_at, p.updated_at, 0 as level
-        FROM projects p
-        WHERE p.parent_id IS NULL
+  async getProjectTree(companyIds?: string[]): Promise<any[]> {
+    let query: string;
+    let params: any[] = [];
 
-        UNION ALL
+    if (companyIds && companyIds.length > 0) {
+      // Filter by company IDs
+      query = `
+        WITH RECURSIVE project_tree AS (
+          -- Base case: root projects (no parent) filtered by company
+          SELECT p.id, p.name, p.code, p.description, p.manager_id, p.parent_id, p.company_id, p.created_at, p.updated_at, 0 as level
+          FROM projects p
+          WHERE p.parent_id IS NULL AND p.company_id = ANY($1)
 
-        -- Recursive case: child projects
-        SELECT p.id, p.name, p.code, p.description, p.manager_id, p.parent_id, p.created_at, p.updated_at, pt.level + 1
-        FROM projects p
-        INNER JOIN project_tree pt ON p.parent_id = pt.id
-      )
-      SELECT * FROM project_tree
-      ORDER BY level, name;
-    `);
+          UNION ALL
 
+          -- Recursive case: child projects
+          SELECT p.id, p.name, p.code, p.description, p.manager_id, p.parent_id, p.company_id, p.created_at, p.updated_at, pt.level + 1
+          FROM projects p
+          INNER JOIN project_tree pt ON p.parent_id = pt.id
+        )
+        SELECT * FROM project_tree
+        ORDER BY level, name;
+      `;
+      params = [companyIds];
+    } else {
+      // No filter - return all projects
+      query = `
+        WITH RECURSIVE project_tree AS (
+          -- Base case: root projects (no parent)
+          SELECT p.id, p.name, p.code, p.description, p.manager_id, p.parent_id, p.company_id, p.created_at, p.updated_at, 0 as level
+          FROM projects p
+          WHERE p.parent_id IS NULL
+
+          UNION ALL
+
+          -- Recursive case: child projects
+          SELECT p.id, p.name, p.code, p.description, p.manager_id, p.parent_id, p.company_id, p.created_at, p.updated_at, pt.level + 1
+          FROM projects p
+          INNER JOIN project_tree pt ON p.parent_id = pt.id
+        )
+        SELECT * FROM project_tree
+        ORDER BY level, name;
+      `;
+    }
+
+    const projects = await this.projectRepository.query(query, params);
     return projects;
   }
 

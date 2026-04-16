@@ -4,6 +4,7 @@ export class CreateProjectDTO {
   manager_id!: string;
   description?: string | null;
   parent_id?: string | null;
+  company_id?: string;
 }
 
 export class UpdateProjectDTO {
@@ -12,6 +13,7 @@ export class UpdateProjectDTO {
   manager_id?: string;
   description?: string | null;
   parent_id?: string | null;
+  company_id?: string;
 }
 
 export class ProjectResponseDTO {
@@ -21,6 +23,7 @@ export class ProjectResponseDTO {
   description!: string | null;
   manager_id!: string;
   parent_id!: string | null;
+  company_id!: string | null;
   created_at!: Date;
   updated_at!: Date;
 
@@ -31,6 +34,7 @@ export class ProjectResponseDTO {
     this.description = data.description || null;
     this.manager_id = data.manager_id;
     this.parent_id = data.parent_id || null;
+    this.company_id = data.company_id || null;
     this.created_at = data.created_at;
     this.updated_at = data.updated_at;
   }

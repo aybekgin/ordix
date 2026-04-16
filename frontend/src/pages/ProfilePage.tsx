@@ -1,0 +1,79 @@
+import { Card, Descriptions, Tag, Button, Space } from 'antd';
+import { useAuthStore } from '../stores/authStore';
+import { useNavigate } from 'react-router-dom';
+import { LogoutOutlined } from '@ant-design/icons';
+
+export default function ProfilePage() {
+  const user = useAuthStore((state) => state.user);
+  const companies = useAuthStore((state) => state.companies);
+  const logout = useAuthStore((state) => state.logout);
+  const navigate = useNavigate();
+
+  const handleLogout = async () => {
+    await logout();
+    navigate('/login');
+  };
+
+  if (!user) {
+    return <div>Loading...</div>;
+  }
+
+  return (
+    <div style={{ padding: 24, maxWidth: 1200, margin: '0 auto' }}>
+      <Card
+        title="User Profile"
+        extra={
+          <Button icon={<LogoutOutlined />} onClick={handleLogout} danger>
+            Logout
+          </Button>
+        }
+      >
+        <Descriptions bordered column={1}>
+          <Descriptions.Item label="Name">{user.name}</Descriptions.Item>
+          <Descriptions.Item label="Email">{user.email}</Descriptions.Item>
+          <Descriptions.Item label="Account">{user.account}</Descriptions.Item>
+          <Descriptions.Item label="User ID">
+            <code>{user.id}</code>
+          </Descriptions.Item>
+        </Descriptions>
+      </Card>
+
+      <Card title="My Companies" style={{ marginTop: 24 }}>
+        {companies.length === 0 ? (
+          <p>No companies found. You need to be added to a company by an administrator.</p>
+        ) : (
+          <Space direction="vertical" style={{ width: '100%' }}>
+            {companies.map(({ company, role }) => (
+              <Card
+                key={company.id}
+                size="small"
+                type="inner"
+                title={company.name}
+                extra={<Tag color="blue">{role}</Tag>}
+              >
+                <Descriptions column={2} size="small">
+                  <Descriptions.Item label="Slug">{company.slug}</Descriptions.Item>
+                  <Descriptions.Item label="Company ID">
+                    <code style={{ fontSize: 11 }}>{company.id}</code>
+                  </Descriptions.Item>
+                </Descriptions>
+              </Card>
+            ))}
+          </Space>
+        )}
+      </Card>
+
+      <Card title="Authentication Info" style={{ marginTop: 24 }}>
+        <Descriptions bordered column={1} size="small">
+          <Descriptions.Item label="Access Token">
+            <code style={{ fontSize: 10, wordBreak: 'break-all' }}>
+              {localStorage.getItem('accessToken')?.substring(0, 50)}...
+            </code>
+          </Descriptions.Item>
+          <Descriptions.Item label="Token Type">JWT (Bearer)</Descriptions.Item>
+          <Descriptions.Item label="Token Expiry">15 minutes (auto-refresh enabled)</Descriptions.Item>
+        </Descriptions>
+      </Card>
+    </div>
+  );
+}

@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Button, Spin, DatePicker, Tag, Avatar } from 'antd';
-import { PlusOutlined, DeleteOutlined } from '@ant-design/icons';
+import { PlusOutlined, DeleteOutlined, SettingOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { DndContext, closestCenter, PointerSensor, useSensor, useSensors, DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
@@ -8,7 +9,9 @@ import { issueAPI, taskStatusAPI, userAPI } from '../services/api';
 import { IssueTableRow } from './IssueTableRow';
 import CommandAutocomplete from './CommandAutocomplete';
 import ColumnVisibilityMenu from './ColumnVisibilityMenu';
+import PermissionGate from './PermissionGate';
 import { parseCommand, getCommandSuggestions } from '../utils/commandParser';
+import { CompanyRole } from '../types';
 import { getTodayDateString, normalizeDateToUse } from '../utils/dateUtils';
 import { findUpdateByColumn } from '../utils/updateLogic';
 import {
@@ -64,6 +67,7 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
   setIssues,
 }) => {
   const { message } = AntApp.useApp();
+  const navigate = useNavigate();
 
   // Get today's date once for use everywhere
   const todayStr = getTodayDateString();
@@ -1373,7 +1377,19 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
                   }}
                 >
                   <span>Вопрос {projectName && `${projectName}`}</span>
-                  <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
+                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                    {projectId && (
+                      <PermissionGate companyRole={[CompanyRole.OWNER, CompanyRole.ADMIN]}>
+                        <Button
+                          size="small"
+                          icon={<SettingOutlined />}
+                          onClick={() => navigate(`/projects/${projectId}/settings`)}
+                          title="Manage Project Members"
+                        >
+                          Members
+                        </Button>
+                      </PermissionGate>
+                    )}
                     {projectId && <ColumnVisibilityMenu projectId={projectId} columns={projectColumns} hiddenColumns={hiddenColumns} onToggleVisibility={handleToggleColumnVisibility} />}
                   </div>
                 </div>

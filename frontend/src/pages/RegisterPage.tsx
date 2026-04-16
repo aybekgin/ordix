@@ -14,8 +14,8 @@ export default function RegisterPage() {
     try {
       const { name, email, account, password } = values;
       await register({ name, email, account, password });
-      message.success('Registration successful');
-      navigate('/dashboard');
+      message.success('Registration successful! Please login with your credentials.');
+      navigate('/login'); // Redirect to login page after registration
     } catch (error: any) {
       message.error(error.response?.data?.error || 'Registration failed');
     } finally {

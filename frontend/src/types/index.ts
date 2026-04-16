@@ -8,6 +8,26 @@ export enum StatusType {
   BACKLOG = 'BACKLOG',          // Бэклог
 }
 
+export enum IssueLinkType {
+  ORIGIN = 'ORIGIN',            // Оригинальная задача (создана в этом проекте)
+  ESCALATED = 'ESCALATED',      // Эскалированная задача (передана в этот проект)
+  SHARED = 'SHARED',            // Общая задача (работается в нескольких проектах)
+}
+
+export enum CompanyRole {
+  OWNER = 'OWNER',              // Создатель компании, полные права
+  ADMIN = 'ADMIN',              // Может управлять компанией, проектами, пользователями
+  MEMBER = 'MEMBER',            // VIEW_PROJECTS + CREATE_PROJECT
+  VIEWER = 'VIEWER',            // Только VIEW_PROJECTS
+}
+
+export enum ProjectPermission {
+  OWNER = 'OWNER',              // Создатель проекта
+  EDITOR = 'EDITOR',            // EDIT + CREATE_ISSUE + ADD_COMMENT
+  CONTRIBUTOR = 'CONTRIBUTOR',  // CREATE_ISSUE + ADD_COMMENT
+  VIEWER = 'VIEWER',            // Только просмотр
+}
+
 export interface User {
   id: string;
   name: string;
@@ -32,6 +52,35 @@ export interface TaskStatusUpdate {
   updated_at: Date;
 }
 
+export interface Company {
+  id: string;
+  name: string;
+  slug: string;
+  created_by: string;
+  created_at: Date;
+  updated_at: Date;
+  deleted_at?: Date | null;
+}
+
+export interface CompanyUser {
+  id: string;
+  company_id: string;
+  user_id: string;
+  role: CompanyRole;
+  created_at: Date;
+  user?: User;
+  company?: Company;
+}
+
+export interface ProjectMember {
+  id: string;
+  project_id: string;
+  user_id: string;
+  permission: ProjectPermission;
+  created_at: Date;
+  user?: User;
+}
+
 export interface Project {
   id: string;
   name: string;
@@ -39,6 +88,7 @@ export interface Project {
   description: string | null;
   manager_id: string;
   parent_id: string | null;
+  company_id?: string | null;
   children?: Project[];
   level?: number;
   created_at: Date;
@@ -68,6 +118,17 @@ export interface DailyUpdate {
   due_date?: string | null; // Срок в формате YYYY-MM-DD
 }
 
+export interface IssueProject {
+  id: string;
+  issue_id: string;
+  project_id: string;
+  link_type: IssueLinkType;
+  rank: number;
+  number?: number | null;
+  display_order?: number;
+  created_at: Date;
+}
+
 export interface Issue {
   id: string;
   number?: number | null;
@@ -76,7 +137,26 @@ export interface Issue {
   due_date?: string;
   parent_id?: string | null;
   responsibles?: { id: string; name: string; account: string }[];
+  projectLinks?: IssueProject[];  // Связи с проектами
   isTemporary?: boolean;
   isNew?: boolean;
   parentIssueId?: string | null;
+}
+
+// Auth types for JWT
+export interface AuthTokens {
+  accessToken: string;
+  refreshToken: string;
+}
+
+export interface LoginResponse {
+  message: string;
+  user: User;
+  accessToken: string;
+  refreshToken: string;
+}
+
+export interface RegisterResponse {
+  message: string;
+  user: User;
 }

@@ -1,5 +1,5 @@
 import { Outlet, Link, useNavigate } from 'react-router-dom';
-import { Layout as AntLayout, Menu, Button, Avatar, Dropdown, Space } from 'antd';
+import { Layout as AntLayout, Menu, Avatar, Dropdown, Space } from 'antd';
 import { LogoutOutlined, UserOutlined } from '@ant-design/icons';
 import { useAuthStore } from '../stores/authStore';
 
@@ -10,32 +10,47 @@ export default function Layout() {
   const user = useAuthStore((state) => state.user);
   const logout = useAuthStore((state) => state.logout);
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await logout();
     navigate('/login');
   };
 
-  const userMenu = [
-    {
-      key: 'profile',
-      label: 'Profile',
-      icon: <UserOutlined />,
-    },
-    {
-      type: 'divider',
-    },
-    {
-      key: 'logout',
-      label: 'Logout',
-      icon: <LogoutOutlined />,
-      onClick: handleLogout,
-    },
-  ];
+  const handleMenuClick = ({ key }: { key: string }) => {
+    if (key === 'profile') {
+      navigate('/profile');
+    } else if (key === 'logout') {
+      handleLogout();
+    }
+  };
+
+  const userMenu = {
+    items: [
+      {
+        key: 'profile',
+        label: 'Profile',
+        icon: <UserOutlined />,
+      },
+      {
+        type: 'divider' as const,
+      },
+      {
+        key: 'logout',
+        label: 'Logout',
+        icon: <LogoutOutlined />,
+        danger: true,
+      },
+    ],
+    onClick: handleMenuClick,
+  };
 
   const navigationMenu = [
     {
       key: 'users',
       label: <Link to="/users">Users</Link>,
+    },
+    {
+      key: 'companies',
+      label: <Link to="/companies">Companies</Link>,
     },
     {
       key: 'projects',
@@ -57,8 +72,8 @@ export default function Layout() {
             style={{ flex: 1, marginLeft: '50px', border: 'none' }}
           />
 
-          <Space>
-            <Dropdown menu={{ items: userMenu }} trigger={['click']}>
+          <Space size="middle">
+            <Dropdown menu={userMenu} trigger={['click']}>
               <div style={{ cursor: 'pointer' }}>
                 <Avatar icon={<UserOutlined />} />
                 <span style={{ marginLeft: '8px' }}>{user?.name}</span>

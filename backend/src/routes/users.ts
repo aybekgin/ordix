@@ -1,7 +1,14 @@
 import { Router, Request, Response } from 'express';
 import { userService } from '../services/userService';
+import { authMiddleware } from '../middleware/authMiddleware';
+import { AppDataSource } from '../config/database';
+import { CompanyUser } from '../entities/CompanyUser';
+import { ProjectMember } from '../entities/ProjectMember';
 
 const router = Router();
+
+// All routes require authentication
+router.use(authMiddleware);
 
 // GET all users
 router.get('/', async (req: Request, res: Response) => {
@@ -82,6 +89,94 @@ router.delete('/:id', async (req: Request, res: Response) => {
     res.json({ message: 'User deleted successfully' });
   } catch (error: any) {
     res.status(500).json({ error: error.message || 'Failed to delete user' });
+  }
+});
+
+// GET user's company memberships
+router.get('/:id/companies', async (req: Request, res: Response) => {
+  try {
+    const userId = req.params.id as string;
+    const companyUserRepo = AppDataSource.getRepository(CompanyUser);
+    const memberships = await companyUserRepo.find({
+      where: { user_id: userId },
+      relations: ['company'],
+    });
+    res.json(memberships);
+  } catch (error: any) {
+    res.status(500).json({ error: error.message || 'Failed to fetch company memberships' });
+  }
+});
+
+// UPDATE user's company memberships (bulk replace)
+router.put('/:id/companies', async (req: Request, res: Response) => {
+  try {
+    const userId = req.params.id as string;
+    const { memberships } = req.body; // Array of { companyId, role }
+
+    const companyUserRepo = AppDataSource.getRepository(CompanyUser);
+
+    // Delete existing memberships
+    await companyUserRepo.delete({ user_id: userId });
+
+    // Create new memberships
+    if (memberships && memberships.length > 0) {
+      const newMemberships = memberships.map((m: any) =>
+        companyUserRepo.create({
+          user_id: userId,
+          company_id: m.companyId,
+          role: m.role,
+        })
+      );
+      await companyUserRepo.save(newMemberships);
+    }
+
+    res.json({ message: 'Company memberships updated successfully' });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message || 'Failed to update company memberships' });
+  }
+});
+
+// GET user's project memberships
+router.get('/:id/projects', async (req: Request, res: Response) => {
+  try {
+    const userId = req.params.id as string;
+    const projectMemberRepo = AppDataSource.getRepository(ProjectMember);
+    const memberships = await projectMemberRepo.find({
+      where: { user_id: userId },
+      relations: ['project'],
+    });
+    res.json(memberships);
+  } catch (error: any) {
+    res.status(500).json({ error: error.message || 'Failed to fetch project memberships' });
+  }
+});
+
+// UPDATE user's project memberships (bulk replace)
+router.put('/:id/projects', async (req: Request, res: Response) => {
+  try {
+    const userId = req.params.id as string;
+    const { memberships } = req.body; // Array of { projectId, permission }
+
+    const projectMemberRepo = AppDataSource.getRepository(ProjectMember);
+
+    // Delete existing memberships
+    await projectMemberRepo.delete({ user_id: userId });
+
+    // Create new memberships
+    if (memberships && memberships.length > 0) {
+      const newMemberships = memberships.map((m: any) =>
+        projectMemberRepo.create({
+          user_id: userId,
+          project_id: m.projectId,
+          permission: m.permission,
+        })
+      );
+      await projectMemberRepo.save(newMemberships);
+    }
+
+    res.json({ message: 'Project memberships updated successfully' });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message || 'Failed to update project memberships' });
   }
 });
 
