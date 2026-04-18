@@ -1,11 +1,9 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { ConfigProvider, App as AntApp } from 'antd';
-import { useEffect } from 'react';
-import { useAuthStore } from './stores/authStore';
+import { ConfigProvider, App as AntApp, Spin } from 'antd';
+import { useEffect, useState } from 'react';
+import keycloak from './auth/keycloak';
 
 // Pages
-import LoginPage from './pages/LoginPage';
-import RegisterPage from './pages/RegisterPage';
 import ProfilePage from './pages/ProfilePage';
 import UserProfilePage from './pages/UserProfilePage';
 import UsersPage from './pages/UsersPage';
@@ -23,15 +21,56 @@ import ProtectedRoute from './components/ProtectedRoute';
 import Layout from './components/Layout';
 import { ErrorBoundary } from './components/ErrorBoundary';
 
-function App() {
-  const checkAuth = useAuthStore((state) => state.checkAuth);
-  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
-  const isCheckingAuth = useAuthStore((state) => state.isCheckingAuth);
+// Loading component
+function LoadingPage() {
+  const [isProcessing, setIsProcessing] = useState(true);
 
   useEffect(() => {
-    checkAuth();
+    console.log('LoadingPage: Current URL:', window.location.href);
+    console.log('LoadingPage: keycloak.authenticated:', keycloak.authenticated);
+
+    // Check if we're handling callback from Keycloak (URL has code/state params)
+    const urlParams = new URLSearchParams(window.location.search);
+    const hashParams = new URLSearchParams(window.location.hash.substring(1));
+    const hasAuthParams = urlParams.has('code') || urlParams.has('state') ||
+                          hashParams.has('code') || hashParams.has('state');
+
+    console.log('LoadingPage: hasAuthParams:', hasAuthParams);
+
+    if (hasAuthParams) {
+      // We're processing callback - wait for initAuth to complete
+      console.log('LoadingPage: Processing Keycloak callback...');
+      // Give initAuth time to process the callback
+      setTimeout(() => {
+        console.log('LoadingPage: After timeout, keycloak.authenticated:', keycloak.authenticated);
+        if (keycloak.authenticated) {
+          console.log('LoadingPage: Redirecting to /projects');
+          window.location.href = '/projects';
+        } else {
+          console.log('LoadingPage: Still not authenticated after callback');
+          setIsProcessing(false);
+        }
+      }, 1000);
+    } else if (keycloak.authenticated) {
+      // Already authenticated, redirect immediately
+      console.log('LoadingPage: Already authenticated, redirecting to /projects');
+      window.location.href = '/projects';
+    } else {
+      // Not authenticated and no callback - redirect to login
+      console.log('LoadingPage: Not authenticated, redirecting to Keycloak login...');
+      keycloak.login();
+    }
   }, []);
 
+  return (
+    <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh', flexDirection: 'column', gap: '20px' }}>
+      <Spin size="large" />
+      <div>{isProcessing ? 'Processing login...' : 'Redirecting to login...'}</div>
+    </div>
+  );
+}
+
+function App() {
   return (
     <ErrorBoundary>
       <ConfigProvider
@@ -45,45 +84,37 @@ function App() {
           <BrowserRouter>
             <Routes>
               {/* Public Routes */}
-              <Route path="/login" element={<LoginPage />} />
-              <Route path="/register" element={<RegisterPage />} />
               <Route path="/access-denied" element={<AccessDeniedPage />} />
 
-            {/* Protected Routes */}
-            <Route
-              element={
-                <ProtectedRoute>
-                  <Layout />
-                </ProtectedRoute>
-              }
-            >
-              <Route path="/profile" element={<ProfilePage />} />
-              <Route path="/users/:userId/profile" element={<UserProfilePage />} />
-              <Route path="/users" element={<UsersPage />} />
-              <Route path="/companies" element={<CompaniesPage />} />
-              <Route path="/companies/:companyId" element={<CompanyDetailsPage />} />
-              <Route path="/companies/:companyId/members" element={<CompanyMembersPage />} />
-              <Route path="/projects" element={<ProjectsPage />} />
-              <Route path="/projects/:projectId" element={<ProjectDetailsPage />} />
-              <Route path="/projects/:projectId/members" element={<ProjectMembersPage />} />
-              <Route path="/projects/:projectId/settings" element={<ProjectSettingsPage />} />
-            </Route>
+              {/* Protected Routes */}
+              <Route
+                element={
+                  <ProtectedRoute>
+                    <Layout />
+                  </ProtectedRoute>
+                }
+              >
+                <Route path="/profile" element={<ProfilePage />} />
+                <Route path="/users/:userId/profile" element={<UserProfilePage />} />
+                <Route path="/users" element={<UsersPage />} />
+                <Route path="/companies" element={<CompaniesPage />} />
+                <Route path="/companies/:companyId" element={<CompanyDetailsPage />} />
+                <Route path="/companies/:companyId/members" element={<CompanyMembersPage />} />
+                <Route path="/projects" element={<ProjectsPage />} />
+                <Route path="/projects/:projectId" element={<ProjectDetailsPage />} />
+                <Route path="/projects/:projectId/members" element={<ProjectMembersPage />} />
+                <Route path="/projects/:projectId/settings" element={<ProjectSettingsPage />} />
+              </Route>
 
-            {/* Redirect */}
-            <Route
-              path="/"
-              element={
-                isCheckingAuth ? null : isAuthenticated ? (
-                  <Navigate to="/projects" />
-                ) : (
-                  <Navigate to="/login" />
-                )
-              }
-            />
-          </Routes>
-        </BrowserRouter>
-      </AntApp>
-    </ConfigProvider>
+              {/* Root route - handle auth and redirect */}
+              <Route path="/" element={<LoadingPage />} />
+
+              {/* Catch-all route - redirect any unknown route to root */}
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </BrowserRouter>
+        </AntApp>
+      </ConfigProvider>
     </ErrorBoundary>
   );
 }

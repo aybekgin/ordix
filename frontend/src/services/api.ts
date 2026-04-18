@@ -1,5 +1,6 @@
 import axios from 'axios';
 import type { LoginResponse, RegisterResponse, AuthTokens } from '../types';
+import keycloak from '../auth/keycloak';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
 
@@ -10,11 +11,23 @@ const api = axios.create({
   },
 });
 
-// Request interceptor - добавляем access token
-api.interceptors.request.use((config) => {
-  const accessToken = localStorage.getItem('accessToken');
-  if (accessToken) {
-    config.headers.Authorization = `Bearer ${accessToken}`;
+// Request interceptor - добавляем Keycloak access token
+api.interceptors.request.use(async (config) => {
+  // Try to get Keycloak token first (new auth)
+  if (keycloak.token) {
+    // Update token if it's about to expire (< 30 seconds)
+    try {
+      await keycloak.updateToken(30);
+    } catch (error) {
+      console.error('Failed to refresh Keycloak token:', error);
+    }
+    config.headers.Authorization = `Bearer ${keycloak.token}`;
+  } else {
+    // Fallback to legacy auth (localStorage)
+    const accessToken = localStorage.getItem('accessToken');
+    if (accessToken) {
+      config.headers.Authorization = `Bearer ${accessToken}`;
+    }
   }
   return config;
 });

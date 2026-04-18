@@ -1,13 +1,18 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { Form, Input, Button, Card, message } from 'antd';
+import { Form, Input, Button, Card, message, Divider } from 'antd';
 import { useAuthStore } from '../stores/authStore';
+import keycloak from '../auth/keycloak';
 import styles from './AuthPages.module.css';
 
 export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
   const login = useAuthStore((state) => state.login);
+
+  const handleKeycloakLogin = () => {
+    keycloak.login();
+  };
 
   const handleSubmit = async (values: any) => {
     setLoading(true);
@@ -44,9 +49,15 @@ export default function LoginPage() {
 
           <Form.Item>
             <Button type="primary" htmlType="submit" loading={loading} block>
-              Login
+              Login (Legacy)
             </Button>
           </Form.Item>
+
+          <Divider>OR</Divider>
+
+          <Button type="default" onClick={handleKeycloakLogin} block size="large">
+            Login with Keycloak
+          </Button>
 
           <div className={styles.footer}>
             <span>Don't have an account? </span>

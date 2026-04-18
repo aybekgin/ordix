@@ -26,6 +26,9 @@ export class User {
   @Column({ type: 'varchar', length: 255 })
   password!: string;
 
+  @Column({ type: 'varchar', length: 255, nullable: true, unique: true })
+  keycloak_id!: string | null;
+
   @Column({ type: 'uuid', nullable: true })
   primary_company_id!: string | null;
 

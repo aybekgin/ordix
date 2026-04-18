@@ -1,18 +1,22 @@
 import { Outlet, Link, useNavigate } from 'react-router-dom';
 import { Layout as AntLayout, Menu, Avatar, Dropdown, Space } from 'antd';
 import { LogoutOutlined, UserOutlined } from '@ant-design/icons';
-import { useAuthStore } from '../stores/authStore';
+import keycloak from '../auth/keycloak';
 
 const { Header, Content } = AntLayout;
 
 export default function Layout() {
   const navigate = useNavigate();
-  const user = useAuthStore((state) => state.user);
-  const logout = useAuthStore((state) => state.logout);
+
+  // Get user info from Keycloak token
+  const username = keycloak.tokenParsed?.preferred_username || 'User';
+  const fullName = keycloak.tokenParsed?.name || username;
 
   const handleLogout = async () => {
-    await logout();
-    navigate('/login');
+    // Logout from Keycloak (will redirect to Keycloak logout page, then back to root)
+    await keycloak.logout({
+      redirectUri: window.location.origin,
+    });
   };
 
   const handleMenuClick = ({ key }: { key: string }) => {
@@ -76,7 +80,7 @@ export default function Layout() {
             <Dropdown menu={userMenu} trigger={['click']}>
               <div style={{ cursor: 'pointer' }}>
                 <Avatar icon={<UserOutlined />} />
-                <span style={{ marginLeft: '8px' }}>{user?.name}</span>
+                <span style={{ marginLeft: '8px' }}>{fullName}</span>
               </div>
             </Dropdown>
           </Space>

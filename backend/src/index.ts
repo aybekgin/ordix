@@ -15,8 +15,11 @@ import issuesRouter from './routes/issues';
 import issueResponsiblesRouter from './routes/issueResponsibles';
 import taskStatusRouter from './routes/taskStatus';
 import { errorHandler, notFound } from './middleware/errorHandler';
+import { keycloakAuthMiddleware, requireOrdixUser } from './middleware/keycloakAuthMiddleware';
 
-dotenv.config();
+// Load environment variables
+dotenv.config(); // Load .env
+dotenv.config({ path: '.env.local' }); // Load .env.local (overrides .env, not committed to git)
 
 const app = express();
 const PORT = process.env.SERVER_PORT || 3001;
@@ -25,21 +28,23 @@ const PORT = process.env.SERVER_PORT || 3001;
 app.use(cors());
 app.use(express.json());
 
-// Routes
+// Public routes (no authentication required)
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok' });
 });
 
 app.use('/api/auth', authRouter);
-app.use('/api/admin', adminRouter);
-app.use('/api/users', usersRouter);
-app.use('/api/companies', companiesRouter);
-app.use('/api/projects', projectsRouter);
-app.use('/api/projects', projectColumnsRouter);
-app.use('/api/projects/:projectId/members', projectMembersRouter);
-app.use('/api/issues', issuesRouter);
-app.use('/api/issues', issueResponsiblesRouter);
-app.use('/api/task-status', taskStatusRouter);
+
+// Protected routes (require Keycloak authentication + Ordix user)
+app.use('/api/admin', keycloakAuthMiddleware, requireOrdixUser, adminRouter);
+app.use('/api/users', keycloakAuthMiddleware, requireOrdixUser, usersRouter);
+app.use('/api/companies', keycloakAuthMiddleware, requireOrdixUser, companiesRouter);
+app.use('/api/projects', keycloakAuthMiddleware, requireOrdixUser, projectsRouter);
+app.use('/api/projects', keycloakAuthMiddleware, requireOrdixUser, projectColumnsRouter);
+app.use('/api/projects/:projectId/members', keycloakAuthMiddleware, requireOrdixUser, projectMembersRouter);
+app.use('/api/issues', keycloakAuthMiddleware, requireOrdixUser, issuesRouter);
+app.use('/api/issues', keycloakAuthMiddleware, requireOrdixUser, issueResponsiblesRouter);
+app.use('/api/task-status', keycloakAuthMiddleware, requireOrdixUser, taskStatusRouter);
 
 // Error handling
 app.use(notFound);

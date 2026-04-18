@@ -1,25 +1,20 @@
-import { Navigate } from 'react-router-dom';
 import { Spin } from 'antd';
-import { useAuthStore } from '../stores/authStore';
+import keycloak from '../auth/keycloak';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
 }
 
 export default function ProtectedRoute({ children }: ProtectedRouteProps) {
-  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
-  const isCheckingAuth = useAuthStore((state) => state.isCheckingAuth);
-
-  if (isCheckingAuth) {
+  // Check if user is authenticated via Keycloak
+  if (!keycloak.authenticated) {
+    // This shouldn't happen because initAuth forces login
+    // But if it does, show loading while redirecting
     return (
       <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh' }}>
-        <Spin size="large" />
+        <Spin size="large" tip="Redirecting to login..." />
       </div>
     );
-  }
-
-  if (!isAuthenticated) {
-    return <Navigate to="/login" replace />;
   }
 
   return children;

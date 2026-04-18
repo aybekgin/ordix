@@ -2,6 +2,7 @@ import { Card, Descriptions, Tag, Button, Space } from 'antd';
 import { useAuthStore } from '../stores/authStore';
 import { useNavigate } from 'react-router-dom';
 import { LogoutOutlined } from '@ant-design/icons';
+import keycloak from '../auth/keycloak';
 
 export default function ProfilePage() {
   const user = useAuthStore((state) => state.user);
@@ -10,8 +11,8 @@ export default function ProfilePage() {
   const navigate = useNavigate();
 
   const handleLogout = async () => {
-    await logout();
-    navigate('/login');
+    // Logout from Keycloak
+    await keycloak.logout({ redirectUri: window.location.origin });
   };
 
   if (!user) {

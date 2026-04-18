@@ -15,7 +15,7 @@ export default function RegisterPage() {
       const { name, email, account, password } = values;
       await register({ name, email, account, password });
       message.success('Registration successful! Please login with your credentials.');
-      navigate('/login'); // Redirect to login page after registration
+      navigate('/'); // Redirect to root (Keycloak will handle login)
     } catch (error: any) {
       message.error(error.response?.data?.error || 'Registration failed');
     } finally {
