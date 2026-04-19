@@ -150,6 +150,7 @@ router.post('/:companyId/members', requireCompanyAccess, requireCompanyAdmin, as
   try {
     const { companyId } = req.params;
     const { userId, role } = req.body;
+    const currentUserRole = (req as any).companyRole as CompanyRole;
 
     if (!userId) {
       res.status(400).json({ error: 'userId is required' });
@@ -160,6 +161,14 @@ router.post('/:companyId/members', requireCompanyAccess, requireCompanyAdmin, as
     const memberRole = role || CompanyRole.MEMBER;
     if (!Object.values(CompanyRole).includes(memberRole)) {
       res.status(400).json({ error: 'Invalid role' });
+      return;
+    }
+
+    // Only OWNER can assign OWNER role
+    if (memberRole === CompanyRole.OWNER && currentUserRole !== CompanyRole.OWNER) {
+      res.status(403).json({
+        error: 'Access denied. Only company OWNER can assign OWNER role.'
+      });
       return;
     }
 
@@ -186,6 +195,7 @@ router.put(
     try {
       const { companyId, userId } = req.params;
       const { role } = req.body;
+      const currentUserRole = (req as any).companyRole as CompanyRole;
 
       if (!role) {
         res.status(400).json({ error: 'role is required' });
@@ -194,6 +204,14 @@ router.put(
 
       if (!Object.values(CompanyRole).includes(role)) {
         res.status(400).json({ error: 'Invalid role' });
+        return;
+      }
+
+      // Only OWNER can assign OWNER role
+      if (role === CompanyRole.OWNER && currentUserRole !== CompanyRole.OWNER) {
+        res.status(403).json({
+          error: 'Access denied. Only company OWNER can assign OWNER role.'
+        });
         return;
       }
 

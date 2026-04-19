@@ -1,8 +1,9 @@
-import { Card, Descriptions, Tag, Button, Space } from 'antd';
+import { Card, Descriptions, Tag, Button, Space, Modal, message } from 'antd';
 import { useAuthStore } from '../stores/authStore';
 import { useNavigate } from 'react-router-dom';
-import { LogoutOutlined } from '@ant-design/icons';
+import { LogoutOutlined, DeleteOutlined, ExclamationCircleOutlined } from '@ant-design/icons';
 import keycloak from '../auth/keycloak';
+import { users } from '../services/api';
 
 export default function ProfilePage() {
   const user = useAuthStore((state) => state.user);
@@ -13,6 +14,41 @@ export default function ProfilePage() {
   const handleLogout = async () => {
     // Logout from Keycloak
     await keycloak.logout({ redirectUri: window.location.origin });
+  };
+
+  const handleDeleteAccount = () => {
+    Modal.confirm({
+      title: 'Вы уверены, что хотите удалить свой аккаунт?',
+      icon: <ExclamationCircleOutlined />,
+      content: (
+        <div>
+          <p><strong>Это действие нельзя отменить!</strong></p>
+          <p>Ваш аккаунт будет деактивирован. В течение 30 дней вы можете обратиться в поддержку для восстановления.</p>
+          <p>После удаления:</p>
+          <ul>
+            <li>Вы потеряете доступ ко всем проектам и компаниям</li>
+            <li>Ваши данные будут сохранены в течение 30 дней</li>
+            <li>Вам потребуется создать новый аккаунт для повторного входа</li>
+          </ul>
+        </div>
+      ),
+      okText: 'Да, удалить мой аккаунт',
+      okType: 'danger',
+      cancelText: 'Отмена',
+      width: 600,
+      onOk: async () => {
+        try {
+          await users.deleteMe();
+          message.success('Ваш аккаунт был деактивирован');
+          // Logout after deletion
+          setTimeout(async () => {
+            await keycloak.logout({ redirectUri: window.location.origin });
+          }, 2000);
+        } catch (error: any) {
+          message.error(error.response?.data?.error || 'Не удалось удалить аккаунт');
+        }
+      },
+    });
   };
 
   if (!user) {
@@ -74,6 +110,22 @@ export default function ProfilePage() {
           <Descriptions.Item label="Token Type">JWT (Bearer)</Descriptions.Item>
           <Descriptions.Item label="Token Expiry">15 minutes (auto-refresh enabled)</Descriptions.Item>
         </Descriptions>
+      </Card>
+
+      <Card title="Опасная зона" style={{ marginTop: 24, borderColor: '#ff4d4f' }}>
+        <Space direction="vertical" style={{ width: '100%' }}>
+          <p style={{ color: '#666' }}>
+            Удаление аккаунта - необратимое действие. Ваш аккаунт будет деактивирован и вы потеряете доступ ко всем проектам и компаниям.
+          </p>
+          <Button
+            danger
+            icon={<DeleteOutlined />}
+            onClick={handleDeleteAccount}
+            style={{ marginTop: 16 }}
+          >
+            Удалить мой аккаунт
+          </Button>
+        </Space>
       </Card>
     </div>
   );

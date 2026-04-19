@@ -1,5 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { TaskStatusService } from '../services/taskStatusService';
+import { authMiddleware } from '../middleware/authMiddleware';
+import { canAddCommentToIssue, canModifyComment } from '../middleware/issueMiddleware';
 import {
   CreateTaskStatusUpdateDTO,
   UpdateTaskStatusUpdateDTO,
@@ -9,13 +11,25 @@ import {
 const router = Router();
 const statusService = new TaskStatusService();
 
+// All routes require authentication
+router.use(authMiddleware);
+
 /**
  * POST /api/task-status
  * Добавить новый статус update для issue на конкретную дату
+ * Requires: OWNER, EDITOR, or CONTRIBUTOR permission on the issue's project
  */
-router.post('/', async (req: Request, res: Response) => {
+router.post('/', canAddCommentToIssue, async (req: Request, res: Response) => {
   try {
-    const { issue_id, author_id, comment, status_type, date, responsible_id, due_date } = req.body;
+    const { issue_id, comment, status_type, date, responsible_id, due_date } = req.body;
+
+    // Use authenticated user as author
+    const author_id = req.userId;
+
+    if (!author_id) {
+      res.status(401).json({ error: 'Authentication required' });
+      return;
+    }
 
     console.log('[TaskStatus POST] Received payload:', {
       issue_id,
@@ -28,9 +42,9 @@ router.post('/', async (req: Request, res: Response) => {
       receivedAt: new Date().toISOString(),
     });
 
-    if (!issue_id || !author_id || !comment) {
+    if (!issue_id || !comment) {
       res.status(400).json({
-        error: 'issue_id, author_id, and comment are required',
+        error: 'issue_id and comment are required',
       });
       return;
     }
@@ -104,8 +118,9 @@ router.get('/:issueId/today', async (req: Request, res: Response) => {
 /**
  * PUT /api/task-status/:id
  * Обновить статус
+ * Requires: User must be comment author OR have OWNER/EDITOR permission
  */
-router.put('/:id', async (req: Request, res: Response) => {
+router.put('/:id', canModifyComment, async (req: Request, res: Response) => {
   try {
     const { id } = req.params as any;
     const dto: UpdateTaskStatusUpdateDTO = req.body;
@@ -134,8 +149,9 @@ router.put('/:id', async (req: Request, res: Response) => {
 /**
  * DELETE /api/task-status/:id
  * Удалить статус
+ * Requires: User must be comment author OR have OWNER/EDITOR permission
  */
-router.delete('/:id', async (req: Request, res: Response) => {
+router.delete('/:id', canModifyComment, async (req: Request, res: Response) => {
   try {
     const { id } = req.params as any;
     const success = await statusService.deleteTaskStatus(id);

@@ -173,11 +173,31 @@ router.put('/:id', requireProjectAccess, requireProjectEdit, async (req: Request
 
 /**
  * DELETE /api/projects/:id
- * Удалить проект - требует EDIT права
+ * Удалить проект - требует OWNER/ADMIN компании или OWNER проекта
  */
-router.delete('/:id', requireProjectAccess, requireProjectEdit, async (req: Request, res: Response) => {
+router.delete('/:id', requireProjectAccess, async (req: Request, res: Response) => {
   try {
     const { id } = req.params as any;
+    const companyRole = (req as any).companyRole;
+    const projectPermission = (req as any).projectPermission;
+
+    // Import CompanyRole and ProjectPermission
+    const { CompanyRole } = await import('../entities/CompanyUser');
+    const { ProjectPermission } = await import('../entities/ProjectMember');
+
+    // Only OWNER/ADMIN of company or OWNER of project can delete
+    const canDelete =
+      companyRole === CompanyRole.OWNER ||
+      companyRole === CompanyRole.ADMIN ||
+      projectPermission === ProjectPermission.OWNER;
+
+    if (!canDelete) {
+      res.status(403).json({
+        error: 'Access denied. Only company OWNER/ADMIN or project OWNER can delete projects.'
+      });
+      return;
+    }
+
     const success = await projectService.deleteProject(id);
 
     if (!success) {
@@ -194,6 +214,7 @@ router.delete('/:id', requireProjectAccess, requireProjectEdit, async (req: Requ
 /**
  * GET /api/projects/tree/all?companyIds=id1,id2,id3
  * Получить полное дерево проектов с опциональной фильтрацией по компаниям
+ * Returns projects with user permissions for each project
  */
 router.get('/tree/all', async (req: Request, res: Response) => {
   try {
@@ -204,8 +225,85 @@ router.get('/tree/all', async (req: Request, res: Response) => {
       companyIdArray = companyIds.split(',').filter(id => id.trim());
     }
 
-    const projects = await projectService.getProjectTree(companyIdArray);
-    res.json(projects);
+    const userId = req.userId || req.ordixUser?.id;
+    if (!userId) {
+      res.status(401).json({ error: 'Not authenticated' });
+      return;
+    }
+
+    // Get all projects (filtered by company if specified)
+    const allProjects = await projectService.getProjectTree(companyIdArray);
+
+    // Filter projects based on user permissions:
+    // 1. User is OWNER/ADMIN in company -> sees all company projects
+    // 2. User is MEMBER/VIEWER in company -> sees only projects where explicitly added
+    const { AppDataSource } = await import('../config/database');
+    const { CompanyUser, CompanyRole } = await import('../entities/CompanyUser');
+    const { ProjectMember, ProjectPermission } = await import('../entities/ProjectMember');
+
+    const companyUserRepo = AppDataSource.getRepository(CompanyUser);
+    const projectMemberRepo = AppDataSource.getRepository(ProjectMember);
+
+    // Get user's company roles
+    const companyMemberships = await companyUserRepo.find({
+      where: { user_id: userId }
+    });
+
+    // Build company role map
+    const companyRoleMap = new Map<string, typeof CompanyRole[keyof typeof CompanyRole]>();
+    companyMemberships.forEach(cu => {
+      companyRoleMap.set(cu.company_id, cu.role);
+    });
+
+    // Get companies where user is OWNER or ADMIN
+    const adminCompanyIds = companyMemberships
+      .filter(cu => cu.role === CompanyRole.OWNER || cu.role === CompanyRole.ADMIN)
+      .map(cu => cu.company_id);
+
+    // Get project memberships
+    const projectMemberships = await projectMemberRepo.find({
+      where: { user_id: userId }
+    });
+
+    const projectPermissionMap = new Map<string, typeof ProjectPermission[keyof typeof ProjectPermission]>();
+    projectMemberships.forEach(pm => {
+      projectPermissionMap.set(pm.project_id, pm.permission);
+    });
+
+    // Filter and enrich projects with user permissions
+    const accessibleProjects = allProjects
+      .filter(project => {
+        // Company admin sees all projects in their companies
+        if (adminCompanyIds.includes(project.company_id)) {
+          return true;
+        }
+        // Otherwise, only projects where user is explicitly a member
+        return projectPermissionMap.has(project.id);
+      })
+      .map(project => {
+        const companyRole = companyRoleMap.get(project.company_id);
+        let projectPermission: typeof ProjectPermission[keyof typeof ProjectPermission];
+
+        // Determine effective project permission
+        if (companyRole === CompanyRole.OWNER || companyRole === CompanyRole.ADMIN) {
+          projectPermission = ProjectPermission.OWNER;
+        } else {
+          projectPermission = projectPermissionMap.get(project.id) || ProjectPermission.VIEWER;
+        }
+
+        return {
+          ...project,
+          userPermissions: {
+            companyRole,
+            projectPermission,
+            canEdit: projectPermission === ProjectPermission.OWNER || projectPermission === ProjectPermission.EDITOR,
+            canDelete: companyRole === CompanyRole.OWNER || companyRole === CompanyRole.ADMIN || projectPermission === ProjectPermission.OWNER,
+            canManageMembers: companyRole === CompanyRole.OWNER || companyRole === CompanyRole.ADMIN || projectPermission === ProjectPermission.OWNER,
+          }
+        };
+      });
+
+    res.json(accessibleProjects);
   } catch (error: any) {
     res.status(500).json({ error: error.message || 'Failed to fetch project tree' });
   }

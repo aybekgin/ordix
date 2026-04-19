@@ -1,4 +1,6 @@
 import keycloak from './keycloak';
+import { authAPI, companyAPI } from '../services/api';
+import { useAuthStore } from '../stores/authStore';
 
 /**
  * Initialize Keycloak authentication
@@ -18,6 +20,33 @@ export async function initAuth(): Promise<boolean> {
     if (authenticated) {
       console.log('✅ User authenticated:', keycloak.tokenParsed?.preferred_username);
       console.log('Token:', keycloak.token);
+
+      // Load user data from backend and populate authStore
+      try {
+        const userResponse = await authAPI.getMe();
+        const user = userResponse.data;
+
+        // Update user in store
+        useAuthStore.setState({
+          user,
+          isAuthenticated: true,
+          isCheckingAuth: false
+        });
+
+        // Load companies
+        try {
+          const companiesResponse = await companyAPI.getAll();
+          const companies = companiesResponse.data;
+          const currentCompanyId = companies.length > 0 ? companies[0].company.id : null;
+
+          useAuthStore.setState({ companies, currentCompanyId });
+        } catch (error) {
+          console.error('Failed to fetch companies:', error);
+          useAuthStore.setState({ companies: [], currentCompanyId: null });
+        }
+      } catch (error) {
+        console.error('Failed to load user data:', error);
+      }
 
       // Set up automatic token refresh
       // Check every 10 seconds if token needs refresh (< 30 seconds remaining)

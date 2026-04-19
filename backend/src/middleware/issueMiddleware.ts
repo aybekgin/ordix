@@ -5,6 +5,7 @@ import { IssueProject } from '../entities/IssueProject';
 import { Project } from '../entities/Project';
 import { CompanyUser, CompanyRole } from '../entities/CompanyUser';
 import { ProjectMember, ProjectPermission } from '../entities/ProjectMember';
+import { TaskStatusUpdate } from '../entities/TaskStatusUpdate';
 
 /**
  * Middleware to check if user can create issue in a project
@@ -253,6 +254,218 @@ export const canEditIssue = async (
     });
   } catch (error) {
     console.error('Issue edit permission check error:', error);
+    res.status(500).json({ error: 'Failed to verify permissions' });
+  }
+};
+
+/**
+ * Middleware to check if user can add comments to an issue
+ * Requires: OWNER, EDITOR, or CONTRIBUTOR permission in at least one of the issue's projects
+ * Accepts issue_id from req.body (for POST requests) or req.params.id (for other requests)
+ */
+export const canAddCommentToIssue = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    if (!req.userId) {
+      res.status(401).json({ error: 'Authentication required' });
+      return;
+    }
+
+    // Accept issue_id from body (POST /api/task-status) or params (other routes)
+    const issueId = (req.body.issue_id || req.params.id) as string;
+
+    if (!issueId || typeof issueId !== 'string') {
+      res.status(400).json({ error: 'Issue ID is required' });
+      return;
+    }
+
+    // Get issue with its project links
+    const issueProjectRepo = AppDataSource.getRepository(IssueProject);
+    const issueProjects = await issueProjectRepo.find({
+      where: { issue_id: issueId as string },
+      relations: ['project'],
+    });
+
+    if (issueProjects.length === 0) {
+      res.status(404).json({ error: 'Issue not found or not linked to any project' });
+      return;
+    }
+
+    const companyUserRepo = AppDataSource.getRepository(CompanyUser);
+    const projectMemberRepo = AppDataSource.getRepository(ProjectMember);
+
+    // Check each project
+    for (const issueProject of issueProjects) {
+      const project = issueProject.project;
+
+      if (!project.company_id) continue;
+
+      // Check company membership
+      const companyUser = await companyUserRepo.findOne({
+        where: {
+          company_id: project.company_id,
+          user_id: req.userId,
+        },
+      });
+
+      if (!companyUser) continue;
+
+      // Company OWNER/ADMIN can add comments
+      if (companyUser.role === CompanyRole.OWNER || companyUser.role === CompanyRole.ADMIN) {
+        next();
+        return;
+      }
+
+      // Check project-level permissions for MEMBER/VIEWER
+      const projectMember = await projectMemberRepo.findOne({
+        where: {
+          project_id: project.id,
+          user_id: req.userId,
+        },
+      });
+
+      if (projectMember) {
+        // OWNER, EDITOR, or CONTRIBUTOR can add comments
+        const canAddComment = [
+          ProjectPermission.OWNER,
+          ProjectPermission.EDITOR,
+          ProjectPermission.CONTRIBUTOR,
+        ].includes(projectMember.permission);
+
+        if (canAddComment) {
+          next();
+          return;
+        }
+      }
+    }
+
+    res.status(403).json({
+      error: 'Access denied. You need OWNER, EDITOR, or CONTRIBUTOR permission to add comments to this issue.'
+    });
+  } catch (error) {
+    console.error('Issue comment permission check error:', error);
+    res.status(500).json({ error: 'Failed to verify permissions' });
+  }
+};
+
+/**
+ * Middleware to check if user can edit/delete a comment (TaskStatusUpdate)
+ * Requires: User must have at least CONTRIBUTOR permission AND be the comment author,
+ *           OR have OWNER/EDITOR permission (can modify any comments)
+ * VIEWER permission is NOT allowed to modify comments at all
+ * Used for PUT/DELETE /api/task-status/:id routes
+ */
+export const canModifyComment = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    if (!req.userId) {
+      res.status(401).json({ error: 'Authentication required' });
+      return;
+    }
+
+    const commentId = req.params.id as string;
+
+    if (!commentId || typeof commentId !== 'string') {
+      res.status(400).json({ error: 'Comment ID is required' });
+      return;
+    }
+
+    // Get the comment with its issue
+    const taskStatusRepo = AppDataSource.getRepository(TaskStatusUpdate);
+    const comment = await taskStatusRepo.findOne({
+      where: { id: commentId },
+      relations: ['issue'],
+    });
+
+    if (!comment) {
+      res.status(404).json({ error: 'Comment not found' });
+      return;
+    }
+
+    // Get the issue's projects to check permissions
+    const issueProjectRepo = AppDataSource.getRepository(IssueProject);
+    const issueProjects = await issueProjectRepo.find({
+      where: { issue_id: comment.issue_id },
+      relations: ['project'],
+    });
+
+    if (issueProjects.length === 0) {
+      res.status(404).json({ error: 'Issue not found or not linked to any project' });
+      return;
+    }
+
+    const companyUserRepo = AppDataSource.getRepository(CompanyUser);
+    const projectMemberRepo = AppDataSource.getRepository(ProjectMember);
+
+    const isAuthor = comment.author_id === req.userId;
+
+    // Check permissions in each project
+    for (const issueProject of issueProjects) {
+      const project = issueProject.project;
+
+      if (!project.company_id) continue;
+
+      // Check company membership
+      const companyUser = await companyUserRepo.findOne({
+        where: {
+          company_id: project.company_id,
+          user_id: req.userId,
+        },
+      });
+
+      if (!companyUser) continue;
+
+      // Company OWNER/ADMIN can modify any comments
+      if (companyUser.role === CompanyRole.OWNER || companyUser.role === CompanyRole.ADMIN) {
+        next();
+        return;
+      }
+
+      // Check project-level permissions
+      const projectMember = await projectMemberRepo.findOne({
+        where: {
+          project_id: project.id,
+          user_id: req.userId,
+        },
+      });
+
+      if (projectMember) {
+        // VIEWER cannot modify ANY comments (even their own)
+        if (projectMember.permission === ProjectPermission.VIEWER) {
+          res.status(403).json({
+            error: 'Access denied. VIEWER permission does not allow modifying comments.'
+          });
+          return;
+        }
+
+        // OWNER or EDITOR can modify any comments in their projects
+        if (
+          projectMember.permission === ProjectPermission.OWNER ||
+          projectMember.permission === ProjectPermission.EDITOR
+        ) {
+          next();
+          return;
+        }
+
+        // CONTRIBUTOR can only modify their own comments
+        if (projectMember.permission === ProjectPermission.CONTRIBUTOR && isAuthor) {
+          next();
+          return;
+        }
+      }
+    }
+
+    res.status(403).json({
+      error: 'Access denied. You need appropriate permissions to modify this comment.'
+    });
+  } catch (error) {
+    console.error('Comment modification permission check error:', error);
     res.status(500).json({ error: 'Failed to verify permissions' });
   }
 };

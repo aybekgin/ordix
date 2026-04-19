@@ -11,8 +11,9 @@ import CommandAutocomplete from './CommandAutocomplete';
 import ColumnVisibilityMenu from './ColumnVisibilityMenu';
 import PermissionGate from './PermissionGate';
 import { parseCommand, getCommandSuggestions } from '../utils/commandParser';
-import { CompanyRole } from '../types';
+import { CompanyRole, ProjectPermission } from '../types';
 import { getTodayDateString, normalizeDateToUse } from '../utils/dateUtils';
+import { useAuthStore } from '../stores/authStore';
 import { findUpdateByColumn } from '../utils/updateLogic';
 import {
   updateIssueQuestion,
@@ -52,6 +53,7 @@ interface IssueTableContainerProps {
   projectName: string;
   projectColumns: ProjectColumn[];
   hiddenColumns: Set<string>;
+  userPermission: ProjectPermission | null;
   setHiddenColumns: (columns: Set<string>) => void;
   setIssues: (issues: Issue[] | ((prev: Issue[]) => Issue[])) => void;
 }
@@ -63,14 +65,22 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
   projectName,
   projectColumns,
   hiddenColumns,
+  userPermission,
   setHiddenColumns,
   setIssues,
 }) => {
   const { message } = AntApp.useApp();
   const navigate = useNavigate();
+  const currentUser = useAuthStore((state) => state.user);
 
   // Get today's date once for use everywhere
   const todayStr = getTodayDateString();
+
+  // Check if user can add/edit comments based on permission
+  // null means user is not explicitly a project member, but may have access via company role (ADMIN/OWNER)
+  // So we only block VIEWER explicitly
+  const canAddComment = userPermission !== ProjectPermission.VIEWER;
+  const canEditComment = userPermission !== ProjectPermission.VIEWER;
 
   // Handlers for issue mutations
   const {
@@ -491,14 +501,38 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
     setResponsibleSearchInputCompat(query);
     if (query.trim()) {
       try {
-        const response = await userAPI.search(query);
-
-        // Получаем ответственных для текущей ячейки
+        // Получаем issue
         const issue = issues.find((i) => i.id === issueId);
         if (!issue) {
-          setResponsibleSearchResultsCompat(response.data || []);
+          setResponsibleSearchResultsCompat([]);
           return;
         }
+
+        // Получаем project_id из первой связи с проектом
+        const projectId = issue.projectLinks?.[0]?.project_id;
+        if (!projectId) {
+          console.warn('Issue is not linked to any project');
+          setResponsibleSearchResultsCompat([]);
+          return;
+        }
+
+        // Получаем участников проекта
+        const membersResponse = await projectMemberAPI.getMembers(projectId);
+        const projectMembers = membersResponse.data || [];
+
+        // Извлекаем пользователей из projectMembers
+        const projectUsers = projectMembers
+          .filter((member: any) => member.user) // Только те, у кого есть user
+          .map((member: any) => member.user);
+
+        // Фильтруем по поисковому запросу
+        const queryLower = query.toLowerCase();
+        const searchResults = projectUsers.filter((user: any) => {
+          const nameMatch = user.name?.toLowerCase().includes(queryLower);
+          const accountMatch = user.account?.toLowerCase().includes(queryLower);
+          const emailMatch = user.email?.toLowerCase().includes(queryLower);
+          return nameMatch || accountMatch || emailMatch;
+        });
 
         // Получаем update для текущей ячейки
         let update = null;
@@ -512,13 +546,13 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
         const currentResponsibleIds = new Set(currentResponsibles.map((r) => r.id));
 
         // Фильтруем пользователей - исключаем уже добавленных
-        const filteredResults = (response.data || []).filter(
-          (user) => !currentResponsibleIds.has(user.id)
+        const filteredResults = searchResults.filter(
+          (user: any) => !currentResponsibleIds.has(user.id)
         );
 
         setResponsibleSearchResultsCompat(filteredResults);
       } catch (error) {
-        console.error('Failed to search users:', error);
+        console.error('Failed to search project members:', error);
         setResponsibleSearchResultsCompat([]);
       }
     } else {
@@ -530,26 +564,50 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
     setIssueResponsibleSearchInput(query);
     if (query.trim()) {
       try {
-        const response = await userAPI.search(query);
-
-        // Получаем issue responsibles
+        // Получаем issue
         const issue = issues.find((i) => i.id === issueId);
         if (!issue) {
-          setIssueResponsibleSearchResults(response.data || []);
+          setIssueResponsibleSearchResults([]);
           return;
         }
 
+        // Получаем project_id из первой связи с проектом
+        const projectId = issue.projectLinks?.[0]?.project_id;
+        if (!projectId) {
+          console.warn('Issue is not linked to any project');
+          setIssueResponsibleSearchResults([]);
+          return;
+        }
+
+        // Получаем участников проекта
+        const membersResponse = await projectMemberAPI.getMembers(projectId);
+        const projectMembers = membersResponse.data || [];
+
+        // Извлекаем пользователей из projectMembers
+        const projectUsers = projectMembers
+          .filter((member: any) => member.user) // Только те, у кого есть user
+          .map((member: any) => member.user);
+
+        // Фильтруем по поисковому запросу
+        const queryLower = query.toLowerCase();
+        const searchResults = projectUsers.filter((user: any) => {
+          const nameMatch = user.name?.toLowerCase().includes(queryLower);
+          const accountMatch = user.account?.toLowerCase().includes(queryLower);
+          const emailMatch = user.email?.toLowerCase().includes(queryLower);
+          return nameMatch || accountMatch || emailMatch;
+        });
+
+        // Исключаем уже добавленных ответственных
         const currentResponsibles = issue.responsibles || [];
         const currentResponsibleIds = new Set(currentResponsibles.map((r) => r.id));
 
-        // Фильтруем пользователей - исключаем уже добавленных
-        const filteredResults = (response.data || []).filter(
-          (user) => !currentResponsibleIds.has(user.id)
+        const filteredResults = searchResults.filter(
+          (user: any) => !currentResponsibleIds.has(user.id)
         );
 
         setIssueResponsibleSearchResults(filteredResults);
       } catch (error) {
-        console.error('Failed to search users:', error);
+        console.error('Failed to search project members:', error);
         setIssueResponsibleSearchResults([]);
       }
     } else {
@@ -1440,21 +1498,22 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
               </div>
 
               {/* Кнопка плюс в пересечении заголовков и первой ячейки */}
-              <div
-                style={{
-                  position: 'absolute',
-                  top: '70px',
-                  left: hiddenColumns.has('code') ? '0px' : `${codeColumnWidth / 2 + 50}px`,
-                  transform: 'translate(-50%, -50%)',
-                  zIndex: 100,
-                  pointerEvents: 'auto',
-                  transition: 'opacity 0.2s ease',
-                  opacity: hoverTableHeader || hoverButton ? 1 : 0.45,
-                }}
-                onMouseEnter={() => setHoverButtonCompat(true)}
-                onMouseLeave={() => setHoverButtonCompat(false)}
-              >
-                <Button
+              {canAddComment && (
+                <div
+                  style={{
+                    position: 'absolute',
+                    top: '70px',
+                    left: hiddenColumns.has('code') ? '0px' : `${codeColumnWidth / 2 + 50}px`,
+                    transform: 'translate(-50%, -50%)',
+                    zIndex: 100,
+                    pointerEvents: 'auto',
+                    transition: 'opacity 0.2s ease',
+                    opacity: hoverTableHeader || hoverButton ? 1 : 0.45,
+                  }}
+                  onMouseEnter={() => setHoverButtonCompat(true)}
+                  onMouseLeave={() => setHoverButtonCompat(false)}
+                >
+                  <Button
                   type="text"
                   shape="circle"
                   size="large"
@@ -1500,8 +1559,9 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
                     transition: 'all 0.3s ease',
                     transform: 'scale(0.85)',
                   }}
-                />
-              </div>
+                  />
+                </div>
+              )}
             </div>
 
             {/* Строки с данными */}
@@ -1556,8 +1616,8 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
               // Проверяем, есть ли сохранённые вопросы
               const hasSavedIssues = issues.some(issue => !issue.isTemporary);
 
-              // Добавляем постоянную строку для нового вопроса в конец если есть сохранённые вопросы
-              const issuesToRender = hasSavedIssues
+              // Добавляем постоянную строку для нового вопроса в конец если есть сохранённые вопросы и есть права
+              const issuesToRender = hasSavedIssues && canAddComment
                 ? [...visibleIssues, {
                     id: 'permanent-new-issue-row',
                     question: permanentRowQuestion,
@@ -1939,6 +1999,11 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
                 level={level}
                 hierarchyColumnWidth={hierarchyColumnWidth}
                 onToggleCollapse={() => toggleCollapse(issue.id)}
+
+                // Permissions
+                canEditComment={canEditComment}
+                userPermission={userPermission}
+                currentUserId={currentUser?.id || null}
               />
                 );
               });

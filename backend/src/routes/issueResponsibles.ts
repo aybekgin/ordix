@@ -1,14 +1,28 @@
 import { Router, Request, Response } from 'express';
 import { IssueResponsibleService } from '../services/issueResponsibleService';
+import { authMiddleware } from '../middleware/authMiddleware';
+import { canAccessIssue, canEditIssue } from '../middleware/issueMiddleware';
 
 const router = Router();
 const service = new IssueResponsibleService();
 
+// All routes require authentication
+router.use(authMiddleware);
+
+// Middleware wrapper to adapt :issueId to :id for issue middleware
+const adaptIssueIdParam = (req: Request, res: Response, next: Function) => {
+  if (req.params.issueId) {
+    req.params.id = req.params.issueId;
+  }
+  next();
+};
+
 /**
  * POST /api/issues/:issueId/responsibles
  * Добавить пользователя в ответственные за issue
+ * Requires EDIT permission on the issue
  */
-router.post('/:issueId/responsibles', async (req: Request, res: Response) => {
+router.post('/:issueId/responsibles', adaptIssueIdParam, canAccessIssue, canEditIssue, async (req: Request, res: Response) => {
   try {
     const { issueId } = req.params as any;
     const { user_id } = req.body;
@@ -32,8 +46,9 @@ router.post('/:issueId/responsibles', async (req: Request, res: Response) => {
 /**
  * GET /api/issues/:issueId/responsibles
  * Получить список ответственных за issue
+ * Requires access to the issue
  */
-router.get('/:issueId/responsibles', async (req: Request, res: Response) => {
+router.get('/:issueId/responsibles', adaptIssueIdParam, canAccessIssue, async (req: Request, res: Response) => {
   try {
     const { issueId } = req.params as any;
     const responsibles = await service.getResponsibles(issueId);
@@ -46,8 +61,9 @@ router.get('/:issueId/responsibles', async (req: Request, res: Response) => {
 /**
  * DELETE /api/issues/:issueId/responsibles/:userId
  * Удалить пользователя из ответственных
+ * Requires EDIT permission on the issue
  */
-router.delete('/:issueId/responsibles/:userId', async (req: Request, res: Response) => {
+router.delete('/:issueId/responsibles/:userId', adaptIssueIdParam, canAccessIssue, canEditIssue, async (req: Request, res: Response) => {
   try {
     const { issueId, userId } = req.params as any;
     const success = await service.removeResponsible(issueId, userId);

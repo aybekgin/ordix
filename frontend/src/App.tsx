@@ -6,7 +6,6 @@ import keycloak from './auth/keycloak';
 // Pages
 import ProfilePage from './pages/ProfilePage';
 import UserProfilePage from './pages/UserProfilePage';
-import UsersPage from './pages/UsersPage';
 import ProjectsPage from './pages/ProjectsPage';
 import ProjectDetailsPage from './pages/ProjectDetailsPage';
 import ProjectMembersPage from './pages/ProjectMembersPage';
@@ -96,7 +95,6 @@ function App() {
               >
                 <Route path="/profile" element={<ProfilePage />} />
                 <Route path="/users/:userId/profile" element={<UserProfilePage />} />
-                <Route path="/users" element={<UsersPage />} />
                 <Route path="/companies" element={<CompaniesPage />} />
                 <Route path="/companies/:companyId" element={<CompanyDetailsPage />} />
                 <Route path="/companies/:companyId/members" element={<CompanyMembersPage />} />

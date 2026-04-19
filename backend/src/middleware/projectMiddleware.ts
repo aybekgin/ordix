@@ -51,7 +51,17 @@ export const requireProjectAccess = async (
       return;
     }
 
-    // Hybrid model: OWNER/ADMIN = full access
+    // Hybrid permission model: Company-level roles influence project permissions
+    //
+    // IMPORTANT DESIGN DECISION:
+    // - CompanyRole.OWNER and CompanyRole.ADMIN both receive ProjectPermission.OWNER on all company projects
+    // - This allows company administrators to manage all projects without explicit project membership
+    // - The difference between OWNER and ADMIN is enforced at the company level (see companyMiddleware.ts):
+    //   * OWNER: Can delete company, reset passwords, access /api/admin routes
+    //   * ADMIN: Cannot delete company or access critical admin functions
+    // - Both can fully manage projects, issues, and project members
+    // - CompanyRole.MEMBER and CompanyRole.VIEWER must have explicit ProjectMember entries
+    //   * If no ProjectMember exists, they default to ProjectPermission.VIEWER (read-only)
     if (companyUser.role === CompanyRole.OWNER || companyUser.role === CompanyRole.ADMIN) {
       (req as any).projectPermission = ProjectPermission.OWNER;
       (req as any).projectId = projectId;
@@ -60,7 +70,7 @@ export const requireProjectAccess = async (
       return;
     }
 
-    // For MEMBER/VIEWER, check ProjectMember
+    // For MEMBER/VIEWER, check ProjectMember table for explicit permissions
     const projectMemberRepo = AppDataSource.getRepository(ProjectMember);
     const projectMember = await projectMemberRepo.findOne({
       where: {
@@ -70,6 +80,7 @@ export const requireProjectAccess = async (
     });
 
     if (companyUser.role === CompanyRole.VIEWER || companyUser.role === CompanyRole.MEMBER) {
+      // If explicit ProjectMember exists, use that permission; otherwise default to VIEWER
       (req as any).projectPermission = projectMember ? projectMember.permission : ProjectPermission.VIEWER;
       (req as any).projectId = projectId;
       (req as any).companyRole = companyUser.role;

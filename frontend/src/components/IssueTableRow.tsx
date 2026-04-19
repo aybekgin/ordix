@@ -22,7 +22,7 @@ import {
 import { getCommandSuggestions } from '../utils/commandParser';
 import { findUpdateByColumn, getPreviousCommentByDate } from '../utils/updateLogic';
 import { issueAPI } from '../services/api';
-import type { Issue, ProjectColumn, StatusType } from '../types';
+import type { Issue, ProjectColumn, StatusType, ProjectPermission } from '../types';
 
 /**
  * Интерфейс для пропсов компонента IssueTableRow
@@ -103,6 +103,11 @@ interface IssueTableRowProps {
   level: number;
   hierarchyColumnWidth: number;
   onToggleCollapse: () => void;
+
+  // Permissions
+  canEditComment: boolean;
+  userPermission: ProjectPermission | null;
+  currentUserId: string | null;
 }
 
 /**
@@ -182,6 +187,9 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
   level,
   hierarchyColumnWidth,
   onToggleCollapse,
+  canEditComment,
+  userPermission,
+  currentUserId,
 }) => {
   // Track blur timeout to prevent it from interfering with opening new cells
   const blurTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -193,6 +201,33 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
   const [isDetailsModalOpen, setIsDetailsModalOpen] = useState(false);
   const [fullIssueData, setFullIssueData] = useState<Issue | null>(null);
   const [loadingFullIssue, setLoadingFullIssue] = useState(false);
+
+  /**
+   * Проверяет, может ли пользователь редактировать конкретный комментарий
+   * - VIEWER: не может редактировать ничего
+   * - CONTRIBUTOR: может редактировать только свои комментарии
+   * - EDITOR/OWNER: может редактировать любые комментарии
+   */
+  const canEditThisComment = (authorId: string | undefined): boolean => {
+    if (!canEditComment) return false; // VIEWER или нет прав вообще
+
+    // null permission означает что пользователь не член проекта,
+    // но может иметь доступ через роль в компании (ADMIN/OWNER)
+    // Разрешаем как для OWNER/EDITOR
+    if (!userPermission) return true;
+
+    // EDITOR и OWNER могут редактировать любые комментарии
+    if (userPermission === 'OWNER' || userPermission === 'EDITOR') {
+      return true;
+    }
+
+    // CONTRIBUTOR может редактировать только свои комментарии
+    if (userPermission === 'CONTRIBUTOR') {
+      return authorId === currentUserId;
+    }
+
+    return false;
+  };
 
   /**
    * Единая функция расфокуса textarea и ячейки
@@ -304,7 +339,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
 
   // Автоматически открывать меню действий при редактировании вопроса
   useEffect(() => {
-    if (editingCellKey) {
+    if (editingCellKey && canEditComment) {
       const cellKeyParts = editingCellKey.split('-');
       const lastPart = cellKeyParts[cellKeyParts.length - 1];
 
@@ -320,7 +355,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
         }
       }
     }
-  }, [editingCellKey, issue.id, questionActionsMenuIssueId, editingIssueResponsibleId, editingDeadlineId, onQuestionActionsMenuOpen]);
+  }, [editingCellKey, issue.id, questionActionsMenuIssueId, editingIssueResponsibleId, editingDeadlineId, canEditComment, onQuestionActionsMenuOpen]);
 
   return (
     <DraggableIssueRow
@@ -578,7 +613,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
           alignItems: 'flex-start',
           padding: '8px',
           backgroundColor: '#fff',
-          cursor: 'text',
+          cursor: canEditComment ? 'text' : 'default',
           borderLeft: 'none',
           position: 'sticky',
           left: hiddenColumns.has('code')
@@ -587,15 +622,17 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
           zIndex: editingIssueResponsibleId === issue.id || questionActionsMenuIssueId === issue.id ? 1000 : 9,
         }}
         onClick={(e) => {
-          const cellKey = `${issue.id}-null`;
-          onEditingCellChange(cellKey);
-          setTimeout(() => {
-            const textarea = textareaRefs.current[cellKey];
-            if (textarea) {
-              textarea.focus();
-              // НЕ перемещаем курсор здесь - это делается в onFocus на textarea
-            }
-          }, 0);
+          if (canEditComment) {
+            const cellKey = `${issue.id}-null`;
+            onEditingCellChange(cellKey);
+            setTimeout(() => {
+              const textarea = textareaRefs.current[cellKey];
+              if (textarea) {
+                textarea.focus();
+                // НЕ перемещаем курсор здесь - это делается в onFocus на textarea
+              }
+            }, 0);
+          }
         }}
         onMouseEnter={() => onHoverCellChange(`${issue.id}-question`)}
         onMouseLeave={() => onHoverCellChange(null)}
@@ -635,7 +672,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                 if (e.key === 'Escape') {
                   e.currentTarget.blur();
                 }
-                if (e.key === 'Enter') {
+                if (e.key === 'Enter' && canEditComment) {
                   e.preventDefault();
                   const currentValue = e.currentTarget.value.trim();
 
@@ -657,6 +694,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                 }
               }}
               autoSize={{ minRows: 1 }}
+              readOnly={!canEditComment}
               style={{
                 border: 'none',
                 outline: 'none',
@@ -740,7 +778,9 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
               <div
                 onClick={(e) => {
                   e.stopPropagation();
-                  onEditingDeadlineIdChange(issue.id);
+                  if (canEditComment) {
+                    onEditingDeadlineIdChange(issue.id);
+                  }
                 }}
                 style={{
                   padding: '2px 8px',
@@ -750,15 +790,15 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                   display: 'inline-flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  cursor: 'pointer',
+                  cursor: canEditComment ? 'pointer' : 'default',
                 }}
-                title="Изменить срок"
+                title={canEditComment ? "Изменить срок" : "Срок"}
               >
                 <span style={{ fontSize: '11px', fontWeight: 500, color: '#666', whiteSpace: 'nowrap' }}>
                   Срок: {dayjs(issue.due_date).format('DD.MM.YYYY')}
                 </span>
               </div>
-            ) : (
+            ) : canEditComment ? (
               <Button
                 type="text"
                 size="small"
@@ -785,7 +825,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                 }}
                 title="Установить срок"
               />
-            )}
+            ) : null}
 
             {/* Поле поиска или кнопка добавления */}
             {editingIssueResponsibleId === issue.id ? (
@@ -869,7 +909,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                   </div>
                 )}
               </div>
-            ) : (
+            ) : canEditComment ? (
               <Button
                 type="text"
                 size="small"
@@ -896,23 +936,25 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                 }}
                 title="Добавить ответственного"
               />
-            )}
+            ) : null}
 
             {/* Показываем выбранных ответственных */}
             {(issue.responsibles || []).map((responsible) => (
               <div key={responsible.id} style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
                 <span style={{ fontSize: '12px', color: '#666', whiteSpace: 'nowrap' }}>{responsible.name}</span>
-                <Button
-                  type="text"
-                  size="small"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onRemoveIssueResponsible(issue.id, responsible.id);
-                  }}
-                  style={{ padding: '0 4px', minWidth: 'auto', height: 'auto', color: '#999' }}
-                >
-                  ✕
-                </Button>
+                {canEditComment && (
+                  <Button
+                    type="text"
+                    size="small"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onRemoveIssueResponsible(issue.id, responsible.id);
+                    }}
+                    style={{ padding: '0 4px', minWidth: 'auto', height: 'auto', color: '#999' }}
+                  >
+                    ✕
+                  </Button>
+                )}
               </div>
             ))}
 
@@ -1017,6 +1059,9 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
         // Проверяем если ячейка дизейбленая (пустая тема или нет предыдущих комментариев)
         const isCellDisabled = isQuestionEmpty || isPreviousCommentsEmpty;
 
+        // Проверяем, может ли пользователь редактировать этот конкретный комментарий
+        const canEditThisCell = canEditThisComment(update?.author_id);
+
         return (
           <div
             key={`${issue.id}-${header.label}`}
@@ -1032,13 +1077,13 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
               alignItems: 'flex-start',
               padding: '8px',
               backgroundColor: isCellDisabled ? '#f5f5f5' : (highlight === 'yellow' ? '#fffbe6' : '#fff'),
-              cursor: isCellDisabled ? 'not-allowed' : 'text',
+              cursor: isCellDisabled ? 'not-allowed' : (canEditThisCell ? 'text' : 'default'),
               borderLeft: 'none',
               opacity: isCellDisabled ? 0.5 : 1,
               position: 'relative',
             }}
             onClick={(e) => {
-              if (!isCellDisabled) {
+              if (!isCellDisabled && canEditThisCell) {
                 const cellKey = `${issue.id}-${header.date}`;
                 onEditingCellChange(cellKey);
                 setTimeout(() => {
@@ -1084,7 +1129,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                   )}
 
                   {/* Plus icon for 'today' column only - appendCommentForToday button */}
-                  {header.date === 'today' && cellValue.trim() && (
+                  {header.date === 'today' && cellValue.trim() && canEditThisCell && (
                     <div
                       style={{
                         position: 'absolute',
@@ -1237,7 +1282,9 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                           <div
                             onClick={(e) => {
                               e.stopPropagation();
-                              onStatusMenuOpen(statusMenuCellKey === cellKey ? null : cellKey);
+                              if (canEditThisCell) {
+                                onStatusMenuOpen(statusMenuCellKey === cellKey ? null : cellKey);
+                              }
                             }}
                             style={{
                               width: '20px',
@@ -1249,7 +1296,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                               alignItems: 'center',
                               justifyContent: 'center',
                               flexShrink: 0,
-                              cursor: 'pointer',
+                              cursor: canEditThisCell ? 'pointer' : 'default',
                               opacity: statusType === 'BACKLOG' ? (hoveredCellKey === cellKey ? 1 : 0.15) : 1,
                               transition: 'opacity 0.2s ease',
                             }}
@@ -1268,7 +1315,9 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                             <div
                               onClick={(e) => {
                                 e.stopPropagation();
-                                onCommentDeadlineEditingChange(cellKey);
+                                if (canEditThisCell) {
+                                  onCommentDeadlineEditingChange(cellKey);
+                                }
                               }}
                               style={{
                                 padding: '2px 8px',
@@ -1278,15 +1327,15 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                                 display: 'inline-flex',
                                 alignItems: 'center',
                                 justifyContent: 'center',
-                                cursor: 'pointer',
+                                cursor: canEditThisCell ? 'pointer' : 'default',
                               }}
-                              title="Изменить срок комментария"
+                              title={canEditThisCell ? "Изменить срок комментария" : "Срок комментария"}
                             >
                               <span style={{ fontSize: '11px', fontWeight: 500, color: '#666', whiteSpace: 'nowrap' }}>
                                 Срок: {dayjs(update.due_date).format('DD.MM.YYYY')}
                               </span>
                             </div>
-                          ) : (
+                          ) : canEditThisCell ? (
                             <Button
                               type="text"
                               size="small"
@@ -1313,7 +1362,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                               }}
                               title="Установить срок для комментария"
                             />
-                          )}
+                          ) : null}
                         </>
                       )}
 
@@ -1419,8 +1468,8 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                         </div>
                       ) : (
                         <>
-                          {/* Показываем кнопку добавления ответственного только если есть комментарий */}
-                          {update && (
+                          {/* Показываем кнопку добавления ответственного только если есть комментарий и есть права */}
+                          {update && canEditThisCell && (
                             <Button
                               type="text"
                               size="small"
@@ -1460,17 +1509,19 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                       {responsibles.map((responsible) => (
                         <div key={responsible.id} style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
                           <span style={{ fontSize: '12px', color: '#666', whiteSpace: 'nowrap' }}>{responsible.name}</span>
-                          <Button
-                            type="text"
-                            size="small"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onRemoveResponsible(issue.id, updateId, responsible.id);
-                            }}
-                            style={{ padding: '0 4px', minWidth: 'auto', height: 'auto', color: '#999' }}
-                          >
-                            ✕
-                          </Button>
+                          {canEditThisCell && (
+                            <Button
+                              type="text"
+                              size="small"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onRemoveResponsible(issue.id, updateId, responsible.id);
+                              }}
+                              style={{ padding: '0 4px', minWidth: 'auto', height: 'auto', color: '#999' }}
+                            >
+                              ✕
+                            </Button>
+                          )}
                         </div>
                       ))}
                     </>

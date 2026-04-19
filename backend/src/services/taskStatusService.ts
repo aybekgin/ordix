@@ -6,10 +6,76 @@ import {
   TaskStatusUpdateResponseDTO,
   StatusTypeDTO,
 } from '../dtos/TaskStatusUpdateDTO';
+import { IssueProject } from '../entities/IssueProject';
+import { CompanyUser, CompanyRole } from '../entities/CompanyUser';
+import { ProjectMember } from '../entities/ProjectMember';
+import { Project } from '../entities/Project';
 
 export class TaskStatusService {
   private statusRepository = AppDataSource.getRepository(TaskStatusUpdate);
   private responsibleRepository = AppDataSource.getRepository('TaskStatusUpdateResponsible');
+  private issueProjectRepository = AppDataSource.getRepository(IssueProject);
+  private companyUserRepository = AppDataSource.getRepository(CompanyUser);
+  private projectMemberRepository = AppDataSource.getRepository(ProjectMember);
+  private projectRepository = AppDataSource.getRepository(Project);
+
+  /**
+   * Проверяет, имеет ли пользователь доступ к проекту issue
+   * Используется для валидации ответственных
+   */
+  private async validateUserAccessToIssue(issueId: string, userId: string): Promise<boolean> {
+    // Получаем проекты, к которым привязан issue
+    const issueProjects = await this.issueProjectRepository.find({
+      where: { issue_id: issueId },
+    });
+
+    if (issueProjects.length === 0) {
+      return false;
+    }
+
+    // Проверяем доступ пользователя хотя бы к одному из проектов
+    for (const issueProject of issueProjects) {
+      const projectId = issueProject.project_id;
+
+      // Получаем проект с company_id
+      const project = await this.projectRepository.findOne({
+        where: { id: projectId },
+      });
+
+      if (!project || !project.company_id) {
+        continue;
+      }
+
+      // Проверяем членство в компании
+      const companyUser = await this.companyUserRepository.findOne({
+        where: {
+          company_id: project.company_id,
+          user_id: userId,
+        },
+      });
+
+      if (companyUser) {
+        // Если пользователь OWNER/ADMIN компании - имеет доступ
+        if (companyUser.role === CompanyRole.OWNER || companyUser.role === CompanyRole.ADMIN) {
+          return true;
+        }
+
+        // Если MEMBER/VIEWER - проверяем членство в проекте
+        const projectMember = await this.projectMemberRepository.findOne({
+          where: {
+            project_id: projectId,
+            user_id: userId,
+          },
+        });
+
+        if (projectMember) {
+          return true;
+        }
+      }
+    }
+
+    return false;
+  }
 
   /**
    * Создать новый статус задачи
@@ -152,6 +218,19 @@ export class TaskStatusService {
 
     // Если пришел массив ответственных, обновляем связи
     if (dto.responsibles && Array.isArray(dto.responsibles)) {
+      // Валидируем доступ каждого ответственного к проекту issue
+      const issueId = status.issue_id;
+
+      for (const responsible of dto.responsibles) {
+        const hasAccess = await this.validateUserAccessToIssue(issueId, responsible.id);
+
+        if (!hasAccess) {
+          throw new Error(
+            `User ${responsible.name} (${responsible.account}) does not have access to this issue's project. Only project members can be assigned as responsible.`
+          );
+        }
+      }
+
       // Удаляем старые связи
       await this.responsibleRepository.delete({ task_status_update_id: statusId });
 

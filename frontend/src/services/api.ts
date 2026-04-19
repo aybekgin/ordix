@@ -1,6 +1,7 @@
 import axios from 'axios';
 import type { LoginResponse, RegisterResponse, AuthTokens } from '../types';
 import keycloak from '../auth/keycloak';
+import { notification } from 'antd';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
 
@@ -59,13 +60,12 @@ api.interceptors.response.use(
       const errorMessage = error.response?.data?.error || 'Access denied. You don\'t have permission to perform this action.';
       error.message = errorMessage;
 
-      // Redirect to access-denied page for navigation requests
-      // But not for API calls that handle their own errors
-      if (!originalRequest.url?.includes('/api/')) {
-        setTimeout(() => {
-          window.location.href = '/access-denied';
-        }, 100);
-      }
+      // Show notification instead of redirect
+      notification.error({
+        message: 'Доступ запрещен',
+        description: errorMessage,
+        duration: 4,
+      });
 
       return Promise.reject(error);
     }
@@ -157,7 +157,7 @@ export const userAPI = {
   getById: (id: string) => api.get(`/users/${id}`),
   create: (data: any) => api.post('/users', data),
   update: (id: string, data: any) => api.put(`/users/${id}`, data),
-  delete: (id: string) => api.delete(`/users/${id}`),
+  deleteMe: () => api.delete('/users/me'), // Self-deletion only
   // Company memberships
   getCompanyMemberships: (userId: string) => api.get(`/users/${userId}/companies`),
   updateCompanyMemberships: (userId: string, memberships: Array<{ companyId: string; role: string }>) =>
@@ -287,5 +287,12 @@ export const projectMemberAPI = {
   removeMember: (projectId: string, userId: string) =>
     api.delete(`/projects/${projectId}/members/${userId}`),
 };
+
+// Aliases for backward compatibility and convenience
+export const users = userAPI;
+export const projects = projectAPI;
+export const tasks = taskAPI;
+export const issues = issueAPI;
+export const companies = companyAPI;
 
 export default api;

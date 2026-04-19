@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
-import { Table, Button, Modal, Form, Input, Space, message, Popconfirm, Spin, Tag } from 'antd';
-import { PlusOutlined, EditOutlined, DeleteOutlined, TeamOutlined } from '@ant-design/icons';
+import { Table, Button, Modal, Form, Input, Space, message, Popconfirm, Spin, Tag, Descriptions } from 'antd';
+import { PlusOutlined, EditOutlined, DeleteOutlined, TeamOutlined, EyeOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { companyAPI } from '../services/api';
 import { Company, CompanyRole } from '../types';
@@ -16,7 +16,9 @@ export default function CompaniesPage() {
   const [companies, setCompanies] = useState<CompanyWithRole[]>([]);
   const [loading, setLoading] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isDetailsModalOpen, setIsDetailsModalOpen] = useState(false);
   const [editingCompany, setEditingCompany] = useState<Company | null>(null);
+  const [viewingCompany, setViewingCompany] = useState<CompanyWithRole | null>(null);
   const [form] = Form.useForm();
 
   useEffect(() => {
@@ -131,13 +133,23 @@ export default function CompaniesPage() {
     return role === CompanyRole.OWNER;
   };
 
+  const showDetailsModal = (companyWithRole: CompanyWithRole) => {
+    setViewingCompany(companyWithRole);
+    setIsDetailsModalOpen(true);
+  };
+
+  const closeDetailsModal = () => {
+    setIsDetailsModalOpen(false);
+    setViewingCompany(null);
+  };
+
   const columns: ColumnsType<CompanyWithRole> = [
     {
       title: 'Name',
       dataIndex: ['company', 'name'],
       key: 'name',
       render: (name: string, record) => (
-        <a onClick={() => navigate(`/companies/${record.company.id}`)}>{name}</a>
+        <a onClick={() => showDetailsModal(record)} style={{ cursor: 'pointer' }}>{name}</a>
       ),
     },
     {
@@ -165,6 +177,12 @@ export default function CompaniesPage() {
       width: 150,
       render: (_, record) => (
         <Space size="small">
+          <Button
+            shape="circle"
+            icon={<EyeOutlined />}
+            onClick={() => showDetailsModal(record)}
+            title="View Details"
+          />
           <Button
             shape="circle"
             icon={<TeamOutlined />}
@@ -247,6 +265,56 @@ export default function CompaniesPage() {
             <Input placeholder="my-company" disabled={!!editingCompany} />
           </Form.Item>
         </Form>
+      </Modal>
+
+      {/* Company Details Modal */}
+      <Modal
+        title={viewingCompany?.company.name}
+        open={isDetailsModalOpen}
+        onCancel={closeDetailsModal}
+        footer={[
+          <Button key="close" onClick={closeDetailsModal}>
+            Close
+          </Button>,
+          canEdit(viewingCompany?.role || CompanyRole.VIEWER) && (
+            <Button
+              key="members"
+              icon={<TeamOutlined />}
+              onClick={() => {
+                closeDetailsModal();
+                navigate(`/companies/${viewingCompany?.company.id}/members`);
+              }}
+            >
+              Manage Members
+            </Button>
+          ),
+        ]}
+        width={700}
+      >
+        {viewingCompany && (
+          <Descriptions column={1} bordered>
+            <Descriptions.Item label="Company ID">
+              {viewingCompany.company.id}
+            </Descriptions.Item>
+            <Descriptions.Item label="Name">
+              {viewingCompany.company.name}
+            </Descriptions.Item>
+            <Descriptions.Item label="Slug">
+              {viewingCompany.company.slug}
+            </Descriptions.Item>
+            <Descriptions.Item label="Your Role">
+              <Tag color={getRoleColor(viewingCompany.role)}>
+                {getRoleText(viewingCompany.role)}
+              </Tag>
+            </Descriptions.Item>
+            <Descriptions.Item label="Created">
+              {new Date(viewingCompany.company.created_at).toLocaleString()}
+            </Descriptions.Item>
+            <Descriptions.Item label="Last Updated">
+              {new Date(viewingCompany.company.updated_at).toLocaleString()}
+            </Descriptions.Item>
+          </Descriptions>
+        )}
       </Modal>
     </div>
   );

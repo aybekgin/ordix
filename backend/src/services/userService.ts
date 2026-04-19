@@ -22,6 +22,7 @@ export class UserService {
 
   async getAllUsers(): Promise<any[]> {
     const users = await this.userRepository.find({
+      where: { deleted_at: null }, // Only non-deleted users
       relations: ['primaryCompany'],
       order: { created_at: 'DESC' },
     });
@@ -54,16 +55,20 @@ export class UserService {
     const searchQuery = `%${query}%`;
     return this.userRepository
       .createQueryBuilder('user')
-      .where('LOWER(user.name) LIKE LOWER(:query)', { query: searchQuery })
-      .orWhere('LOWER(user.account) LIKE LOWER(:query)', { query: searchQuery })
-      .orWhere('LOWER(user.email) LIKE LOWER(:query)', { query: searchQuery })
+      .where('user.deleted_at IS NULL') // Only non-deleted users
+      .andWhere(
+        '(LOWER(user.name) LIKE LOWER(:query) OR LOWER(user.account) LIKE LOWER(:query) OR LOWER(user.email) LIKE LOWER(:query))',
+        { query: searchQuery }
+      )
       .orderBy('user.name', 'ASC')
       .limit(10)
       .getMany();
   }
 
   async getUserById(id: string): Promise<User | null> {
-    return this.userRepository.findOne({ where: { id } });
+    return this.userRepository.findOne({
+      where: { id, deleted_at: null } // Only non-deleted users
+    });
   }
 
   async createUser(data: CreateUserAdminDTO): Promise<User> {
@@ -91,6 +96,25 @@ export class UserService {
     return this.userRepository.save(user);
   }
 
+  /**
+   * Soft delete user - sets deleted_at timestamp
+   * This is a logical deletion, user data remains in database
+   * Can be restored within 30 days by support
+   */
+  async softDeleteUser(id: string): Promise<boolean> {
+    const user = await this.getUserById(id);
+    if (!user) return false;
+
+    user.deleted_at = new Date();
+    await this.userRepository.save(user);
+    return true;
+  }
+
+  /**
+   * Hard delete - permanently removes user from database
+   * ONLY FOR ADMIN USE OR AUTOMATED CLEANUP
+   * Should not be exposed via API
+   */
   async deleteUser(id: string): Promise<boolean> {
     const result = await this.userRepository.delete(id);
     return result.affected ? result.affected > 0 : false;

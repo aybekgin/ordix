@@ -15,9 +15,18 @@ interface CompanyWithRole {
   role: string;
 }
 
+interface UserPermissions {
+  companyRole?: string;
+  projectPermission?: string;
+  canEdit: boolean;
+  canDelete: boolean;
+  canManageMembers: boolean;
+}
+
 interface TableProject extends Project {
   key: string;
   children?: TableProject[];
+  userPermissions?: UserPermissions;
 }
 
 export default function ProjectsPage() {
@@ -70,15 +79,16 @@ export default function ProjectsPage() {
     }
   };
 
-  const buildTableTree = (flatProjects: Project[]): TableProject[] => {
+  const buildTableTree = (flatProjects: any[]): TableProject[] => {
     const projectMap = new Map<string, TableProject>();
 
-    // First pass: create all nodes
+    // First pass: create all nodes (preserve userPermissions from backend)
     flatProjects.forEach((project) => {
       projectMap.set(project.id, {
         ...project,
         key: project.id,
         children: [],
+        userPermissions: project.userPermissions, // Keep permissions from backend
       });
     });
 
@@ -286,32 +296,49 @@ export default function ProjectsPage() {
       title: 'Actions',
       key: 'actions',
       width: 150,
-      render: (_: any, record: TableProject) => (
-        <Space size="small">
-          <Button
-            shape="circle"
-            icon={<TeamOutlined />}
-            onClick={() => navigate(`/projects/${record.id}/members`)}
-            title="Members"
-          />
-          <Button
-            type="primary"
-            shape="circle"
-            icon={<EditOutlined />}
-            onClick={() => showModal(record)}
-            title="Edit"
-          />
-          <Popconfirm
-            title="Delete Project"
-            description="Are you sure you want to delete this project?"
-            onConfirm={() => handleDelete(record.id)}
-            okText="Yes"
-            cancelText="No"
-          >
-            <Button type="primary" danger shape="circle" icon={<DeleteOutlined />} title="Delete" />
-          </Popconfirm>
-        </Space>
-      ),
+      render: (_: any, record: TableProject) => {
+        const permissions = record.userPermissions;
+        const canManageMembers = permissions?.canManageMembers ?? false;
+        const canEdit = permissions?.canEdit ?? false;
+        const canDelete = permissions?.canDelete ?? false;
+
+        return (
+          <Space size="small">
+            <Button
+              shape="circle"
+              icon={<TeamOutlined />}
+              onClick={() => navigate(`/projects/${record.id}/members`)}
+              disabled={!canManageMembers}
+              title={canManageMembers ? "Members" : "No permission to manage members"}
+            />
+            <Button
+              type="primary"
+              shape="circle"
+              icon={<EditOutlined />}
+              onClick={() => showModal(record)}
+              disabled={!canEdit}
+              title={canEdit ? "Edit" : "No permission to edit"}
+            />
+            <Popconfirm
+              title="Delete Project"
+              description="Are you sure you want to delete this project?"
+              onConfirm={() => handleDelete(record.id)}
+              okText="Yes"
+              cancelText="No"
+              disabled={!canDelete}
+            >
+              <Button
+                type="primary"
+                danger
+                shape="circle"
+                icon={<DeleteOutlined />}
+                disabled={!canDelete}
+                title={canDelete ? "Delete" : "No permission to delete"}
+              />
+            </Popconfirm>
+          </Space>
+        );
+      },
     },
   ];
 

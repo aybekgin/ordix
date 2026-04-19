@@ -49,10 +49,6 @@ export default function Layout() {
 
   const navigationMenu = [
     {
-      key: 'users',
-      label: <Link to="/users">Users</Link>,
-    },
-    {
       key: 'companies',
       label: <Link to="/companies">Companies</Link>,
     },

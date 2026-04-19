@@ -4,8 +4,9 @@
  */
 
 import { useEffect, useState } from 'react';
-import { issueAPI, projectAPI, projectColumnAPI } from '../services/api';
-import type { ProjectColumn, Issue, DailyUpdate } from '../types';
+import { issueAPI, projectAPI, projectColumnAPI, projectMemberAPI } from '../services/api';
+import { useAuthStore } from '../stores/authStore';
+import type { ProjectColumn, Issue, DailyUpdate, ProjectPermission } from '../types';
 
 interface ProjectPathItem {
   id: string;
@@ -19,6 +20,7 @@ interface UseProjectDataReturn {
   projectPath: ProjectPathItem[];
   projectColumns: ProjectColumn[];
   hiddenColumns: Set<string>;
+  userPermission: ProjectPermission | null;
   loading: boolean;
   setIssues: (issues: Issue[]) => void;
   setProjectColumns: (columns: ProjectColumn[]) => void;
@@ -119,7 +121,9 @@ export const useProjectData = (projectId: string | undefined): UseProjectDataRet
   const [projectPath, setProjectPath] = useState<ProjectPathItem[]>([]);
   const [projectColumns, setProjectColumns] = useState<ProjectColumn[]>([]);
   const [hiddenColumns, setHiddenColumns] = useState<Set<string>>(new Set());
+  const [userPermission, setUserPermission] = useState<ProjectPermission | null>(null);
   const [loading, setLoading] = useState(true);
+  const user = useAuthStore((state) => state.user);
 
   useEffect(() => {
     const loadData = async () => {
@@ -159,6 +163,24 @@ export const useProjectData = (projectId: string | undefined): UseProjectDataRet
         } catch (error) {
           console.error('Failed to load project columns:', error);
         }
+
+        // Fetch user's permission for this project
+        if (user?.id) {
+          try {
+            const membersResponse = await projectMemberAPI.getMembers(projectId);
+            const currentUserMember = membersResponse.data.find(
+              (member: any) => member.user_id === user.id
+            );
+            if (currentUserMember) {
+              setUserPermission(currentUserMember.permission as ProjectPermission);
+            } else {
+              setUserPermission(null);
+            }
+          } catch (error) {
+            console.error('Failed to load user permission:', error);
+            setUserPermission(null);
+          }
+        }
       } catch (error) {
         console.error('Failed to load data:', error);
         // Use mock data as fallback
@@ -169,7 +191,7 @@ export const useProjectData = (projectId: string | undefined): UseProjectDataRet
     };
 
     loadData();
-  }, [projectId]);
+  }, [projectId, user]);
 
   return {
     issues,
@@ -178,6 +200,7 @@ export const useProjectData = (projectId: string | undefined): UseProjectDataRet
     projectPath,
     projectColumns,
     hiddenColumns,
+    userPermission,
     loading,
     setIssues,
     setProjectColumns,
