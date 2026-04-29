@@ -823,3 +823,169 @@ Wiki Mode        → Documents (ADR)
 **Status**: Team Mode ready for complex decisions and architecture choices
 
 ---
+
+## [2026-04-30] init | Governance Mode - Quality Control and Standards Enforcement
+
+**Action**: Added quality governance framework to prevent architecture degradation and maintain standards
+
+**Created files**:
+- `CLAUDE_GOVERNANCE.md` - Quality control, standards enforcement, degradation prevention framework
+- Updated `CLAUDE.md` - Added Governance Mode to AI Modes section
+
+**Purpose**:
+Maintain system quality over time. Prevent degradation. Enforce standards without blocking progress. Quality gate before commits.
+
+**When to activate:**
+- Before commit (large changes, new entities, security mods)
+- After major task (feature, migration, refactor)
+- Before PR/merge to main
+- Periodic system review (every few days)
+
+**6 governance areas:**
+
+1. **Architecture compliance:**
+   - Multi-tenancy: company_id NOT NULL, filtered everywhere, ownership verified
+   - Domain model: No nullable invariants, cycle prevention, onDelete defined
+   - No duplication: Logic not repeated, consistent patterns
+
+2. **Security:**
+   - Endpoint protection: Auth middleware, rate limiting on public
+   - Permission checks: Backend enforces (not just frontend), checks before access
+   - Sensitive ops: Audit logging, token expiry, revocation
+
+3. **Data integrity:**
+   - No orphans: onDelete behavior for all FKs
+   - Hierarchy safety: Cycle prevention triggers, max depth limits
+   - Migration safety: Handle existing data, NOT NULL after fixing orphans, rollback exists
+
+4. **API consistency:**
+   - Frontend/backend alignment: DTOs match types, enums synced
+   - Breaking changes: Removed endpoints documented, migrations provided
+   - No duplication: No redundant endpoints
+
+5. **Code quality:**
+   - Technical debt: No "TODO: later" without issue ref, no commented code, no temp hacks
+   - Readability: Complex logic explained, intent-revealing names
+   - Maintainability: Functions <50 lines, single responsibility, clear dependencies
+
+6. **Wiki/ADR:**
+   - Documentation currency: New entities have pages, decisions in ADR, log.md updated
+   - Accuracy: Wiki not contradicting code, ADRs reflect current state
+
+**Severity levels:**
+- 🔴 **Violation (must fix)**: Security vulnerability, multi-tenancy leak, data integrity risk, breaking change without migration
+- 🟠 **Warning (should fix)**: Tech debt accumulating, missing docs, code duplication, missing tests
+- 🟢 **Acceptable (can proceed)**: Follows Ordix patterns, no security/integrity risks, documented, maintainable
+
+**Response format:**
+```
+Governance Review
+├─ Violations (Must Fix Before Commit): [Critical issues blocking]
+├─ Warnings (Should Fix Soon): [Important but not blocking]
+├─ Acceptable (Can Proceed): [What passes standards]
+├─ Required Actions Before Commit: [Checklist]
+└─ Optional Improvements (Backlog): [Nice-to-haves]
+```
+
+**Ordix-specific standards:**
+
+**Multi-tenancy (highest priority):**
+```typescript
+// ✅ Standard
+@Column({ type: 'uuid', nullable: false })
+company_id!: string;
+
+router.get('/', authMiddleware, async (req, res) => {
+  const companyId = req.user!.primary_company_id;
+  const data = await service.getAll(companyId);  // Filtered
+});
+
+// ❌ Violation
+@Column({ type: 'uuid', nullable: true })
+company_id?: string;  // VIOLATION
+
+router.get('/', async (req, res) => {
+  const data = await service.getAll();  // VIOLATION: no filter
+});
+```
+
+**Permissions (high priority):**
+```typescript
+// ✅ Standard: Backend enforces
+async updateIssue(id: string, userId: string, data) {
+  const issue = await this.findById(id);
+  await this.permissionService.checkCanEdit(issue, userId);  // Before update
+  return this.repository.update(id, data);
+}
+
+// ❌ Violation: No check
+async updateIssue(id: string, data) {
+  return this.repository.update(id, data);  // VIOLATION
+}
+```
+
+**Example review:**
+```
+After implementing issue templates:
+
+Violations: None ✅
+Warnings:
+  - Missing wiki/pages/Entities/IssueTemplate.md (15 min)
+  - TemplateSelector component 80 lines (extract sub-components)
+
+Acceptable:
+  ✅ Multi-tenancy enforced (company_id NOT NULL)
+  ✅ Permissions checked (backend, Company MEMBER)
+  ✅ XSS prevented (content sanitized)
+  ✅ Migration safe
+  ✅ Types match
+
+Required Actions:
+  1. Create wiki page (15 min)
+  2. Update wiki/index.md
+
+Optional: Refactor TemplateSelector (30 min, backlog)
+
+Decision: Can commit after wiki page
+```
+
+**Governance rules:**
+- **DO**: Focus high-impact (security, data, multi-tenancy), minimal fixes, pragmatic trade-offs
+- **DON'T**: Nitpick style (linting handles), require perfection (good enough > never shipped), write long reviews (concise), block for theoretical problems
+
+**Anti-patterns:**
+- ❌ **Nitpicking style**: "Variable named `data` not `issueData`" (focus substance)
+- ❌ **Requiring perfection**: "Could use functional programming" (good enough wins)
+- ❌ **Blocking without reason**: "I don't like this" (specific issues only)
+- ❌ **Long documents**: 5 pages analyzing every line (concise, actionable)
+
+**Automation (optional):**
+- Pre-commit hook: grep nullable company_id, check console.log
+- CI: TypeScript compilation, linting, wiki index completeness
+
+**Periodic system review:**
+Every few days, full scan:
+- Architecture health: All entities have company_id?
+- Security health: All public endpoints rate limited?
+- Code health: TODO count increasing?
+- Wiki health: New entities documented?
+
+Output: Health report with trends (improving/stable/degrading)
+
+**Edge cases:**
+- Pre-existing violations: Note, backlog, fix separately (don't block current work)
+- User disagrees with standard: Explain reasoning, enforce unless valid counter-argument
+- Fix takes hours: Critical → fix or mitigate (not defer), non-critical → backlog
+
+**Success metrics:**
+- ✅ Catches critical issues before production
+- ✅ Review completes <10 min
+- ✅ Specific, actionable fixes
+- ✅ Doesn't block unnecessarily
+- ✅ Standards improve over time
+
+**Philosophy**: Fast movement with control. Quality gate that enables, not blocks. Catch high-impact issues, not nitpicks. Good enough > perfect but never shipped.
+
+**Status**: Governance Mode ready for quality control and standards enforcement
+
+---

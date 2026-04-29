@@ -372,6 +372,57 @@ For continuous improvement through small, safe, incremental tasks with user appr
 
 **Principles:** One task at a time. Always wait for approval. Small and safe only. Continuous improvement, not revolution.
 
+### Governance Mode (CLAUDE_GOVERNANCE.md)
+
+For quality control, standards enforcement, and preventing architecture degradation, follow `CLAUDE_GOVERNANCE.md`.
+
+**Use this mode when:**
+- Before committing changes (large changes, new entities, security modifications)
+- After completing major task (feature, migration, refactor)
+- Before PR/merge to main branch
+- Periodic system review (every few days)
+
+**What Governance checks:**
+1. **Architecture** - Multi-tenancy, domain model integrity, no duplication
+2. **Security** - Endpoint protection, permission checks, input sanitization
+3. **Data integrity** - No orphans, cycle prevention, safe migrations
+4. **API consistency** - Types match, no breaking changes, enum sync
+5. **Code quality** - No obvious debt, readable, maintainable
+6. **Wiki/ADR** - Decisions documented, wiki current, no contradictions
+
+**Severity levels:**
+- 🔴 **Violation** (must fix) - Security, multi-tenancy leak, data integrity risk
+- 🟠 **Warning** (should fix) - Tech debt, missing docs, duplication
+- 🟢 **Acceptable** (can proceed) - Follows standards, safe to commit
+
+**Key benefit:** Prevent degradation over time. Catch high-impact issues before production. Maintain standards without blocking progress.
+
+**Principles:** Fast movement with control. Focus high-impact, not nitpicks. Enable, don't block. Good enough > perfect but never shipped.
+
+### Anti-Overengineering Guard (CLAUDE_GUARD.md)
+
+For simplicity and preventing unnecessary complexity, follow `CLAUDE_GUARD.md`.
+
+**Use this mode when:**
+- Solution feels too complex
+- Multiple approaches exist and unclear which is simpler
+- Architecture discussions get heavy
+- Before adding new "systems" or "modes"
+- When considering "future-proofing"
+
+**What it checks:**
+1. Is there a real problem? (not hypothetical)
+2. Is there a simpler solution?
+3. Is complexity proportional to value?
+4. Is this premature optimization?
+5. Are we duplicating systems?
+
+**Key benefit:** Prevents project from drowning in complexity. Keeps focus on shipping simple solutions that work.
+
+**Principles:** Simple > Perfect. Cut scope ruthlessly. Question "enterprise" patterns. The best code is no code at all.
+
+**Warning:** If you use Guard Mode more often than writing code, something went wrong. Guard itself must stay simple.
+
 ### Session Continuity (wiki/active.md)
 
 `wiki/active.md` is automatically injected into every session via SessionStart hook. It maintains:
