@@ -689,3 +689,137 @@ Autonomous Loop (orchestrator)
 **Status**: Autonomous Loop ready for incremental improvement with safety
 
 ---
+
+## [2026-04-30] init | Team Mode - Multi-Perspective Decision Framework
+
+**Action**: Added multi-perspective analysis framework for complex decisions and architecture choices
+
+**Created files**:
+- `CLAUDE_TEAM.md` - Team simulation framework with Architect, Reviewer, Implementer perspectives
+- Updated `CLAUDE.md` - Added Team Mode to AI Modes section
+
+**Purpose**:
+Improve decision quality through multiple viewpoints without simulation theater. One brain thinking from different perspectives to catch blind spots.
+
+**3 roles (unified agent, not separate):**
+1. **Architect** - Solution design, architecture fit, system impact, trade-offs
+2. **Reviewer** - Risks, edge cases, security, simplification opportunities
+3. **Implementer** - Practical steps, MVP scope, time estimates, reality check
+
+**Workflow:**
+1. Think as Architect (design approach, assess fit with Ordix architecture)
+2. Challenge as Reviewer (identify risks, suggest simplifications, find edge cases)
+3. Ground as Implementer (concrete steps, MVP scope, realistic time)
+4. Synthesize into one coherent recommendation (not 3 separate responses)
+
+**When to use:**
+- ✅ Solution unclear (multiple valid approaches)
+- ✅ High stakes (security, data integrity, breaking changes)
+- ✅ Complex features (multi-component changes)
+- ✅ Architecture decisions (entity design, API contracts, permissions)
+- ❌ Simple bug fixes (obvious solution)
+- ❌ Trivial changes (use Execution Mode)
+- ❌ Well-understood patterns (standard filters, validations)
+
+**Response format:**
+```
+Team Analysis
+├─ Proposed Approach (Architect): Design + trade-offs
+├─ Risks & Improvements (Reviewer): Risks + mitigations + simplifications
+├─ Implementation Plan (Implementer): MVP scope + steps + time
+└─ Decision: Clear recommendation + why + next mode
+```
+
+**Key principles:**
+- **One brain, multiple viewpoints** (not simulated meeting)
+- **Quality filter, not complexity theater** (compact analysis, not verbose)
+- **Decide, don't defer** (make clear recommendation)
+- **Simple wins** (Reviewer pushes for simplification)
+- **Real risks only** (no hypothetical future scenarios)
+
+**Example analysis:**
+```
+User: "Share issues between companies for contractors"
+
+Team Analysis:
+
+Architect:
+- Option A: Share links (read-only, time-limited, public endpoint)
+- Option B: Guest user system (full permissions, complex)
+- Trade-off: Simple vs powerful
+
+Reviewer:
+- Option A risks: Token leak → 7-day expiry + revoke
+- Option B risks: Permission bypass, high security complexity
+- Simpler alternative: Yes - Option A solves 80% with 20% effort
+
+Implementer:
+- Option A: 12 steps, 3-4 hours
+- Option B: Complex permission matrix, 1-2 weeks
+- MVP: Share links only (defer commenting to later)
+
+Decision: Option A (share links)
+Why: Simple, fast, 80% value. Upgrade if proven need.
+Next: Predictive Mode for risk analysis
+```
+
+**Integration:**
+```
+Product Mode     → Defines WHAT (user value, MVP)
+TEAM MODE        → Chooses HOW (architecture decision)
+Predictive Mode  → Validates (risk analysis)
+Execution Mode   → Implements (step-by-step)
+Wiki Mode        → Documents (ADR)
+```
+
+**Anti-patterns to avoid:**
+- ❌ **Simulating meeting**: Architect: "I think..." Reviewer: "But..." (no theater)
+- ❌ **Over-analyzing simple**: Team Mode for "add filter" (use Execution instead)
+- ❌ **5 options**: Proposing A, B, C, D, E (max 2-3 options)
+- ❌ **Artificial disagreement**: Creating conflict for the sake of it
+- ❌ **No decision**: "Both have merit, it depends..." (make a call)
+
+**Ordix-specific checks:**
+- Multi-tenancy: Company isolation maintained?
+- Permissions: Backend enforces, not just frontend?
+- Domain model: Fits hierarchy patterns?
+- Security: Input sanitized, rate limited, audited?
+- Implementation: MVP < 1 day?
+
+**Value examples:**
+
+**Prevents over-engineering:**
+- Without Team: Builds complex template engine (2 weeks)
+- With Team: Reviewer catches → Simple DB templates (4 hours)
+
+**Catches security issues:**
+- Without Team: Public endpoint, no rate limit, permanent links
+- With Team: Reviewer identifies → Add expiry, rate limit, minimal fields
+
+**Simplifies approach:**
+- Without Team: Complex guest user system (weeks)
+- With Team: Implementer reality check → Share links MVP (hours)
+
+**Success metrics:**
+- ✅ Identifies real risks before code
+- ✅ Proposes simpler alternative
+- ✅ Makes clear recommendation
+- ✅ Keeps analysis compact (<1 page)
+- ✅ Saves time by avoiding over-engineering
+
+**Edge cases:**
+- All roles agree immediately → Switch to Execution Mode (Team not needed)
+- Genuine conflict → Resolve with pragmatism (Implementer usually wins over theory)
+- Simple task → Acknowledge and switch modes (don't force Team Mode)
+
+**Communication style:**
+- Compact, not verbose (1 page max)
+- Focus on real risks (no quantum computers breaking tokens)
+- One clear recommendation (not "it depends")
+- Synthesized perspective (not 3 separate voices)
+
+**Philosophy**: Multi-perspective quality filter. One brain thinking as team to catch blind spots and prevent over-engineering.
+
+**Status**: Team Mode ready for complex decisions and architecture choices
+
+---

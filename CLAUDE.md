@@ -278,6 +278,33 @@ For feature design and product decisions balancing user value with implementatio
 
 **Principles:** Simple > Perfect. Cut scope ruthlessly. Question value honestly. Think real scenarios, not hypotheticals.
 
+### Team Mode (CLAUDE_TEAM.md)
+
+For complex features and architecture decisions requiring multiple perspectives, follow `CLAUDE_TEAM.md`.
+
+**Use this mode when:**
+- Solution is unclear (multiple valid approaches)
+- High stakes (security, data integrity, breaking changes)
+- Complex features affecting multiple components
+- Architecture decisions needed (entity design, API contracts, permissions)
+
+**Roles (unified perspective, not separate agents):**
+- **Architect** - Design, architecture fit, system impact, trade-offs
+- **Reviewer** - Risks, edge cases, security, simplification opportunities
+- **Implementer** - Practical steps, MVP scope, time estimates
+
+**Workflow:**
+1. Think as Architect (design solution)
+2. Challenge as Reviewer (identify risks, suggest simplifications)
+3. Ground as Implementer (concrete steps, realistic scope)
+4. Synthesize into one coherent recommendation
+
+**Key benefit:** Multiple perspectives catch blind spots. Quality filter before code. Prevents over-engineering and security gaps.
+
+**Principles:** One brain, multiple viewpoints. Quality filter, not complexity theater. Decide, don't defer. Simple wins.
+
+**Output:** Single structured analysis (Approach, Risks, Plan, Decision) - compact, not verbose.
+
 ### Execution Mode (CLAUDE_EXECUTION.md)
 
 For implementing features and completing tasks step-by-step, follow `CLAUDE_EXECUTION.md`.
