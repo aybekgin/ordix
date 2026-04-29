@@ -117,3 +117,41 @@ Entry types: `ingest`, `query`, `lint`, `sync`, `refactor`, `init`
 - Synthesis over documentation (extract meaning, connect concepts)
 
 ---
+
+## [2026-04-29] ingest | Critical missing pages - Company, IssueProject, Permissions
+
+**Action**: Created 3 high-priority pages to reduce broken links (35 → ~20)
+
+**Created pages**:
+1. [[Entities/Company]] - Multi-tenant isolation with soft delete, slug-based URLs, creator tracking
+2. [[Entities/IssueProject]] - M:N join enabling multi-project issues with link types (ORIGIN/ESCALATED/SHARED), Jira-style ranking
+3. [[Concepts/Permissions]] - Full RBAC documentation with Company roles and Project permissions matrix
+
+**Key insights**:
+- Company uses soft delete via DeleteDateColumn (data retention for audit)
+- IssueProject has dual ranking: legacy `display_order` (INT) + new `rank` (BIGINT) for Jira-style lexicographic ordering
+- Permissions use hybrid model: Company OWNER/ADMIN bypass ProjectMember checks (auto-OWNER in all projects)
+- Link types enable cross-project workflows: ORIGIN (created here), ESCALATED (from support), SHARED (cross-team)
+- Per-project issue numbering via IssueProject.number field (same issue = different number in each project)
+
+**Sources read**:
+- backend/src/entities/Company.ts
+- backend/src/entities/IssueProject.ts
+- wiki/raw/PERMISSIONS_SYSTEM.md
+
+**Updated**:
+- wiki/index.md - Added 3 pages, updated statistics (11 total), updated backlog (5 entities, 1 concept remaining)
+
+**Broken links reduced**:
+- Before: ~35 broken references
+- After: ~20 broken references (removed Company, IssueProject, Permissions links)
+
+**Quality check**:
+- ✅ All pages follow template
+- ✅ All pages have genuine Open Questions
+- ✅ All pages cite sources
+- ✅ Deep synthesis (not copy-paste)
+
+**Status**: Core knowledge base established - ready for organic growth via user questions
+
+---

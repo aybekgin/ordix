@@ -1,8 +1,8 @@
 # Ordix Wiki Index
 
 **Last updated**: 2026-04-29
-**Total pages**: 8
-**Status**: Bootstrap complete
+**Total pages**: 11
+**Status**: Core knowledge base established
 
 ---
 
@@ -22,9 +22,11 @@ This index catalogs all pages in the Ordix wiki. Automatically maintained by Cla
 *Database entities and data models*
 
 - [[Entities/User]] - Authenticated accounts with hybrid local + Keycloak auth
+- [[Entities/Company]] - Multi-tenant isolation boundary with role-based access
 - [[Entities/Project]] - Work containers, hierarchical, company-scoped
 - [[Entities/Issue]] - Tasks/work items with hierarchical breakdown and multi-project support
 - [[Entities/IssueUpdate]] - Status timeline with comments and responsible user assignment
+- [[Entities/IssueProject]] - Many-to-many join with link types (ORIGIN/ESCALATED/SHARED)
 
 ---
 
@@ -33,6 +35,7 @@ This index catalogs all pages in the Ordix wiki. Automatically maintained by Cla
 *Technical concepts and implementations*
 
 - [[Concepts/Authentication]] - Hybrid Keycloak SSO + legacy local auth with JWKS validation
+- [[Concepts/Permissions]] - RBAC with Company roles (OWNER/ADMIN/MEMBER/VIEWER) and Project permissions
 
 ---
 
@@ -71,14 +74,14 @@ This index catalogs all pages in the Ordix wiki. Automatically maintained by Cla
 
 ## Statistics
 
-- **Entities**: 4 (User, Project, Issue, IssueUpdate)
-- **Concepts**: 1 (Authentication)
+- **Entities**: 6 (User, Company, Project, Issue, IssueUpdate, IssueProject)
+- **Concepts**: 2 (Authentication, Permissions)
 - **Architecture**: 2 (Project-Overview, Domain-Model)
 - **Features**: 0
 - **Comparisons**: 0
 - **Decisions**: 1 (002-Switch-to-Keycloak)
 
-**Total**: 8 pages
+**Total**: 11 pages
 
 ---
 
@@ -86,14 +89,12 @@ This index catalogs all pages in the Ordix wiki. Automatically maintained by Cla
 
 ### High Priority
 
-**Entities** (8 remaining):
-- Company - Multi-tenant isolation boundary
+**Entities** (5 remaining):
 - ProjectColumn - Kanban board columns
-- CompanyUser, ProjectMember, IssueProject, IssueResponsible, IssueUpdateResponsible (join tables)
+- CompanyUser, ProjectMember, IssueResponsible, IssueUpdateResponsible (join tables)
 - RefreshToken - OAuth refresh token storage
 
-**Concepts** (needed):
-- Permissions - RBAC system with roles (Admin, Manager, User)
+**Concepts** (1 remaining):
 - TypeORM-Migrations - Schema management approach
 
 **Decisions** (referenced but not created):
@@ -121,5 +122,5 @@ This index catalogs all pages in the Ordix wiki. Automatically maintained by Cla
 ---
 
 *Last synchronized with codebase*: 2026-04-29
-*Health score*: 8/10 (bootstrap complete, no broken links, good depth)
-*Next steps*: Expand based on user questions and code changes
+*Health score*: 9/10 (core entities documented, critical concepts covered, ~20 broken links remaining)
+*Next steps*: Fill join table entities, create architecture pages on demand
