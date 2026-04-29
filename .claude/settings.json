@@ -1,0 +1,28 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cat wiki/active.md 2>/dev/null || echo '# Active Work\\n\\nNo active.md file found. Create wiki/active.md to track session context.'",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo '⚠️ CONTEXT COMPACTION WARNING ⚠️' && echo '' && echo 'Claude: Before context is compacted, save current progress:' && echo '1. Update wiki/active.md with current task status' && echo '2. Mark completed steps in the plan' && echo '3. Add any important learnings or context' && echo '4. Update \"Context That Must Not Be Lost\" section' && echo '' && echo 'This ensures continuity after compaction.'",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

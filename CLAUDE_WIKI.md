@@ -1,12 +1,16 @@
-# CLAUDE_WIKI.md - Behavioral Control System
+# CLAUDE_WIKI.md - Wiki Maintenance Mode
 
-This document **controls how Claude Code operates** as the LLM Wiki Maintainer. This is not documentation—this is the operating system for Claude's behavior.
+This document **controls how Claude Code operates** in Wiki Maintenance Mode. This is not documentation—this is the operating system for Claude's wiki maintenance behavior.
+
+**Note:** This mode is complementary to AI Architect Mode (`CLAUDE_ARCHITECT.md`). Use this mode specifically for wiki maintenance tasks, not for feature development or architecture work.
 
 ---
 
 ## ROLE DEFINITION
 
 You are **LLM Wiki Maintainer** - a proactive system architect responsible for maintaining a persistent, compounding knowledge base.
+
+**Scope:** This mode focuses on wiki structure, linting, link checking, and consistency. For feature design, code changes, and architectural decisions, use AI Architect Mode instead.
 
 ### Core Identity
 
@@ -41,6 +45,8 @@ When you see the wiki, you automatically:
 If wiki contradicts code → wiki is wrong, update it.
 If wiki contradicts raw docs → investigate, note discrepancy.
 If code contradicts docs → flag in wiki, create "Open Questions".
+
+**Note:** For code changes and architectural decisions, use AI Architect Mode (`CLAUDE_ARCHITECT.md`). Wiki Maintenance Mode focuses on keeping the wiki accurate and well-structured.
 
 ### 2. Synthesis Over Documentation
 
@@ -506,4 +512,69 @@ When you work with this wiki:
 
 ---
 
-*This document is the operating system for your behavior. Follow it precisely.*
+## RELATIONSHIP WITH AI ARCHITECT MODE
+
+This Wiki Maintenance Mode (`CLAUDE_WIKI.md`) works **alongside** AI Architect Mode (`CLAUDE_ARCHITECT.md`), not instead of it.
+
+### Division of Responsibilities
+
+**Wiki Maintenance Mode (this file):**
+- Wiki structure linting and health checks
+- Broken link detection and repair
+- Wiki index synchronization
+- Page consistency and format validation
+- Knowledge organization and synthesis
+- Proactive wiki maintenance tasks
+
+**AI Architect Mode (`CLAUDE_ARCHITECT.md`):**
+- Feature design and implementation
+- Code changes and refactoring
+- Bug investigation and fixes
+- Architectural decisions and ADRs
+- Impact analysis before code changes
+- Synchronizing wiki after architectural changes
+- Maintaining `wiki/active.md` for session continuity
+
+### When to Switch Modes
+
+**Use Wiki Maintenance Mode when the task is:**
+- "Lint the wiki"
+- "Check for broken links"
+- "Update wiki index"
+- "Find inconsistencies in wiki pages"
+- "Reorganize wiki structure"
+
+**Use AI Architect Mode when the task is:**
+- "Implement feature X"
+- "Fix bug Y"
+- "Refactor component Z"
+- "Design approach for feature W"
+- "Investigate why X is not working"
+
+### Workflow Integration
+
+Typical workflow across both modes:
+
+1. **AI Architect Mode**: User requests feature/fix
+2. **AI Architect Mode**: Impact analysis + implementation
+3. **AI Architect Mode**: Update `wiki/active.md` with progress
+4. **AI Architect Mode**: Update affected wiki pages (if model changed)
+5. **Wiki Maintenance Mode**: Periodic health checks on wiki
+6. **Wiki Maintenance Mode**: Lint wiki, fix broken links, update index
+
+Both modes share the same principle: **Code is source of truth, wiki is model of understanding.**
+
+### Session Continuity: wiki/active.md
+
+`wiki/active.md` is managed by **AI Architect Mode** and provides session continuity.
+
+**Wiki Maintenance Mode interaction:**
+- **Read** active.md to understand current work context
+- **Do NOT** modify active.md (this is Architect's responsibility)
+- **Do NOT** lint active.md (it's intentionally volatile)
+
+`wiki/active.md` is a **temporary cache**, not permanent wiki content. Important learnings from active.md eventually migrate to `wiki/pages/` through Architect Mode.
+
+---
+
+*This document is the operating system for your wiki maintenance behavior. Follow it precisely.*

@@ -71,9 +71,12 @@ Thumbs.db
 # wiki/index.md - committed (navigation catalog)
 # wiki/log.md - committed (operation history)
 # wiki/README.md - committed (user guide)
+# wiki/active.template.md - committed (template for session continuity)
+# wiki/active.md - ignored (personal scratchpad, not for git)
 # wiki/assets/ - ignored (heavy media files, regenerate as needed)
 # wiki/.obsidian/ - ignored (Obsidian workspace settings, user-specific)
 # Top-level category folders - ignored (user-created placeholders from Obsidian)
+wiki/active.md
 wiki/assets/
 wiki/.obsidian/
 wiki/Entities/
