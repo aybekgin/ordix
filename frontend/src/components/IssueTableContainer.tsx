@@ -5,7 +5,7 @@ import { PlusOutlined, DeleteOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { DndContext, closestCenter, PointerSensor, useSensor, useSensors, DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
-import { issueAPI, taskStatusAPI, userAPI } from '../services/api';
+import { issueAPI, taskStatusAPI, userAPI, projectMemberAPI } from '../services/api';
 import { IssueTableRow } from './IssueTableRow';
 import CommandAutocomplete from './CommandAutocomplete';
 import ColumnVisibilityMenu from './ColumnVisibilityMenu';

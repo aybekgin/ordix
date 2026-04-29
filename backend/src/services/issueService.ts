@@ -525,6 +525,7 @@ export class IssueService {
           parent_id: issue.parent_id,
           due_date: issue.due_date,
           responsibles: issueResponsibles,
+          projectLinks: [{ project_id: projectId, number: issueNumberMap.get(issue.id) || null }],
           updates: [],
         };
       }
@@ -584,6 +585,7 @@ export class IssueService {
         parent_id: issue.parent_id,
         due_date: issue.due_date,
         responsibles: issueResponsibles,
+        projectLinks: [{ project_id: projectId, number: issueNumberMap.get(issue.id) || null }],
         updates,
       };
     });
