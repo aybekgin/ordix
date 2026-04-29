@@ -438,5 +438,4 @@ For simplicity and preventing unnecessary complexity, follow `CLAUDE_GUARD.md`.
 ---
 
 **Important:**
-- не делай коммиты больше в этом проекте
 - не нужно проверять через npm run dev

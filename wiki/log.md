@@ -989,3 +989,89 @@ Output: Health report with trends (improving/stable/degrading)
 **Status**: Governance Mode ready for quality control and standards enforcement
 
 ---
+
+## [2026-04-30] init | Anti-Overengineering Guard - Simplicity Protection
+
+**Action**: Added final safeguard against system complexity and overengineering
+
+**Created files**:
+- `CLAUDE_GUARD.md` - Anti-overengineering framework and simplicity enforcement
+- Updated `CLAUDE.md` - Added Guard Mode to AI Modes section
+
+**Purpose**:
+Prevent the AI system itself from becoming too complex. Protect against "enterprise" solutions, premature optimization, and unnecessary abstraction.
+
+**Core function:**
+Guard acts as complexity filter checking:
+1. **Is there a real problem?** (not hypothetical risk)
+2. **Is there a simpler solution?** (can we do it in 2x simpler way?)
+3. **Is complexity proportional to value?** (simple problem → simple solution)
+4. **Is this premature optimization?** (pagination for 10 records?)
+5. **Are we duplicating systems?** (memory + wiki + log + active?)
+
+**When to activate:**
+- Before architectural decisions
+- When solution feels too complex
+- When discussion gets heavy
+- Before adding new "systems" or "modes"
+- When considering "future-proofing"
+
+**Ordix-specific watch areas:**
+- Permissions architecture (avoid over-engineering RBAC)
+- Memory systems (avoid duplication with wiki/active/log)
+- Claude modes (are 10 modes necessary or overkill?)
+- Premature optimization (indexes "for future scale")
+
+**Response format:**
+```
+Simplicity Check
+
+Current approach: [Proposed solution]
+Why it might be overengineered: [Analysis]
+Simpler alternative: [Pragmatic option]
+Trade-offs: [What we lose/gain]
+Recommendation: [Decision]
+```
+
+**Examples:**
+
+❌ Overengineered:
+- Redis caching + event sourcing + microservice for permissions
+- 10 Claude modes (Planning, Design, Coding, Review...)
+
+✅ Simple:
+- company_id filter in WHERE clause + middleware check
+- 3 core modes (Architect, Execution, Guard)
+
+**Guard principles:**
+- Simple > Perfect
+- Cut scope ruthlessly
+- Question "enterprise" patterns
+- Defer "future" features
+- Best code is no code
+
+**Meta-protection:**
+Guard includes self-check: "If Guard Mode used more than coding → something wrong"
+
+**Integration:**
+Guard acts as final filter for all other modes:
+- Product proposes feature → Guard checks if needed
+- Predictive identifies risks → Guard checks if real
+- Team designs solution → Guard suggests simpler
+- Architect implements → Guard questions complexity
+
+**Success metrics:**
+- ✅ Prevents unnecessary complexity
+- ✅ Catches "enterprise" over-engineering
+- ✅ Keeps development speed high
+- ✅ Doesn't become bureaucracy itself
+
+**Philosophy**: The best code is no code. The best system is the simplest one that works. Complexity is tech debt. Simple wins.
+
+**Status**: Guard Mode ready as final complexity safeguard
+
+**Total AI modes**: 10 (Architect, Wiki, Predictive, Product, Team, Execution, Tech Lead, Autonomous, Governance, Guard)
+
+**Note**: System now complete with self-protection mechanism. If modes become burden → simplify to Execution + Predictive + Guard core.
+
+---
