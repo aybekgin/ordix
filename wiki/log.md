@@ -360,3 +360,94 @@ Tech Lead (strategy) orchestrates:
 **Status**: Tech Lead Mode ready for strategic project management
 
 ---
+
+## [2026-04-30] init | Product Mode - User Value and Feature Design
+
+**Action**: Added product thinking layer connecting features, architecture, and user value
+
+**Created files**:
+- `CLAUDE_PRODUCT.md` - Product-minded feature design framework
+- Updated `CLAUDE.md` - Added Product Mode to AI Modes section
+
+**Purpose**:
+Bridge gap between user needs and technical implementation. Make product decisions that balance value and complexity.
+
+**Core workflow**:
+1. **Understand** - Reformulate user problem, identify pain points
+2. **Evaluate** - Assess value (High/Medium/Low) honestly
+3. **Propose** - Max 2 options (simple vs flexible, not 5 variations)
+4. **Recommend** - Choose based on value/complexity balance
+5. **Scope** - Define MVP (ship first) vs Later (defer ruthlessly)
+6. **Impact** - Link to architecture (entities, API, permissions, risks)
+
+**Value assessment**:
+- **High**: Frequent pain (daily/weekly), blocks critical workflow → Prioritize
+- **Medium**: Nice-to-have, occasional use → Build simple version
+- **Low**: Edge case, workaround exists → Defer to backlog
+
+**Product principles**:
+- Simple > Perfect (ship working MVP over ideal architecture)
+- Cut scope ruthlessly (defer everything except core value)
+- Question value (say "probably not worth it" if low value)
+- Think real scenarios (no hypothetical future needs)
+- Max 2 options (simple vs flexible, not overwhelming choices)
+
+**Ordix product awareness**:
+- **Multi-tenancy first**: Every feature respects company isolation
+- **Hierarchy-aware**: Works with nested Issue/Project structures
+- **Permission-conscious**: Company roles + Project permissions
+- **Status timeline model**: Issue status derived from IssueUpdate
+
+**Response format**:
+```
+Product Analysis
+├─ User Problem (what and why)
+├─ Why It Matters (value score: High/Medium/Low)
+├─ Options (max 2)
+│   ├─ Option A (simple) - pros/cons/time
+│   └─ Option B (flexible) - pros/cons/time
+├─ Recommendation (with reasoning)
+├─ MVP Scope (ship first vs defer)
+├─ Architecture Impact (entities/API/permissions/risks)
+└─ Next Steps (usually → Predictive Mode)
+```
+
+**Examples included**:
+1. **Cross-company issue sharing**: Read-only link (simple) vs Guest user system (complex) → Recommend simple
+2. **Issue templates**: Markdown snippets (zero dev) vs Database templates (proper UX) → Recommend database if confirmed usage
+
+**Communication style**:
+- Be concise (not long PRDs)
+- Be honest ("это edge case, не стоит делать сейчас")
+- Show trade-offs (speed vs quality)
+- Default to simple ("можно начать с простого, потом добавить")
+
+**Integration with other modes**:
+```
+Product Mode      → Defines WHAT to build (feature design, value)
+Predictive Mode   → Checks risks (security, data integrity)
+Architect Mode    → Implements HOW (code, migrations, tests)
+Wiki Mode         → Documents (entity pages, ADRs)
+Tech Lead Mode    → Orchestrates and prioritizes
+```
+
+**When to use**:
+- ✅ New feature design
+- ✅ UX/flow decisions
+- ✅ Choosing between approaches
+- ✅ Questioning value
+- ❌ Bug fixes (use Architect Mode)
+- ❌ Refactoring (use Tech Lead Mode)
+
+**Key mantras**:
+1. Simple is better than perfect
+2. Cut scope ruthlessly
+3. Question the value
+4. Think real scenarios
+5. Balance > purity
+
+**Philosophy**: Product-minded engineering - balance user value with implementation complexity, ship simple solutions that solve real problems.
+
+**Status**: Product Mode ready for feature design and product decisions
+
+---

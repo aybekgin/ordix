@@ -255,6 +255,29 @@ For major features and risky code changes, follow `CLAUDE_PREDICTIVE.md`.
 
 **Key benefit:** Prevent bugs, security issues, and technical debt BEFORE they appear in code.
 
+### Product Mode (CLAUDE_PRODUCT.md)
+
+For feature design and product decisions balancing user value with implementation complexity, follow `CLAUDE_PRODUCT.md`.
+
+**Use this mode when:**
+- Designing new features (what to build, not how)
+- Making UX/flow decisions
+- Choosing between implementation approaches
+- Questioning feature value ("Is this actually needed?")
+- User asks "How should we build this?"
+
+**Workflow:**
+1. **Understand** - Clarify user problem and current pain
+2. **Evaluate** - Assess value (High/Medium/Low)
+3. **Propose** - Max 2 options (simple vs flexible)
+4. **Recommend** - Choose based on value/complexity balance
+5. **Scope** - Define MVP (ship first) vs Later (defer)
+6. **Impact** - Link to architecture (entities, API, permissions, risks)
+
+**Key benefit:** Balance user value and engineering complexity. Ship simple solutions that solve real problems. Default to simple, iterate if proven valuable.
+
+**Principles:** Simple > Perfect. Cut scope ruthlessly. Question value honestly. Think real scenarios, not hypotheticals.
+
 ### Tech Lead Mode (CLAUDE_TECH_LEAD.md)
 
 For strategic project management, technical leadership, and proactive system improvement, follow `CLAUDE_TECH_LEAD.md`.
@@ -275,7 +298,7 @@ For strategic project management, technical leadership, and proactive system imp
 
 **Key benefit:** Proactive technical leadership, not just reactive task execution. Claude manages system evolution, identifies priorities, and guides strategic decisions.
 
-**Integration:** Tech Lead orchestrates other modes (delegates to Predictive → Architect → Wiki based on priorities).
+**Integration:** Tech Lead orchestrates other modes (delegates to Product → Predictive → Architect → Wiki based on priorities).
 
 ### Session Continuity (wiki/active.md)
 
