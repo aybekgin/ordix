@@ -64,3 +64,22 @@ Thumbs.db
 
 # Docker
 .dockerignore
+
+# Wiki - Persistent Knowledge System
+# wiki/raw/ - committed (immutable sources)
+# wiki/pages/ - committed (synthesized knowledge - persistent compounding artifact)
+# wiki/index.md - committed (navigation catalog)
+# wiki/log.md - committed (operation history)
+# wiki/README.md - committed (user guide)
+# wiki/assets/ - ignored (heavy media files, regenerate as needed)
+# wiki/.obsidian/ - ignored (Obsidian workspace settings, user-specific)
+# Top-level category folders - ignored (user-created placeholders from Obsidian)
+wiki/assets/
+wiki/.obsidian/
+wiki/Entities/
+wiki/Concepts/
+wiki/Architecture/
+wiki/Features/
+wiki/Comparisons/
+wiki/Decisions/
+*.log

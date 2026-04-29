@@ -1,0 +1,125 @@
+# Ordix Wiki Index
+
+**Last updated**: 2026-04-29
+**Total pages**: 8
+**Status**: Bootstrap complete
+
+---
+
+This index catalogs all pages in the Ordix wiki. Automatically maintained by Claude Code.
+
+## How to Use This Index
+
+1. Browse by category to find relevant pages
+2. Each entry has a one-line summary
+3. Click [[links]] to navigate to full pages
+4. See `log.md` for chronological history
+
+---
+
+## Entities
+
+*Database entities and data models*
+
+- [[Entities/User]] - Authenticated accounts with hybrid local + Keycloak auth
+- [[Entities/Project]] - Work containers, hierarchical, company-scoped
+- [[Entities/Issue]] - Tasks/work items with hierarchical breakdown and multi-project support
+- [[Entities/IssueUpdate]] - Status timeline with comments and responsible user assignment
+
+---
+
+## Concepts
+
+*Technical concepts and implementations*
+
+- [[Concepts/Authentication]] - Hybrid Keycloak SSO + legacy local auth with JWKS validation
+
+---
+
+## Architecture
+
+*System architecture and design*
+
+- [[Architecture/Project-Overview]] - Full-stack project management app with Node.js, React, PostgreSQL
+- [[Architecture/Domain-Model]] - Core entity relationships and design patterns
+
+---
+
+## Features
+
+*User-facing features and functionality*
+
+(No pages yet - high-value features to document: Issue Management, RBAC, Project Hierarchies)
+
+---
+
+## Comparisons
+
+*Technology and approach comparisons*
+
+(No pages yet)
+
+---
+
+## Decisions
+
+*Architecture Decision Records (ADRs)*
+
+- [[Decisions/002-Switch-to-Keycloak]] - Migration from local auth to Keycloak SSO (April 2026)
+
+---
+
+## Statistics
+
+- **Entities**: 4 (User, Project, Issue, IssueUpdate)
+- **Concepts**: 1 (Authentication)
+- **Architecture**: 2 (Project-Overview, Domain-Model)
+- **Features**: 0
+- **Comparisons**: 0
+- **Decisions**: 1 (002-Switch-to-Keycloak)
+
+**Total**: 8 pages
+
+---
+
+## Missing Pages (Backlog)
+
+### High Priority
+
+**Entities** (8 remaining):
+- Company - Multi-tenant isolation boundary
+- ProjectColumn - Kanban board columns
+- CompanyUser, ProjectMember, IssueProject, IssueResponsible, IssueUpdateResponsible (join tables)
+- RefreshToken - OAuth refresh token storage
+
+**Concepts** (needed):
+- Permissions - RBAC system with roles (Admin, Manager, User)
+- TypeORM-Migrations - Schema management approach
+
+**Decisions** (referenced but not created):
+- 001-Use-TypeORM - Why TypeORM with migrations (not sync mode)
+
+### Medium Priority
+
+**Features**:
+- Issue-Management - Full workflow from creation to closure
+- RBAC - Role-based access control implementation
+- Project-Hierarchies - How parent/child projects work
+
+**Architecture**:
+- Backend-Structure - Layered design (routes → services → entities)
+- Frontend-Architecture - React + Zustand + React Query pattern
+- API-Design - RESTful endpoint organization
+
+### Low Priority
+
+**Concepts**:
+- Tech-Stack - Overview of all technologies used
+- Development-Workflow - How to develop features
+- Database-Migrations - Migration workflow
+
+---
+
+*Last synchronized with codebase*: 2026-04-29
+*Health score*: 8/10 (bootstrap complete, no broken links, good depth)
+*Next steps*: Expand based on user questions and code changes
