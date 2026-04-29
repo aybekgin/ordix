@@ -3,6 +3,7 @@
  * Encapsulates all issue-related operations and updates
  */
 
+import { useRef } from 'react';
 import { issueAPI, taskStatusAPI, userAPI } from '../services/api';
 import type { Issue, DailyUpdate, StatusType } from '../types';
 
@@ -28,6 +29,9 @@ export const useIssueHandlers = ({
   setIssues,
   message,
 }: UseIssueHandlersProps): UseIssueHandlersReturn => {
+  // Защита от одновременных обновлений одного и того же update
+  const pendingStatusUpdates = useRef<Set<string>>(new Set());
+
   const handleSetResponsible = async (
     issueId: string,
     updateId: string | undefined,
@@ -90,18 +94,38 @@ export const useIssueHandlers = ({
       return;
     }
 
-    try {
-      await taskStatusAPI.update(updateId, { status_type: statusType });
+    // Проверяем, не выполняется ли уже обновление этого update
+    if (pendingStatusUpdates.current.has(updateId)) {
+      return;
+    }
 
-      // Update local state
+    // Добавляем в список обрабатываемых
+    pendingStatusUpdates.current.add(updateId);
+
+    try {
+      // Отправляем обновление на сервер и получаем ответ
+      const response = await taskStatusAPI.update(updateId, { status_type: statusType });
+
+      // Бэкенд возвращает { message, update } где update имеет snake_case поля
+      const updatedFromApi = response.data.update;
+
+      // Преобразуем snake_case → camelCase
+      const updatedStatusType = updatedFromApi.status_type;
+
+      // Обновляем локальное состояние используя ОТВЕТ ОТ API
       setIssues((prevIssues) =>
         prevIssues.map((issue) => {
           if (issue.id !== issueId) return issue;
+
+          // Создаем новый массив updates с обновленным статусом ИЗ API
+          const updatedUpdates = issue.updates.map((u) =>
+            u.id === updateId ? { ...u, statusType: updatedStatusType } : u
+          );
+
+          // Возвращаем полностью новый объект issue для триггера реактивности
           return {
             ...issue,
-            updates: issue.updates.map((u) =>
-              u.id === updateId ? { ...u, statusType } : u
-            ),
+            updates: updatedUpdates,
           };
         })
       );
@@ -111,6 +135,9 @@ export const useIssueHandlers = ({
       const errorMsg = err?.response?.data?.message || err?.message || 'Failed to change status';
       console.error('Failed to change status:', errorMsg);
       message.error(errorMsg);
+    } finally {
+      // Удаляем из списка обрабатываемых
+      pendingStatusUpdates.current.delete(updateId);
     }
   };
 

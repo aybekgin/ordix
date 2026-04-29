@@ -12,7 +12,6 @@ import ProjectMembersPage from './pages/ProjectMembersPage';
 import CompaniesPage from './pages/CompaniesPage';
 import CompanyDetailsPage from './pages/CompanyDetailsPage';
 import CompanyMembersPage from './pages/CompanyMembersPage';
-import ProjectSettingsPage from './pages/ProjectSettingsPage';
 import AccessDeniedPage from './pages/AccessDeniedPage';
 
 // Components
@@ -101,7 +100,6 @@ function App() {
                 <Route path="/projects" element={<ProjectsPage />} />
                 <Route path="/projects/:projectId" element={<ProjectDetailsPage />} />
                 <Route path="/projects/:projectId/members" element={<ProjectMembersPage />} />
-                <Route path="/projects/:projectId/settings" element={<ProjectSettingsPage />} />
               </Route>
 
               {/* Root route - handle auth and redirect */}

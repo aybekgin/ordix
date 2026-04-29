@@ -6,25 +6,25 @@ import {
   JoinColumn,
   CreateDateColumn,
 } from 'typeorm';
-import { TaskStatusUpdate } from './TaskStatusUpdate';
+import { IssueUpdate } from './IssueUpdate';
 import { User } from './User';
 
-@Entity('task_status_update_responsibles')
-export class TaskStatusUpdateResponsible {
+@Entity('issue_update_responsibles')
+export class IssueUpdateResponsible {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
   @Column({ type: 'uuid' })
-  task_status_update_id!: string;
+  issue_update_id!: string;
 
   @Column({ type: 'uuid' })
   user_id!: string;
 
-  @ManyToOne(() => TaskStatusUpdate, (update) => update.responsibles, {
+  @ManyToOne(() => IssueUpdate, (update) => update.responsibles, {
     onDelete: 'CASCADE',
   })
-  @JoinColumn({ name: 'task_status_update_id' })
-  taskStatusUpdate!: TaskStatusUpdate;
+  @JoinColumn({ name: 'issue_update_id' })
+  issueUpdate!: IssueUpdate;
 
   @ManyToOne(() => User, { eager: true, onDelete: 'CASCADE' })
   @JoinColumn({ name: 'user_id' })

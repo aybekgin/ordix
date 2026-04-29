@@ -1,13 +1,13 @@
 import { AppDataSource } from '../config/database';
 import { Issue } from '../entities/Issue';
 import { IssueProject, IssueLinkType } from '../entities/IssueProject';
-import { TaskStatusUpdate, StatusType } from '../entities/TaskStatusUpdate';
+import { IssueUpdate, StatusType } from '../entities/IssueUpdate';
 import { CreateIssueDTO, UpdateIssueDTO, IssueResponseDTO } from '../dtos/IssueDTO';
 
 export class IssueService {
   private issueRepository = AppDataSource.getRepository(Issue);
   private issueProjectRepository = AppDataSource.getRepository(IssueProject);
-  private taskStatusRepository = AppDataSource.getRepository(TaskStatusUpdate);
+  private issueUpdateRepository = AppDataSource.getRepository(IssueUpdate);
 
   /**
    * Создать новый issue
@@ -251,7 +251,7 @@ export class IssueService {
   async getIssueById(issueId: string): Promise<IssueResponseDTO | null> {
     const issue = await this.issueRepository.findOne({
       where: { id: issueId },
-      relations: ['statusUpdates', 'statusUpdates.author', 'statusUpdates.responsibles', 'statusUpdates.responsibles.user'],
+      relations: ['updates', 'updates.author', 'updates.responsibles', 'updates.responsibles.user'],
     });
 
     if (!issue) {
@@ -332,7 +332,7 @@ export class IssueService {
       today.setHours(0, 0, 0, 0);
 
       // Проверяем, есть ли уже комментарий на сегодня
-      const todayStatus = await this.taskStatusRepository.findOne({
+      const todayStatus = await this.issueUpdateRepository.findOne({
         where: { issue_id: issueId },
         order: { created_at: 'DESC' },
       });
@@ -344,10 +344,10 @@ export class IssueService {
         // Если есть комментарий на сегодня, обновляем его due_date
         if (createdDate.getTime() === today.getTime()) {
           todayStatus.due_date = dto.due_date;
-          await this.taskStatusRepository.save(todayStatus);
+          await this.issueUpdateRepository.save(todayStatus);
         } else {
           // Создаем новый комментарий на сегодня с due_date
-          const newStatus = this.taskStatusRepository.create({
+          const newStatus = this.issueUpdateRepository.create({
             issue_id: issueId,
             author_id: dto.author_id,
             comment: '',
@@ -355,11 +355,11 @@ export class IssueService {
             due_date: dto.due_date,
             created_at: today,
           });
-          await this.taskStatusRepository.save(newStatus);
+          await this.issueUpdateRepository.save(newStatus);
         }
       } else {
         // Создаем новый комментарий на сегодня с due_date
-        const newStatus = this.taskStatusRepository.create({
+        const newStatus = this.issueUpdateRepository.create({
           issue_id: issueId,
           author_id: dto.author_id,
           comment: '',
@@ -367,7 +367,7 @@ export class IssueService {
           due_date: dto.due_date,
           created_at: today,
         });
-        await this.taskStatusRepository.save(newStatus);
+        await this.issueUpdateRepository.save(newStatus);
       }
     }
 
@@ -480,12 +480,12 @@ export class IssueService {
       .leftJoinAndSelect('ip.issue', 'issue')
       .leftJoinAndSelect('issue.responsibles', 'issueResponsibles')
       .leftJoinAndSelect('issueResponsibles.user', 'issueResponsibleUser')
-      .leftJoinAndSelect('issue.statusUpdates', 'statusUpdates')
-      .leftJoinAndSelect('statusUpdates.responsibles', 'responsibles')
+      .leftJoinAndSelect('issue.updates', 'updates')
+      .leftJoinAndSelect('updates.responsibles', 'responsibles')
       .leftJoinAndSelect('responsibles.user', 'user')
       .where('ip.project_id = :project_id', { project_id: projectId })
       .orderBy('ip.rank', 'ASC')  // Используем rank вместо display_order
-      .addOrderBy('statusUpdates.created_at', 'ASC')
+      .addOrderBy('updates.created_at', 'ASC')
       .getMany();
 
     // Создаем Map для быстрого доступа к номеру по issue_id
@@ -500,10 +500,10 @@ export class IssueService {
 
     // Преобразуем данные в формат для фронтенда
     return issues.map((issue) => {
-      console.log(`[IssueService] Processing issue ${issue.id} with ${issue.statusUpdates.length} updates`);
+      console.log(`[IssueService] Processing issue ${issue.id} with ${issue.updates.length} updates`);
 
       // Сортируем по дате (новые в конце)
-      const sortedUpdates = issue.statusUpdates.sort((a, b) =>
+      const sortedUpdates = issue.updates.sort((a, b) =>
         new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
       );
 

@@ -10,7 +10,7 @@ import {
 } from 'typeorm';
 import { Issue } from './Issue';
 import { User } from './User';
-import { TaskStatusUpdateResponsible } from './TaskStatusUpdateResponsible';
+import { IssueUpdateResponsible } from './IssueUpdateResponsible';
 
 export enum StatusType {
   CLOSED = 'CLOSED',            // Закрыто
@@ -22,8 +22,8 @@ export enum StatusType {
   BACKLOG = 'BACKLOG',          // Бэклог
 }
 
-@Entity('task_status_updates')
-export class TaskStatusUpdate {
+@Entity('issue_updates')
+export class IssueUpdate {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
@@ -42,7 +42,7 @@ export class TaskStatusUpdate {
   @Column({ type: 'enum', enum: StatusType, nullable: true })
   status_type!: StatusType | null;
 
-  @ManyToOne(() => Issue, (issue) => issue.statusUpdates, { eager: true })
+  @ManyToOne(() => Issue, (issue) => issue.updates, { eager: true })
   @JoinColumn({ name: 'issue_id' })
   issue!: Issue;
 
@@ -51,11 +51,11 @@ export class TaskStatusUpdate {
   author!: User;
 
   @OneToMany(
-    () => TaskStatusUpdateResponsible,
-    (responsible) => responsible.taskStatusUpdate,
+    () => IssueUpdateResponsible,
+    (responsible) => responsible.issueUpdate,
     { cascade: true }
   )
-  responsibles?: TaskStatusUpdateResponsible[];
+  responsibles?: IssueUpdateResponsible[];
 
   @CreateDateColumn()
   created_at!: Date;

@@ -8,7 +8,7 @@ export enum StatusTypeDTO {
   BACKLOG = 'BACKLOG',          // Бэклог
 }
 
-export class CreateTaskStatusUpdateDTO {
+export class CreateIssueUpdateDTO {
   issue_id!: string;
   author_id!: string;
   comment!: string;
@@ -18,7 +18,7 @@ export class CreateTaskStatusUpdateDTO {
   due_date?: string | null; // опциональный срок в формате YYYY-MM-DD (не обязательный)
 }
 
-export class UpdateTaskStatusUpdateDTO {
+export class UpdateIssueUpdateDTO {
   comment?: string;
   status_type?: StatusTypeDTO;
   responsible_id?: string | null; // может быть null для удаления ответственного
@@ -26,7 +26,7 @@ export class UpdateTaskStatusUpdateDTO {
   due_date?: string | null; // опциональный срок в формате YYYY-MM-DD
 }
 
-export class TaskStatusUpdateResponseDTO {
+export class IssueUpdateResponseDTO {
   id!: string;
   issue_id!: string;
   author_id!: string;

@@ -5,7 +5,7 @@ import { IssueProject } from '../entities/IssueProject';
 import { Project } from '../entities/Project';
 import { CompanyUser, CompanyRole } from '../entities/CompanyUser';
 import { ProjectMember, ProjectPermission } from '../entities/ProjectMember';
-import { TaskStatusUpdate } from '../entities/TaskStatusUpdate';
+import { IssueUpdate } from '../entities/IssueUpdate';
 
 /**
  * Middleware to check if user can create issue in a project
@@ -259,7 +259,7 @@ export const canEditIssue = async (
 };
 
 /**
- * Middleware to check if user can add comments to an issue
+ * Middleware to check if user can add updates to an issue
  * Requires: OWNER, EDITOR, or CONTRIBUTOR permission in at least one of the issue's projects
  * Accepts issue_id from req.body (for POST requests) or req.params.id (for other requests)
  */
@@ -343,20 +343,20 @@ export const canAddCommentToIssue = async (
     }
 
     res.status(403).json({
-      error: 'Access denied. You need OWNER, EDITOR, or CONTRIBUTOR permission to add comments to this issue.'
+      error: 'Access denied. You need OWNER, EDITOR, or CONTRIBUTOR permission to add updates to this issue.'
     });
   } catch (error) {
-    console.error('Issue comment permission check error:', error);
+    console.error('Issue update permission check error:', error);
     res.status(500).json({ error: 'Failed to verify permissions' });
   }
 };
 
 /**
- * Middleware to check if user can edit/delete a comment (TaskStatusUpdate)
- * Requires: User must have at least CONTRIBUTOR permission AND be the comment author,
- *           OR have OWNER/EDITOR permission (can modify any comments)
- * VIEWER permission is NOT allowed to modify comments at all
- * Used for PUT/DELETE /api/task-status/:id routes
+ * Middleware to check if user can edit/delete an update (IssueUpdate)
+ * Requires: User must have at least CONTRIBUTOR permission AND be the update author,
+ *           OR have OWNER/EDITOR permission (can modify any updates)
+ * VIEWER permission is NOT allowed to modify updates at all
+ * Used for PUT/DELETE /api/updates/:id routes
  */
 export const canModifyComment = async (
   req: Request,
@@ -369,29 +369,29 @@ export const canModifyComment = async (
       return;
     }
 
-    const commentId = req.params.id as string;
+    const updateId = req.params.id as string;
 
-    if (!commentId || typeof commentId !== 'string') {
-      res.status(400).json({ error: 'Comment ID is required' });
+    if (!updateId || typeof updateId !== 'string') {
+      res.status(400).json({ error: 'Update ID is required' });
       return;
     }
 
-    // Get the comment with its issue
-    const taskStatusRepo = AppDataSource.getRepository(TaskStatusUpdate);
-    const comment = await taskStatusRepo.findOne({
-      where: { id: commentId },
+    // Get the update with its issue
+    const issueUpdateRepo = AppDataSource.getRepository(IssueUpdate);
+    const update = await issueUpdateRepo.findOne({
+      where: { id: updateId },
       relations: ['issue'],
     });
 
-    if (!comment) {
-      res.status(404).json({ error: 'Comment not found' });
+    if (!update) {
+      res.status(404).json({ error: 'Update not found' });
       return;
     }
 
     // Get the issue's projects to check permissions
     const issueProjectRepo = AppDataSource.getRepository(IssueProject);
     const issueProjects = await issueProjectRepo.find({
-      where: { issue_id: comment.issue_id },
+      where: { issue_id: update.issue_id },
       relations: ['project'],
     });
 
@@ -403,7 +403,7 @@ export const canModifyComment = async (
     const companyUserRepo = AppDataSource.getRepository(CompanyUser);
     const projectMemberRepo = AppDataSource.getRepository(ProjectMember);
 
-    const isAuthor = comment.author_id === req.userId;
+    const isAuthor = update.author_id === req.userId;
 
     // Check permissions in each project
     for (const issueProject of issueProjects) {
@@ -436,15 +436,15 @@ export const canModifyComment = async (
       });
 
       if (projectMember) {
-        // VIEWER cannot modify ANY comments (even their own)
+        // VIEWER cannot modify ANY updates (even their own)
         if (projectMember.permission === ProjectPermission.VIEWER) {
           res.status(403).json({
-            error: 'Access denied. VIEWER permission does not allow modifying comments.'
+            error: 'Access denied. VIEWER permission does not allow modifying updates.'
           });
           return;
         }
 
-        // OWNER or EDITOR can modify any comments in their projects
+        // OWNER or EDITOR can modify any updates in their projects
         if (
           projectMember.permission === ProjectPermission.OWNER ||
           projectMember.permission === ProjectPermission.EDITOR
@@ -453,7 +453,7 @@ export const canModifyComment = async (
           return;
         }
 
-        // CONTRIBUTOR can only modify their own comments
+        // CONTRIBUTOR can only modify their own updates
         if (projectMember.permission === ProjectPermission.CONTRIBUTOR && isAuthor) {
           next();
           return;
@@ -462,10 +462,10 @@ export const canModifyComment = async (
     }
 
     res.status(403).json({
-      error: 'Access denied. You need appropriate permissions to modify this comment.'
+      error: 'Access denied. You need appropriate permissions to modify this update.'
     });
   } catch (error) {
-    console.error('Comment modification permission check error:', error);
+    console.error('Update modification permission check error:', error);
     res.status(500).json({ error: 'Failed to verify permissions' });
   }
 };

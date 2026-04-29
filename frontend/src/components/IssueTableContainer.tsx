@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button, Spin, DatePicker, Tag, Avatar } from 'antd';
-import { PlusOutlined, DeleteOutlined, SettingOutlined } from '@ant-design/icons';
+import { PlusOutlined, DeleteOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { DndContext, closestCenter, PointerSensor, useSensor, useSensors, DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
@@ -737,8 +737,8 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
 
       // Если комментарий пуст и это было новое обновление (не было originalComment) - удаляем и выходим
       if (isCommentEmpty && !hadOriginalContent) {
-        setIssues(
-          issues.map((i) => {
+        setIssues((prevIssues) =>
+          prevIssues.map((i) => {
             if (i.id !== issueId) return i;
             return {
               ...i,
@@ -753,8 +753,8 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
       if (isCommentEmpty && hadOriginalContent) {
         const restoredComment = updateToSave.originalComment || updateToSave.comment;
 
-        setIssues(
-          issues.map((i) => {
+        setIssues((prevIssues) =>
+          prevIssues.map((i) => {
             if (i.id !== issueId) return i;
             return {
               ...i,
@@ -802,8 +802,8 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
       if (isCommentEmpty && hadOriginalContent) {
         const restoredComment = lastComment.originalComment || lastComment.comment;
 
-        setIssues(
-          issues.map((i) => {
+        setIssues((prevIssues) =>
+          prevIssues.map((i) => {
             if (i.id !== issueId) return i;
             return {
               ...i,
@@ -955,8 +955,8 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
 
         if (!textareaValue.trim()) {
           // Текст удален - восстанавливаем оригинал
-          setIssues(
-            issues.map((i) => {
+          setIssues((prevIssues) =>
+            prevIssues.map((i) => {
               if (i.id !== issueId) return i;
               return {
                 ...i,
@@ -1011,8 +1011,8 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
 
         if (!textareaValue.trim()) {
           // Текст удален - восстанавливаем оригинал
-          setIssues(
-            issues.map((i) => {
+          setIssues((prevIssues) =>
+            prevIssues.map((i) => {
               if (i.id !== issueId) return i;
               return {
                 ...i,
@@ -1077,8 +1077,8 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
 
       // Если комментарий пуст и это было новое обновление (не было originalComment) - удаляем и выходим
       if (isCommentEmpty && !hadOriginalContent) {
-        setIssues(
-          issues.map((i) => {
+        setIssues((prevIssues) =>
+          prevIssues.map((i) => {
             if (i.id !== issueId) return i;
             return {
               ...i,
@@ -1093,8 +1093,8 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
       if (isCommentEmpty && hadOriginalContent) {
         const restoredComment = updateToSave.originalComment || updateToSave.comment;
 
-        setIssues(
-          issues.map((i) => {
+        setIssues((prevIssues) =>
+          prevIssues.map((i) => {
             if (i.id !== issueId) return i;
             return {
               ...i,
@@ -1127,8 +1127,11 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
 
     // Сохраняем на бэкенд
     try {
-      // TODO: получить из auth вместо hardcoded UUID
-      const authorId = localStorage.getItem('userId') || '1771003c-b89d-41ff-b613-206bb28d8f43';
+      const authorId = currentUser?.id;
+      if (!authorId) {
+        message.error('Не удалось определить текущего пользователя');
+        return;
+      }
 
       // Проверяем, был ли выбран статус через меню (сохранен в data-атрибуте textarea)
       const textarea = textareaRefs.current[cellKey];
@@ -1198,8 +1201,8 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
 
       // После успешного сохранения, обновляем дату и originalComment в памяти
       if (isToday && updateToSave) {
-        setIssues(
-          issues.map((i) => {
+        setIssues((prevIssues) =>
+          prevIssues.map((i) => {
             if (i.id !== issueId) return i;
             return {
               ...i,
@@ -1225,8 +1228,8 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
       } else {
         // Для остальных дат обновляем comment и originalComment
         // Используем ID обновления для точной идентификации (если есть)
-        setIssues(
-          issues.map((i) => {
+        setIssues((prevIssues) =>
+          prevIssues.map((i) => {
             if (i.id !== issueId) return i;
             return {
               ...i,
@@ -1436,18 +1439,6 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
                 >
                   <span>Вопрос {projectName && `${projectName}`}</span>
                   <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                    {projectId && (
-                      <PermissionGate companyRole={[CompanyRole.OWNER, CompanyRole.ADMIN]}>
-                        <Button
-                          size="small"
-                          icon={<SettingOutlined />}
-                          onClick={() => navigate(`/projects/${projectId}/settings`)}
-                          title="Manage Project Members"
-                        >
-                          Members
-                        </Button>
-                      </PermissionGate>
-                    )}
                     {projectId && <ColumnVisibilityMenu projectId={projectId} columns={projectColumns} hiddenColumns={hiddenColumns} onToggleVisibility={handleToggleColumnVisibility} />}
                   </div>
                 </div>

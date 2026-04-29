@@ -22,7 +22,7 @@ interface UseProjectDataReturn {
   hiddenColumns: Set<string>;
   userPermission: ProjectPermission | null;
   loading: boolean;
-  setIssues: (issues: Issue[]) => void;
+  setIssues: (issues: Issue[] | ((prev: Issue[]) => Issue[])) => void;
   setProjectColumns: (columns: ProjectColumn[]) => void;
   setHiddenColumns: (columns: Set<string>) => void;
 }

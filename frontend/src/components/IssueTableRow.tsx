@@ -3,7 +3,6 @@ import dayjs from 'dayjs';
 import { Button, Input, DatePicker, Modal, message } from 'antd';
 import { SearchOutlined, CalendarOutlined, UserAddOutlined, PlusOutlined } from '@ant-design/icons';
 import DraggableIssueRow from './DraggableIssueRow';
-import CommandAutocomplete from './CommandAutocomplete';
 import IssueDetailsPanel from './IssueDetailsPanel';
 import IssueChartPanel from './IssueChartPanel';
 import QuestionActionsMenu from './QuestionActionsMenu';
@@ -19,7 +18,6 @@ import {
   getDisplayDate,
   getUpdateForColumn,
 } from '../utils/cellRenderers';
-import { getCommandSuggestions } from '../utils/commandParser';
 import { findUpdateByColumn, getPreviousCommentByDate } from '../utils/updateLogic';
 import { issueAPI } from '../services/api';
 import type { Issue, ProjectColumn, StatusType, ProjectPermission } from '../types';
@@ -309,7 +307,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
     if (issue.updates.length === 0) return undefined;
     const lastUpdate = issue.updates[issue.updates.length - 1];
     return lastUpdate?.statusType;
-  }, [issue]);
+  }, [issue.updates]);
   const issueBorderColor = useMemo(() => getStatusBorderColor(lastStatusType), [lastStatusType]);
   const isLastIssue = useMemo(() => issueIndex === sortedIssues.length - 1, [issueIndex, sortedIssues.length]);
   const nextIssueIsSubtask = useMemo(() => !isLastIssue && sortedIssues[issueIndex + 1].parent_id, [isLastIssue, issueIndex, sortedIssues]);
@@ -1198,13 +1196,6 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                   value={cellValue}
                   onChange={(e) => {
                     onCellChange(issue.id, header.date, e.target.value, updateId);
-
-                    // Show autocomplete if typing a slash command
-                    const cellKey = `${issue.id}-${header.date}`;
-                    const commandSuggestion = getCommandSuggestions(e.target.value, e.target.selectionStart);
-                    if (commandSuggestion !== null) {
-                      // TODO: show autocomplete
-                    }
                   }}
                   onKeyDown={(e) => {
                     if (e.key === 'Escape') {
@@ -1270,7 +1261,8 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                   const responsibles = getCellResponsiblesUtil(issue, header.date, todayStr);
                   const cellKey = `${issue.id}-${header.date}`;
                   const isEditingResponsible = editingResponsibleCellKey === cellKey;
-                  const statusType = getCellStatusTypeUtil(issue, header.date, todayStr);
+                  // FIX: Берем statusType напрямую из update, а не через поиск по дате
+                  const statusType = update?.statusType;
                   const statusInfo = getStatusInfo(statusType);
                   const IconComponent = statusInfo.icon;
 
@@ -1377,13 +1369,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                               onResponsibleSearchChange(e.target.value, issue.id, header.date);
                             }}
                             onKeyDown={async (e) => {
-                              if (e.key === 'ArrowDown') {
-                                e.preventDefault();
-                                // TODO: handle arrow down
-                              } else if (e.key === 'ArrowUp') {
-                                e.preventDefault();
-                                // TODO: handle arrow up
-                              } else if (e.key === 'Enter') {
+                              if (e.key === 'Enter') {
                                 e.preventDefault();
                                 if (selectedResponsibleIndex >= 0 && selectedResponsibleIndex < responsibleSearchResults.length) {
                                   const user = responsibleSearchResults[selectedResponsibleIndex];

@@ -53,17 +53,8 @@ export default function PermissionGate({
     }
   }
 
-  // TODO: Project permission check would require project context
-  // For now, we only check company roles
-  // To implement project permissions, you would need to:
-  // 1. Pass projectId as prop
-  // 2. Fetch project member info
-  // 3. Check user's permission in that project
-
-  if (projectPermission) {
-    // Placeholder - need to implement project member fetching
-    console.warn('Project permission checking not yet implemented');
-  }
+  // Project permission check is handled in components directly via userPermission prop
+  // This component only handles company-level role checks
 
   return <>{children}</>;
 }

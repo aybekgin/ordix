@@ -13,8 +13,8 @@ export class UpdateIssueDTO {
   due_date?: string;
   assignee_id?: string;
   parent_id?: string | null; // null удалит связь с родителем
-  author_id?: string; // для создания комментария при обновлении due_date
-  create_status_update?: boolean; // флаг для создания TaskStatusUpdate с due_date
+  author_id?: string; // для создания обновления при изменении due_date
+  create_status_update?: boolean; // флаг для создания IssueUpdate с due_date
 }
 
 export class IssueResponseDTO {

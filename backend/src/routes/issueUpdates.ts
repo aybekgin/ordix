@@ -1,22 +1,22 @@
 import { Router, Request, Response } from 'express';
-import { TaskStatusService } from '../services/taskStatusService';
+import { IssueUpdateService } from '../services/issueUpdateService';
 import { authMiddleware } from '../middleware/authMiddleware';
 import { canAddCommentToIssue, canModifyComment } from '../middleware/issueMiddleware';
 import {
-  CreateTaskStatusUpdateDTO,
-  UpdateTaskStatusUpdateDTO,
+  CreateIssueUpdateDTO,
+  UpdateIssueUpdateDTO,
   StatusTypeDTO,
-} from '../dtos/TaskStatusUpdateDTO';
+} from '../dtos/IssueUpdateDTO';
 
 const router = Router();
-const statusService = new TaskStatusService();
+const updateService = new IssueUpdateService();
 
 // All routes require authentication
 router.use(authMiddleware);
 
 /**
- * POST /api/task-status
- * Добавить новый статус update для issue на конкретную дату
+ * POST /api/updates
+ * Добавить новое обновление для issue на конкретную дату
  * Requires: OWNER, EDITOR, or CONTRIBUTOR permission on the issue's project
  */
 router.post('/', canAddCommentToIssue, async (req: Request, res: Response) => {
@@ -31,7 +31,7 @@ router.post('/', canAddCommentToIssue, async (req: Request, res: Response) => {
       return;
     }
 
-    console.log('[TaskStatus POST] Received payload:', {
+    console.log('[IssueUpdate POST] Received payload:', {
       issue_id,
       author_id,
       comment,
@@ -57,7 +57,7 @@ router.post('/', canAddCommentToIssue, async (req: Request, res: Response) => {
       return;
     }
 
-    const dto: CreateTaskStatusUpdateDTO = {
+    const dto: CreateIssueUpdateDTO = {
       issue_id,
       author_id,
       comment,
@@ -67,103 +67,103 @@ router.post('/', canAddCommentToIssue, async (req: Request, res: Response) => {
       due_date, // опциональный срок в формате YYYY-MM-DD
     };
 
-    const status = await statusService.createTaskStatus(dto);
+    const update = await updateService.createUpdate(dto);
 
-    console.log('[TaskStatus POST] Response:', status);
+    console.log('[IssueUpdate POST] Response:', update);
 
     res.status(201).json({
-      message: 'Issue status updated successfully',
-      status,
+      message: 'Issue update created successfully',
+      update,
     });
   } catch (error: any) {
-    console.error('[TaskStatus POST] Error:', error);
-    res.status(500).json({ error: error.message || 'Failed to update issue status' });
+    console.error('[IssueUpdate POST] Error:', error);
+    res.status(500).json({ error: error.message || 'Failed to create issue update' });
   }
 });
 
 /**
- * GET /api/task-status/:issueId
- * Получить всю историю статусов issue
+ * GET /api/updates/:issueId
+ * Получить всю историю обновлений issue
  */
 router.get('/:issueId', async (req: Request, res: Response) => {
   try {
     const { issueId } = req.params as any;
-    const statuses = await statusService.getIssueStatusHistory(issueId);
-    res.json(statuses);
+    const updates = await updateService.getIssueUpdates(issueId);
+    res.json(updates);
   } catch (error: any) {
-    res.status(500).json({ error: error.message || 'Failed to fetch status history' });
+    res.status(500).json({ error: error.message || 'Failed to fetch update history' });
   }
 });
 
 /**
- * GET /api/task-status/:issueId/today
- * Получить статус issue за сегодня
+ * GET /api/updates/:issueId/today
+ * Получить обновление issue за сегодня
  */
 router.get('/:issueId/today', async (req: Request, res: Response) => {
   try {
     const { issueId } = req.params as any;
-    const status = await statusService.getTodayIssueStatus(issueId);
+    const update = await updateService.getTodayUpdate(issueId);
 
-    if (!status) {
-      res.status(404).json({ error: 'No status update for today' });
+    if (!update) {
+      res.status(404).json({ error: 'No update for today' });
       return;
     }
 
-    res.json(status);
+    res.json(update);
   } catch (error: any) {
-    res.status(500).json({ error: error.message || 'Failed to fetch today status' });
+    res.status(500).json({ error: error.message || 'Failed to fetch today update' });
   }
 });
 
 /**
- * PUT /api/task-status/:id
- * Обновить статус
- * Requires: User must be comment author OR have OWNER/EDITOR permission
+ * PUT /api/updates/:id
+ * Обновить обновление
+ * Requires: User must be update author OR have OWNER/EDITOR permission
  */
 router.put('/:id', canModifyComment, async (req: Request, res: Response) => {
   try {
     const { id } = req.params as any;
-    const dto: UpdateTaskStatusUpdateDTO = req.body;
+    const dto: UpdateIssueUpdateDTO = req.body;
 
-    console.log('[TaskStatus PUT] Received update:', { id, dto });
+    console.log('[IssueUpdate PUT] Received update:', { id, dto });
 
-    const status = await statusService.updateTaskStatus(id, dto);
+    const update = await updateService.updateUpdate(id, dto);
 
-    console.log('[TaskStatus PUT] Updated status:', status);
+    console.log('[IssueUpdate PUT] Updated:', update);
 
-    if (!status) {
-      res.status(404).json({ error: 'Status not found' });
+    if (!update) {
+      res.status(404).json({ error: 'Update not found' });
       return;
     }
 
     res.json({
-      message: 'Status updated successfully',
-      status,
+      message: 'Update updated successfully',
+      update,
     });
   } catch (error: any) {
-    console.error('[TaskStatus PUT] Error:', error);
-    res.status(500).json({ error: error.message || 'Failed to update status' });
+    console.error('[IssueUpdate PUT] Error:', error);
+    res.status(500).json({ error: error.message || 'Failed to update' });
   }
 });
 
 /**
- * DELETE /api/task-status/:id
- * Удалить статус
- * Requires: User must be comment author OR have OWNER/EDITOR permission
+ * DELETE /api/updates/:id
+ * Удалить обновление
+ * Requires: User must be update author OR have OWNER/EDITOR permission
  */
 router.delete('/:id', canModifyComment, async (req: Request, res: Response) => {
   try {
     const { id } = req.params as any;
-    const success = await statusService.deleteTaskStatus(id);
+    const success = await updateService.deleteUpdate(id);
 
     if (!success) {
-      res.status(404).json({ error: 'Status not found' });
+      res.status(404).json({ error: 'Update not found' });
       return;
     }
 
-    res.json({ message: 'Status deleted successfully' });
+    res.json({ message: 'Update deleted successfully' });
   } catch (error: any) {
-    res.status(500).json({ error: error.message || 'Failed to delete status' });
+    res.status(500).json({ error: error.message || 'Failed to delete update' });
   }
 });
 

@@ -42,7 +42,7 @@ export interface CreateUserDTO {
   email: string;
 }
 
-export interface TaskStatusUpdate {
+export interface IssueUpdate {
   id: string;
   issue_id: string;
   author_id: string;

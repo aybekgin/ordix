@@ -11,7 +11,7 @@ import {
   JoinTable,
 } from 'typeorm';
 import { User } from './User';
-import { TaskStatusUpdate } from './TaskStatusUpdate';
+import { IssueUpdate } from './IssueUpdate';
 import { IssueResponsible } from './IssueResponsible';
 import { IssueProject } from './IssueProject';
 
@@ -46,8 +46,8 @@ export class Issue {
   @OneToMany(() => Issue, (issue) => issue.parent)
   children!: Issue[];
 
-  @OneToMany(() => TaskStatusUpdate, (status) => status.issue)
-  statusUpdates!: TaskStatusUpdate[];
+  @OneToMany(() => IssueUpdate, (update) => update.issue)
+  updates!: IssueUpdate[];
 
   @OneToMany(() => IssueResponsible, (responsible) => responsible.issue)
   responsibles!: IssueResponsible[];

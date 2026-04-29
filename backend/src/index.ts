@@ -13,7 +13,7 @@ import projectColumnsRouter from './routes/projectColumns';
 import projectMembersRouter from './routes/projectMembers';
 import issuesRouter from './routes/issues';
 import issueResponsiblesRouter from './routes/issueResponsibles';
-import taskStatusRouter from './routes/taskStatus';
+import issueUpdatesRouter from './routes/issueUpdates';
 import { errorHandler, notFound } from './middleware/errorHandler';
 import { keycloakAuthMiddleware, requireOrdixUser } from './middleware/keycloakAuthMiddleware';
 
@@ -44,7 +44,7 @@ app.use('/api/projects', keycloakAuthMiddleware, requireOrdixUser, projectColumn
 app.use('/api/projects/:projectId/members', keycloakAuthMiddleware, requireOrdixUser, projectMembersRouter);
 app.use('/api/issues', keycloakAuthMiddleware, requireOrdixUser, issuesRouter);
 app.use('/api/issues', keycloakAuthMiddleware, requireOrdixUser, issueResponsiblesRouter);
-app.use('/api/task-status', keycloakAuthMiddleware, requireOrdixUser, taskStatusRouter);
+app.use('/api/updates', keycloakAuthMiddleware, requireOrdixUser, issueUpdatesRouter);
 
 // Error handling
 app.use(notFound);

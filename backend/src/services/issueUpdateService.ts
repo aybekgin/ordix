@@ -1,19 +1,19 @@
 import { AppDataSource } from '../config/database';
-import { TaskStatusUpdate, StatusType } from '../entities/TaskStatusUpdate';
+import { IssueUpdate, StatusType } from '../entities/IssueUpdate';
 import {
-  CreateTaskStatusUpdateDTO,
-  UpdateTaskStatusUpdateDTO,
-  TaskStatusUpdateResponseDTO,
+  CreateIssueUpdateDTO,
+  UpdateIssueUpdateDTO,
+  IssueUpdateResponseDTO,
   StatusTypeDTO,
-} from '../dtos/TaskStatusUpdateDTO';
+} from '../dtos/IssueUpdateDTO';
 import { IssueProject } from '../entities/IssueProject';
 import { CompanyUser, CompanyRole } from '../entities/CompanyUser';
 import { ProjectMember } from '../entities/ProjectMember';
 import { Project } from '../entities/Project';
 
-export class TaskStatusService {
-  private statusRepository = AppDataSource.getRepository(TaskStatusUpdate);
-  private responsibleRepository = AppDataSource.getRepository('TaskStatusUpdateResponsible');
+export class IssueUpdateService {
+  private updateRepository = AppDataSource.getRepository(IssueUpdate);
+  private responsibleRepository = AppDataSource.getRepository('IssueUpdateResponsible');
   private issueProjectRepository = AppDataSource.getRepository(IssueProject);
   private companyUserRepository = AppDataSource.getRepository(CompanyUser);
   private projectMemberRepository = AppDataSource.getRepository(ProjectMember);
@@ -78,14 +78,14 @@ export class TaskStatusService {
   }
 
   /**
-   * Создать новый статус задачи
-   * Всегда создает новый комментарий (не обновляет существующие)
-   * Разрешает несколько комментариев в один день
+   * Создать новое обновление задачи
+   * Всегда создает новое обновление (не обновляет существующие)
+   * Разрешает несколько обновлений в один день
    */
-  async createTaskStatus(
-    dto: CreateTaskStatusUpdateDTO,
-  ): Promise<TaskStatusUpdateResponseDTO> {
-    // Определяем целевую дату и текущее время для НОВЫХ комментариев
+  async createUpdate(
+    dto: CreateIssueUpdateDTO,
+  ): Promise<IssueUpdateResponseDTO> {
+    // Определяем целевую дату и текущее время для НОВЫХ обновлений
     let targetDate = new Date();
     let targetDateStr = '';
 
@@ -117,12 +117,12 @@ export class TaskStatusService {
       targetDateStr = `${day}.${month}.${year}`;
     }
 
-    console.log(`[TaskStatusService] Creating new status with target date: ${targetDateStr}`);
+    console.log(`[IssueUpdateService] Creating new update with target date: ${targetDateStr}`);
 
-    // Создаем новый статус - ВСЕГДА новый (не обновляем существующие)
-    // Это позволяет иметь несколько комментариев в один день
+    // Создаем новое обновление - ВСЕГДА новое (не обновляем существующие)
+    // Это позволяет иметь несколько обновлений в один день
     // @ts-ignore
-    const statusData: any = {
+    const updateData: any = {
       issue_id: dto.issue_id,
       author_id: dto.author_id,
       comment: dto.comment,
@@ -132,10 +132,10 @@ export class TaskStatusService {
       status_type: dto.status_type || StatusType.BACKLOG,
     };
 
-    const status = this.statusRepository.create(statusData);
+    const update = this.updateRepository.create(updateData);
 
-    const savedStatus = await this.statusRepository.save(status);
-    const response = new TaskStatusUpdateResponseDTO(savedStatus);
+    const savedUpdate = await this.updateRepository.save(update);
+    const response = new IssueUpdateResponseDTO(savedUpdate);
     return response;
   }
 
@@ -146,80 +146,80 @@ export class TaskStatusService {
   }
 
   /**
-   * Получить все статусы issue
+   * Получить все обновления issue
    */
-  async getIssueStatusHistory(issueId: string): Promise<TaskStatusUpdateResponseDTO[]> {
-    const statuses = await this.statusRepository.find({
+  async getIssueUpdates(issueId: string): Promise<IssueUpdateResponseDTO[]> {
+    const updates = await this.updateRepository.find({
       where: { issue_id: issueId },
       relations: ['responsibles', 'responsibles.user'],
       order: { created_at: 'DESC' },
     });
 
-    return statuses.map((s) => new TaskStatusUpdateResponseDTO(s));
+    return updates.map((u) => new IssueUpdateResponseDTO(u));
   }
 
   /**
-   * Получить статус issue за сегодня
+   * Получить обновление issue за сегодня
    */
-  async getTodayIssueStatus(issueId: string): Promise<TaskStatusUpdateResponseDTO | null> {
+  async getTodayUpdate(issueId: string): Promise<IssueUpdateResponseDTO | null> {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    const statuses = await this.statusRepository.find({
+    const updates = await this.updateRepository.find({
       where: { issue_id: issueId },
       relations: ['responsibles', 'responsibles.user'],
       order: { created_at: 'DESC' },
       take: 1,
     });
 
-    if (!statuses.length) {
+    if (!updates.length) {
       return null;
     }
 
-    const status = statuses[0];
-    const createdDate = new Date(status.created_at);
+    const update = updates[0];
+    const createdDate = new Date(update.created_at);
     createdDate.setHours(0, 0, 0, 0);
 
     if (createdDate.getTime() === today.getTime()) {
-      return new TaskStatusUpdateResponseDTO(status);
+      return new IssueUpdateResponseDTO(update);
     }
 
     return null;
   }
 
   /**
-   * Обновить статус
+   * Обновить обновление
    */
-  async updateTaskStatus(
-    statusId: string,
-    dto: UpdateTaskStatusUpdateDTO,
-  ): Promise<TaskStatusUpdateResponseDTO | null> {
-    const status = await this.statusRepository.findOne({
-      where: { id: statusId },
+  async updateUpdate(
+    updateId: string,
+    dto: UpdateIssueUpdateDTO,
+  ): Promise<IssueUpdateResponseDTO | null> {
+    const update = await this.updateRepository.findOne({
+      where: { id: updateId },
       relations: ['responsibles', 'responsibles.user'],
     });
 
-    if (!status) {
+    if (!update) {
       return null;
     }
 
     if (dto.comment) {
-      status.comment = dto.comment;
+      update.comment = dto.comment;
     }
     if (dto.status_type) {
       // @ts-ignore
-      status.status_type = dto.status_type;
+      update.status_type = dto.status_type;
     }
     if (dto.due_date !== undefined) {
-      status.due_date = dto.due_date || null;
+      update.due_date = dto.due_date || null;
     }
 
-    const updated = await this.statusRepository.save(status);
+    const updated = await this.updateRepository.save(update);
 
     // Если пришел массив ответственных, обновляем связи
     if (dto.responsibles && Array.isArray(dto.responsibles)) {
       // Валидируем доступ каждого ответственного к проекту issue
-      const issueId = status.issue_id;
+      const issueId = update.issue_id;
 
       for (const responsible of dto.responsibles) {
         const hasAccess = await this.validateUserAccessToIssue(issueId, responsible.id);
@@ -232,38 +232,38 @@ export class TaskStatusService {
       }
 
       // Удаляем старые связи
-      await this.responsibleRepository.delete({ task_status_update_id: statusId });
+      await this.responsibleRepository.delete({ issue_update_id: updateId });
 
       // Добавляем новые связи
       if (dto.responsibles.length > 0) {
         for (const responsible of dto.responsibles) {
           await this.responsibleRepository.save({
-            task_status_update_id: statusId,
+            issue_update_id: updateId,
             user_id: responsible.id,
           });
         }
       }
 
-      // Перезагружаем обновленный статус с новыми связями
-      const reloaded = await this.statusRepository.findOne({
-        where: { id: statusId },
+      // Перезагружаем обновленное обновление с новыми связями
+      const reloaded = await this.updateRepository.findOne({
+        where: { id: updateId },
         relations: ['responsibles', 'responsibles.user'],
       });
 
       if (reloaded) {
-        return new TaskStatusUpdateResponseDTO(reloaded);
+        return new IssueUpdateResponseDTO(reloaded);
       }
     }
 
-    const response = new TaskStatusUpdateResponseDTO(updated);
+    const response = new IssueUpdateResponseDTO(updated);
     return response;
   }
 
   /**
-   * Удалить статус
+   * Удалить обновление
    */
-  async deleteTaskStatus(statusId: string): Promise<boolean> {
-    const result = await this.statusRepository.delete(statusId);
+  async deleteUpdate(updateId: string): Promise<boolean> {
+    const result = await this.updateRepository.delete(updateId);
     return result.affected ? result.affected > 0 : false;
   }
 }

@@ -232,14 +232,17 @@ export const issueAPI = {
     api.delete(`/issues/${issueId}/responsibles/${userId}`),
 };
 
-// Task Status Update API
-export const taskStatusAPI = {
-  create: (data: any) => api.post('/task-status', data),
-  getByIssueId: (issueId: string) => api.get(`/task-status/${issueId}`),
-  getTodayStatus: (issueId: string) => api.get(`/task-status/${issueId}/today`),
-  update: (statusId: string, data: any) => api.put(`/task-status/${statusId}`, data),
-  delete: (statusId: string) => api.delete(`/task-status/${statusId}`),
+// Issue Update API
+export const issueUpdateAPI = {
+  create: (data: any) => api.post('/updates', data),
+  getByIssueId: (issueId: string) => api.get(`/updates/${issueId}`),
+  getTodayUpdate: (issueId: string) => api.get(`/updates/${issueId}/today`),
+  update: (updateId: string, data: any) => api.put(`/updates/${updateId}`, data),
+  delete: (updateId: string) => api.delete(`/updates/${updateId}`),
 };
+
+// Legacy alias for backward compatibility (deprecated)
+export const taskStatusAPI = issueUpdateAPI;
 
 // Project Column API
 export const projectColumnAPI = {
