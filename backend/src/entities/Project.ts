@@ -33,18 +33,21 @@ export class Project {
   @Column({ type: 'uuid', nullable: true })
   parent_id!: string | null;
 
-  @Column({ type: 'uuid', nullable: true })
-  company_id!: string | null;
+  @Column({ type: 'uuid', nullable: false })
+  company_id!: string;
 
   @ManyToOne(() => User, { eager: true })
   @JoinColumn({ name: 'manager_id' })
   manager!: User;
 
-  @ManyToOne(() => Company, (company) => company.projects, { nullable: true })
+  @ManyToOne(() => Company, (company) => company.projects, { nullable: false })
   @JoinColumn({ name: 'company_id' })
-  company!: Company | null;
+  company!: Company;
 
-  @ManyToOne(() => Project, (project) => project.children, { nullable: true })
+  @ManyToOne(() => Project, (project) => project.children, {
+    nullable: true,
+    onDelete: 'SET NULL'  // When parent deleted, orphan children (set parent_id = null)
+  })
   @JoinColumn({ name: 'parent_id' })
   parent!: Project | null;
 

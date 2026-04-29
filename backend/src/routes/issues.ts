@@ -48,17 +48,9 @@ router.post('/', canCreateIssue, async (req: Request, res: Response) => {
 });
 
 /**
- * GET /api/issues
- * Получить все issues
+ * REMOVED: GET /api/issues (security risk - exposed all issues without company filtering)
+ * Use GET /api/issues/project/:projectId/with-updates instead to fetch issues scoped to a project
  */
-router.get('/', async (req: Request, res: Response) => {
-  try {
-    const issues = await issueService.getAllIssues();
-    res.json(issues);
-  } catch (error: any) {
-    res.status(500).json({ error: error.message || 'Failed to fetch issues' });
-  }
-});
 
 /**
  * GET /api/issues/:id

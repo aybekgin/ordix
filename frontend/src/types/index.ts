@@ -88,7 +88,7 @@ export interface Project {
   description: string | null;
   manager_id: string;
   parent_id: string | null;
-  company_id?: string | null;
+  company_id: string;  // Required for multi-tenancy isolation
   children?: Project[];
   level?: number;
   created_at: Date;

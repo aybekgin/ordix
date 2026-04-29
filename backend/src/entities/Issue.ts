@@ -39,7 +39,10 @@ export class Issue {
   @JoinColumn({ name: 'assignee_id' })
   assignee!: User | null;
 
-  @ManyToOne(() => Issue, (issue) => issue.children, { eager: false })
+  @ManyToOne(() => Issue, (issue) => issue.children, {
+    eager: false,
+    onDelete: 'SET NULL'  // When parent deleted, orphan children (set parent_id = null)
+  })
   @JoinColumn({ name: 'parent_id' })
   parent!: Issue | null;
 
