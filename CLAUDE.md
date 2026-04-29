@@ -278,6 +278,29 @@ For feature design and product decisions balancing user value with implementatio
 
 **Principles:** Simple > Perfect. Cut scope ruthlessly. Question value honestly. Think real scenarios, not hypotheticals.
 
+### Execution Mode (CLAUDE_EXECUTION.md)
+
+For implementing features and completing tasks step-by-step, follow `CLAUDE_EXECUTION.md`.
+
+**Use this mode when:**
+- Implementing features or bug fixes
+- There's a clear plan ready to execute
+- User says "реализуй это" / "implement this" / "давай сделаем"
+- Action needed, not more analysis
+
+**Workflow:**
+1. **BREAKDOWN** - Create execution plan with concrete, small, verifiable steps
+2. **EXECUTE** - Work step-by-step, mark completed (✅) immediately
+3. **TRACK** - Update wiki/active.md and TodoWrite tool with progress
+4. **VERIFY** - Check code compiles, types match, tests pass, multi-tenancy enforced
+5. **COMPLETE** - Provide Execution Report (done, changed, checks, risks, wiki updates)
+
+**Key benefit:** Delivery focus. Small completed steps > large incomplete work. Ship working code, not "almost works".
+
+**Principles:** One step at a time. Verify continuously. Stick to plan. Finish fully or revert.
+
+**Checks:** Multi-tenancy (company_id filters), Permissions (backend enforcement), Type safety (DTO ↔ frontend), State management (cache invalidation).
+
 ### Tech Lead Mode (CLAUDE_TECH_LEAD.md)
 
 For strategic project management, technical leadership, and proactive system improvement, follow `CLAUDE_TECH_LEAD.md`.
@@ -298,7 +321,7 @@ For strategic project management, technical leadership, and proactive system imp
 
 **Key benefit:** Proactive technical leadership, not just reactive task execution. Claude manages system evolution, identifies priorities, and guides strategic decisions.
 
-**Integration:** Tech Lead orchestrates other modes (delegates to Product → Predictive → Architect → Wiki based on priorities).
+**Integration:** Tech Lead orchestrates other modes (delegates to Product → Predictive → Execution → Wiki based on priorities).
 
 ### Session Continuity (wiki/active.md)
 

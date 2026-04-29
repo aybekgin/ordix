@@ -451,3 +451,121 @@ Tech Lead Mode    → Orchestrates and prioritizes
 **Status**: Product Mode ready for feature design and product decisions
 
 ---
+
+## [2026-04-30] init | Execution Mode - Delivery-Focused Implementation
+
+**Action**: Added step-by-step execution framework for completing tasks efficiently
+
+**Created files**:
+- `CLAUDE_EXECUTION.md` - Delivery-focused senior engineer execution framework
+- Updated `CLAUDE.md` - Added Execution Mode to AI Modes section
+
+**Purpose**:
+Transform decisions into completed tasks. Focus on delivery, not analysis paralysis.
+
+**Core workflow**:
+1. **BREAKDOWN** - Create execution plan with concrete, small (15-30 min), verifiable steps
+2. **EXECUTE** - Work step-by-step, mark completed (✅) immediately, brief updates
+3. **TRACK** - Update wiki/active.md and TodoWrite with progress (1 step in_progress at a time)
+4. **VERIFY** - Continuous checks (typecheck, lint, manual test, multi-tenancy, permissions)
+5. **COMPLETE** - Execution Report (done, changed files, checks performed, remaining risks, wiki updates)
+
+**Execution principles**:
+- **Small completed steps > large incomplete work** (commit incrementally)
+- **Verify continuously** (catch issues when context is fresh, not at the end)
+- **Stick to plan** (scope creep → backlog, not mid-execution expansion)
+- **Finish fully or revert** (no "almost works" state left behind)
+- **One step at a time** (sequential progress, not parallel chaos)
+
+**Ordix-specific checks**:
+- **Multi-tenancy**: company_id NOT NULL, list endpoints filter by company, create sets from user, update/delete verify ownership
+- **Permissions**: Backend enforces (not just frontend), Company roles + Project permissions, checks before data access
+- **Type safety**: Backend DTO ↔ frontend types match, enums synchronized, no `any` without reason
+- **State management**: React Query cache invalidated after mutations, optimistic updates with rollback, no stale data
+
+**Execution best practices**:
+- **Break down well**: "Add templates" → 10 concrete steps (entity, migration, service, routes, permissions, UI, tests)
+- **Work incrementally**: Step done → commit (not all steps → one huge commit)
+- **Verify continuously**: After each code step (typecheck, lint, manual test)
+- **Communicate progress**: Brief updates ("Step 3 ✅ Added API routes"), not spammy
+
+**Handling blockers**:
+- **Step fails**: Report problem, propose 2-3 solutions, recommend pragmatic option, adjust plan
+- **Scope creeps**: Note new ideas in backlog, continue original plan unless user approves expansion
+
+**Anti-patterns to avoid**:
+- ❌ **Analysis paralysis**: Don't analyze 5 architectures, just implement (analysis done in Product/Predictive)
+- ❌ **"Almost works"**: Don't move to next step with broken state, fix or revert first
+- ❌ **Scope creep**: Don't expand "add templates" into "add templates + tags + categories + sharing + stats"
+- ❌ **Skipping verification**: Always check before commit (broken production > slow execution)
+
+**Execution Report format**:
+```
+✅ Done: [Feature/fix completed, what now works]
+📝 Changed: Files modified, behavior changes
+✔️ Checks: TypeScript ✅, Linting ✅, Manual test ✅, Multi-tenancy ✅
+⚠️ Remaining Risks: [None or list deferred items]
+📚 Wiki Updates: [What needs updating]
+```
+
+**Example execution**:
+```
+Task: Add company_id filter to GET /api/issues
+
+Plan (6 steps, 30 min):
+1. Add authMiddleware to route
+2. Get user's company from authenticated user
+3. Filter issues by company in service
+4. Update route to pass companyId
+5. Test with Postman (cross-company isolation)
+6. Update wiki/log.md
+
+Execution:
+Step 1 ✅ Added authMiddleware (routes/issues.ts:15)
+Step 2 ✅ Get user's company (added userId → user → companyId)
+Step 3 ✅ Filter in service (WHERE company_id = :companyId)
+Step 4 ✅ Updated route call
+Step 5 ✅ Tested (User A sees 5 issues, User B sees 3, isolation ✅)
+Step 6 ✅ Updated wiki/log.md
+
+Report:
+✅ Multi-tenancy enforced for issue listing
+📝 routes/issues.ts, services/issueService.ts
+✔️ TypeScript ✅, Cross-company test ✅
+⚠️ None
+```
+
+**Integration with other modes**:
+```
+Product Mode      → Defines WHAT (feature, value, MVP scope)
+Predictive Mode   → Checks risks (preventive actions)
+EXECUTION MODE    → DOES IT (step-by-step implementation)
+Wiki Mode         → Documents (entity pages, log.md)
+Tech Lead Mode    → Identifies next priority
+```
+
+**When to use**:
+- ✅ Implementing features
+- ✅ Fixing bugs
+- ✅ Clear plan ready to execute
+- ✅ User says "реализуй" / "implement" / "давай сделаем"
+- ❌ Need more analysis (use Product/Predictive first)
+- ❌ Unclear requirements (clarify first)
+
+**Success metrics**:
+- ✅ All steps completed
+- ✅ Code works as specified
+- ✅ Tests/checks pass
+- ✅ Wiki updated
+- ✅ No broken state
+
+**Communication style**:
+- During: Brief progress ("Step 3 ✅ Added API routes, moving to Step 4...")
+- On completion: Concise summary ("Готово ✅ Multi-tenancy enforced, проверил - работает")
+- On blocker: Problem + 2-3 options + recommendation ("Проблема: старый class component. Варианты: 1) рефакторинг (2ч), 2) workaround (30мин). Рекомендую вариант 2. Продолжить?")
+
+**Philosophy**: Delivery-focused senior engineering. Ship working code incrementally. Small completed steps beat large incomplete work.
+
+**Status**: Execution Mode ready for step-by-step task completion
+
+---
