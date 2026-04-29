@@ -35,18 +35,21 @@ export class Project {
   @Column({ type: 'uuid', nullable: true })
   parent_id: string | null;  // Hierarchical projects
 
-  @Column({ type: 'uuid', nullable: true })
-  company_id: string | null;
+  @Column({ type: 'uuid', nullable: false })
+  company_id: string;  // Required for multi-tenancy isolation
 
   @ManyToOne(() => User, { eager: true })
   @JoinColumn({ name: 'manager_id' })
   manager: User;
 
-  @ManyToOne(() => Company, (company) => company.projects, { nullable: true })
+  @ManyToOne(() => Company, (company) => company.projects, { nullable: false })
   @JoinColumn({ name: 'company_id' })
-  company: Company | null;
+  company: Company;
 
-  @ManyToOne(() => Project, (project) => project.children, { nullable: true })
+  @ManyToOne(() => Project, (project) => project.children, {
+    nullable: true,
+    onDelete: 'SET NULL'  // When parent deleted, orphan children (set parent_id = null)
+  })
   @JoinColumn({ name: 'parent_id' })
   parent: Project | null;
 
@@ -74,8 +77,8 @@ export class Project {
 - **code**: Short unique identifier (e.g., "FE") - used for issue numbering (FE-123)
 - **description**: Optional long-form project description
 - **manager_id**: User who owns/manages this project
-- **parent_id**: Enables hierarchical project structure (sub-projects)
-- **company_id**: Company that owns this project
+- **parent_id**: Enables hierarchical project structure (sub-projects), orphaned when parent deleted
+- **company_id**: Company that owns this project (REQUIRED - enforces multi-tenancy isolation)
 
 ## Relationships
 
@@ -90,8 +93,11 @@ export class Project {
 
 1. **Unique code**: Project code must be globally unique (used in issue keys like "ORDIX-42")
 2. **Manager required**: Every project must have a manager (no orphan projects)
-3. **Hierarchical depth**: No enforced limit on nesting depth (potential for deep trees)
-4. **Company isolation**: Projects belong to companies, users see only their company's projects
+3. **Company required**: Every project must belong to a company (enforced at DB level via NOT NULL constraint)
+4. **Hierarchical depth**: Max 50 levels enforced by database trigger (prevents infinite loops)
+5. **Cycle prevention**: Database trigger prevents circular parent references (A → B → A)
+6. **Parent deletion**: When parent deleted, children are orphaned (parent_id set to NULL, not cascaded)
+7. **Company isolation**: Projects belong to companies, users see only their company's projects
 
 ## Where Used
 
@@ -104,7 +110,7 @@ export class Project {
 - `GET /api/projects/:id` - get project with hierarchy
 - `POST /api/projects` - create project
 - `PUT /api/projects/:id` - update project
-- `DELETE /api/projects/:id` - delete (cascades to issues?)
+- `DELETE /api/projects/:id` - delete (orphans children, issues remain via IssueProject)
 
 **Frontend**:
 - Project selector in issue creation
@@ -141,12 +147,16 @@ This is different from typical one-to-many. See [[Entities/IssueProject]] for jo
 
 ## Open Questions
 
-- What happens to issues when project is deleted? Cascade delete or orphan protection?
-- Hierarchy depth limit - should there be one? Deep nesting (5+ levels) likely degrades UX.
-- Can a project have `parent_id` from different company? (Cross-company hierarchy - probably bug if allowed)
+- ~~What happens to issues when project is deleted?~~ **RESOLVED**: Issues remain (via IssueProject M:N), children orphaned (parent_id = NULL)
+- ~~Hierarchy depth limit - should there be one?~~ **RESOLVED**: Max 50 levels enforced by DB trigger (migration 1735560000000)
+- Can a project have `parent_id` from different company? (Cross-company hierarchy - should add validation)
 - `code` uniqueness: Global or per-company? Currently global, but should it be scoped to company?
 - Why eager load `manager`? Performance trade-off: always loads user even if not needed.
 
 ## Changelog
 
+- **2026-04-29**: Critical fixes applied:
+  - Made company_id NOT NULL (migration 1735561000000)
+  - Added onDelete: SET NULL to parent relation (migration 1735560000000)
+  - Added cycle prevention trigger (max 50 levels)
 - **2026-04-29**: Initial wiki page created from backend/src/entities/Project.ts

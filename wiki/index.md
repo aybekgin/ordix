@@ -69,6 +69,7 @@ This index catalogs all pages in the Ordix wiki. Automatically maintained by Cla
 *Architecture Decision Records (ADRs)*
 
 - [[Decisions/002-Switch-to-Keycloak]] - Migration from local auth to Keycloak SSO (April 2026)
+- [[Decisions/003-Company-Deletion-Behavior]] - Soft delete with project retention policy (April 2026)
 
 ---
 
@@ -79,9 +80,9 @@ This index catalogs all pages in the Ordix wiki. Automatically maintained by Cla
 - **Architecture**: 2 (Project-Overview, Domain-Model)
 - **Features**: 0
 - **Comparisons**: 0
-- **Decisions**: 1 (002-Switch-to-Keycloak)
+- **Decisions**: 2 (002-Switch-to-Keycloak, 003-Company-Deletion-Behavior)
 
-**Total**: 11 pages
+**Total**: 12 pages
 
 ---
 

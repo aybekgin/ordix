@@ -39,7 +39,10 @@ export class Issue {
   @JoinColumn({ name: 'assignee_id' })
   assignee: User | null;
 
-  @ManyToOne(() => Issue, (issue) => issue.children, { eager: false })
+  @ManyToOne(() => Issue, (issue) => issue.children, {
+    eager: false,
+    onDelete: 'SET NULL'  // When parent deleted, orphan children (set parent_id = null)
+  })
   @JoinColumn({ name: 'parent_id' })
   parent: Issue | null;
 
@@ -69,7 +72,7 @@ export class Issue {
 - **name**: Issue title/summary
 - **due_date**: Deadline (date only, stored as string 'YYYY-MM-DD')
 - **assignee_id**: Primary person responsible (single user)
-- **parent_id**: Parent issue for hierarchical breakdown (sub-tasks)
+- **parent_id**: Parent issue for hierarchical breakdown (sub-tasks), orphaned when parent deleted
 - **number**: Sequential number within project scope (used for human-readable IDs like "ORDIX-42")
 
 ## Relationships
@@ -84,10 +87,13 @@ export class Issue {
 ## Business Rules
 
 1. **Hierarchy**: Issues can nest (parent-child), enabling task breakdown (Epic → Story → Sub-task pattern)
-2. **Single assignee**: One primary assignee, but additional responsibles tracked via IssueResponsible join
-3. **Multi-project**: Issue can belong to multiple projects via IssueProject (e.g., cross-team tasks)
-4. **Status tracking**: No status field on Issue - status tracked via IssueUpdate timeline (latest update = current status)
-5. **Numbering**: `number` field populated per-project (ORDIX-1, ORDIX-2, etc.) - generation logic in issueService
+2. **Hierarchical depth**: Max 100 levels enforced by database trigger (prevents infinite loops)
+3. **Cycle prevention**: Database trigger prevents circular parent references (A → B → A)
+4. **Parent deletion**: When parent deleted, children are orphaned (parent_id set to NULL, not cascaded)
+5. **Single assignee**: One primary assignee, but additional responsibles tracked via IssueResponsible join
+6. **Multi-project**: Issue can belong to multiple projects via IssueProject (e.g., cross-team tasks)
+7. **Status tracking**: No status field on Issue - status tracked via IssueUpdate timeline (latest update = current status)
+8. **Numbering**: `number` field populated per-project (ORDIX-1, ORDIX-2, etc.) - generation logic in issueService
 
 ## Hierarchy Pattern
 
@@ -122,11 +128,12 @@ See [[Entities/IssueUpdate]] for status enum values and flow.
 - `issueUpdateService.ts` - creating updates (status changes, comments)
 
 **Routes**:
-- `GET /api/issues` - list issues (filtered by project, assignee, status)
+- ~~`GET /api/issues`~~ - **REMOVED** (security risk - exposed all issues without company filtering)
+- `GET /api/issues/project/:projectId/with-updates` - list issues scoped to project
 - `GET /api/issues/:id` - get issue with hierarchy and updates
 - `POST /api/issues` - create issue
 - `PUT /api/issues/:id` - update issue (name, assignee, due_date)
-- `DELETE /api/issues/:id` - delete issue
+- `DELETE /api/issues/:id` - delete issue (orphans children)
 
 **Frontend**:
 - Issue table (IssueTableContainer, IssueTableRow)
@@ -144,11 +151,15 @@ See [[Entities/IssueUpdate]] for status enum values and flow.
 
 - Why `due_date` as string instead of Date? Timezone confusion or intentional date-only storage?
 - `number` field: How is uniqueness enforced within project scope? (Currently nullable - should it be required?)
-- Deleting parent issue: Cascade to children or orphan them? (Not explicit in entity)
-- Max hierarchy depth: Should there be a limit? 10+ levels of nesting would be chaotic.
+- ~~Deleting parent issue: Cascade to children or orphan them?~~ **RESOLVED**: Orphaned (parent_id = NULL, migration 1735560000000)
+- ~~Max hierarchy depth: Should there be a limit?~~ **RESOLVED**: Max 100 levels enforced by DB trigger (migration 1735560000000)
 - Why both `assignee_id` (single) AND `responsibles` (many)? Historical reason or intentional design?
 
 ## Changelog
 
+- **2026-04-29**: Critical fixes applied:
+  - Added onDelete: SET NULL to parent relation (migration 1735560000000)
+  - Added cycle prevention trigger (max 100 levels)
+  - Removed insecure GET /api/issues endpoint
 - **2026-04-29**: Initial wiki page created from backend/src/entities/Issue.ts
 - **2026-04-29**: Renamed from "Task" to "Issue" (git commit 1fa7d05)

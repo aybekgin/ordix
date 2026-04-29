@@ -155,3 +155,123 @@ Entry types: `ingest`, `query`, `lint`, `sync`, `refactor`, `init`
 **Status**: Core knowledge base established - ready for organic growth via user questions
 
 ---
+
+## [2026-04-29] sync | Critical security and data integrity fixes
+
+**Action**: Architecture review identified and fixed 5 critical issues
+
+**Code changes**:
+1. **Security fix**: Removed insecure `GET /api/issues` endpoint
+   - Exposed ALL issues without company/project filtering
+   - Broke multi-tenancy isolation
+   - Replaced with comment noting use project-scoped endpoints
+   - File: backend/src/routes/issues.ts
+
+2. **Data integrity fix**: Added cycle prevention for hierarchies
+   - Created DB triggers to prevent circular references in Issue/Project parent_id
+   - Migration 1735560000000: prevent_issue_circular_reference(), prevent_project_circular_reference()
+   - Max depth: 100 levels (issues), 50 levels (projects)
+   - Files: backend/src/entities/Issue.ts, backend/src/entities/Project.ts
+
+3. **Data integrity fix**: Added onDelete behavior to parent relations
+   - Issue.parent: onDelete SET NULL (orphan children when parent deleted)
+   - Project.parent: onDelete SET NULL (orphan children when parent deleted)
+   - Migration 1735560000000: Updated FK constraints
+   - Files: backend/src/entities/Issue.ts, backend/src/entities/Project.ts
+
+4. **Multi-tenancy fix**: Made Project.company_id required
+   - Changed from nullable to NOT NULL (enforce company isolation)
+   - Migration 1735561000000: Assign orphaned projects to default company + add constraint
+   - Updated frontend types: Project.company_id now required (not optional)
+   - Files: backend/src/entities/Project.ts, frontend/src/types/index.ts
+
+5. **Documentation**: Created ADR for company deletion behavior
+   - Documented soft delete with project retention strategy
+   - Explains why NOT cascade delete (data safety, audit trail)
+   - Hard delete requires explicit admin action
+   - File: wiki/pages/Decisions/003-Company-Deletion-Behavior.md
+
+**Migrations created**:
+- 1735560000000-AddCyclePreventionAndOnDelete.ts (triggers + FK updates)
+- 1735561000000-MakeProjectCompanyIdRequired.ts (orphaned project fix + NOT NULL)
+
+**Created pages**:
+- [[Decisions/003-Company-Deletion-Behavior]] - ADR documenting soft delete policy
+
+**Updated pages**:
+- wiki/active.md - Tracked fix progress (Critical issues #1-#5)
+
+**Risks mitigated**:
+- ✅ Multi-tenancy data leaks (removed GET /api/issues)
+- ✅ Infinite loops in hierarchy queries (cycle prevention triggers)
+- ✅ Orphaned records on parent deletion (onDelete SET NULL)
+- ✅ Projects bypassing company isolation (company_id now required)
+- ✅ Unclear company deletion behavior (documented in ADR)
+
+**Remaining work**:
+- WARNING issues moved to backlog (indexes, pagination, type sync, etc.)
+- NICE TO HAVE issues moved to backlog (cleanup RefreshToken, wiki clarifications)
+- Migrations need to be run: `npm run migration:run`
+
+**Status**: Critical security and data integrity issues resolved
+
+---
+
+## [2026-04-30] init | Predictive Architecture Mode added
+
+**Action**: Created proactive bug prevention system for Ordix
+
+**Created files**:
+- `CLAUDE_PREDICTIVE.md` - Predictive risk analysis framework (before implementation)
+- Updated `CLAUDE.md` - Added Predictive Mode to AI Modes section
+
+**Purpose**:
+Shift from reactive (find bugs) to predictive (prevent bugs before coding).
+
+**How it works**:
+1. **Before feature**: Generate Predictive Risk Map (risks, probability, impact, preventive actions)
+2. **Get approval**: User reviews risks and go/no-go decision
+3. **Implementation**: Apply preventive actions during coding
+4. **After feature**: Risk Closure Report (what prevented, what remains)
+
+**Risk categories analyzed**:
+- Domain model (cycles, orphans, nullable invariants)
+- Permissions/security (isolation bypass, role escalation)
+- API contract (frontend/backend drift, breaking changes)
+- State management (cache invalidation, stale state)
+- Database (migration safety, indexes, locks)
+- Scaling/performance (N+1, pagination)
+- Developer experience (manual sync, drift)
+
+**Ordix red flags** (special attention):
+- Multi-tenancy isolation (company_id filtering)
+- Issue hierarchy cycles
+- React Query cache invalidation
+- Frontend/backend type drift
+- Keycloak role mapping
+- List endpoints without pagination
+
+**Risk severity matrix**: Probability × Impact → Block / Mitigate / Monitor / Accept
+
+**Integration**:
+- Complements Architect Mode (predictive = before, architect = during)
+- Feeds Wiki Mode (predictive identifies pages to update)
+- Uses Session Continuity (risk maps saved in active.md)
+
+**Example workflow**:
+```
+User: "Add issue templates feature"
+Claude: [Generates Predictive Risk Map]
+  - Risk: Template without company_id (High prob, High impact) → Make NOT NULL
+  - Risk: XSS in template content (Med prob, High impact) → Sanitize
+  - Risk: Type drift (Med prob, Med impact) → Generate types
+User: "Go ahead"
+Claude: [Implements with preventive actions]
+Claude: [Provides Risk Closure Report]
+```
+
+**Philosophy**: Help write code faster while preventing future technical debt and security bugs.
+
+**Status**: Predictive Mode ready for use
+
+---
