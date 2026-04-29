@@ -323,6 +323,28 @@ For strategic project management, technical leadership, and proactive system imp
 
 **Integration:** Tech Lead orchestrates other modes (delegates to Product → Predictive → Execution → Wiki based on priorities).
 
+### Autonomous Loop (CLAUDE_AUTONOMOUS.md)
+
+For continuous improvement through small, safe, incremental tasks with user approval, follow `CLAUDE_AUTONOMOUS.md`.
+
+**Use this mode when:**
+- User asks "запусти autonomous loop" / "что можно улучшить"
+- After completing task (in closure: "Continue loop?")
+- Session starts with no active work (wiki/active.md empty)
+
+**Workflow:**
+1. **SCAN** - Find ONE small task (10-30 min, safe boundaries)
+2. **PROPOSE** - Present task with why, scope, risk, time estimate
+3. **WAIT** - MUST wait for "да"/"yes"/"go" (never execute without approval)
+4. **EXECUTE** - Use Predictive (if risky) + Execution modes
+5. **CLOSE** - Report + suggest next task + ask "Continue?"
+
+**Key benefit:** Continuous incremental improvement with safety. Always propose, never execute without confirmation.
+
+**Safety:** ✅ Small fixes (filters, checks, indexes, cleanup). ❌ Large changes (domain model, migrations, breaking changes).
+
+**Principles:** One task at a time. Always wait for approval. Small and safe only. Continuous improvement, not revolution.
+
 ### Session Continuity (wiki/active.md)
 
 `wiki/active.md` is automatically injected into every session via SessionStart hook. It maintains:

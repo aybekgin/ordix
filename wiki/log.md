@@ -569,3 +569,123 @@ Tech Lead Mode    → Identifies next priority
 **Status**: Execution Mode ready for step-by-step task completion
 
 ---
+
+## [2026-04-30] init | Autonomous Loop - Continuous Improvement with Safety
+
+**Action**: Added semi-autonomous task proposal and execution loop with strict safety boundaries
+
+**Created files**:
+- `CLAUDE_AUTONOMOUS.md` - Semi-autonomous developer loop framework
+- Updated `CLAUDE.md` - Added Autonomous Loop to AI Modes section
+
+**Purpose**:
+Enable continuous incremental improvement while maintaining user control. Claude proposes small safe tasks, waits for approval, executes, reports, suggests next.
+
+**5-step loop**:
+1. **SCAN** - Analyze wiki/active.md, log.md, recent changes → find ONE small task (10-30 min)
+2. **PROPOSE** - Present task (what, why, scope, time, risk) → ask approval
+3. **WAIT** - MANDATORY: wait for "да"/"yes"/"go" (never execute without confirmation)
+4. **EXECUTE** - If risky → Predictive Mode first, then Execution Mode
+5. **CLOSE** - Report (done, changes, checks, wiki) → suggest next → ask "Continue?"
+
+**Safety boundaries (CRITICAL)**:
+
+**✅ CAN autonomously propose (after approval):**
+- Small fixes: company_id filters, permission checks, type drift, indexes, validation
+- Cleanup: unused code, linting, error handling, documentation
+- Security: input sanitization, missing checks, vulnerability fixes
+- Performance: indexes on FK, N+1 fixes, pagination
+
+**Criteria:** 10-30 min, Low/Medium risk, no breaking changes, quality/security/performance improvement
+
+**❌ CANNOT propose without explicit discussion:**
+- Large changes: domain model, permission system, migrations, API breaks, major features
+- Risky: auth/authz flow, multi-tenancy logic, entire module refactor, build/deploy config
+
+**Criteria:** >1 hour, High risk, architectural decision, affects multiple components
+
+**When unsure → ask user first**
+
+**Task size guidelines**:
+- 🟢 **Good**: Add company_id filter (15 min, 1 route), Add index (10 min, 1 migration), Sync enum types (20 min, 2 files)
+- 🔴 **Bad**: Refactor auth system (8h, entire layer), Add templates (3-5h, 10+ files), Rewrite permissions (2 days, multiple layers)
+
+**Priority framework**:
+- 🔴 **Tier 1 (Critical)**: Security vulnerabilities, data integrity, broken core flows → Immediate
+- 🟠 **Tier 2 (Important)**: Core bugs, tech debt blocking dev, performance issues, missing checks → High value (default)
+- 🟡 **Tier 3 (Nice)**: DX improvements, cleanup, docs, minor optimizations → Low priority
+
+**Integration**:
+```
+Autonomous Loop (orchestrator)
+  ├─ Tech Lead Mode (scan for tasks, priorities)
+  ├─ Predictive Mode (risk analysis for Medium/High tasks)
+  ├─ Execution Mode (step-by-step implementation)
+  └─ Wiki Mode (document changes)
+```
+
+**Example loop iteration**:
+```
+1. SCAN: Found missing company_id filter on GET /api/projects/search
+2. PROPOSE: "Add filter (20 min, Medium risk) - security fix. Proceed?"
+3. WAIT: User: "да"
+4. EXECUTE:
+   - Plan (6 steps)
+   - Step 1 ✅ authMiddleware
+   - Step 2 ✅ extract company_id
+   - Step 3 ✅ filter in service
+   - Step 4 ✅ update route
+   - Step 5 ✅ test isolation
+   - Step 6 ✅ update wiki
+5. CLOSE:
+   - Done: Multi-tenancy enforced
+   - Changes: 2 files
+   - Checks: TypeScript ✅, Test ✅
+   - Next: Fix same issue in GET /api/projects
+   - Continue? [wait for response]
+```
+
+**Anti-patterns to avoid**:
+- ❌ **Too many tasks**: Proposing 10 tasks at once (propose ONE)
+- ❌ **No approval**: Executing without waiting (ALWAYS wait for "да")
+- ❌ **Large tasks**: "Refactor entire auth" (max 30 min tasks)
+- ❌ **Ignoring risk**: Changing permissions without Predictive Mode
+
+**Activation**:
+- Manual: "запусти autonomous loop", "что можно улучшить", "найди что-нибудь"
+- Auto: After completing feature (in closure), "что дальше" after finishing, session start with empty active.md
+
+**Deactivation**:
+- Manual: "stop", "no" after closure, user provides explicit task, user asks question
+- Auto: 3 consecutive "no" to proposals, no more safe tasks, high-risk task found
+
+**Communication style**:
+- Proposal: "Found X. Fix in 20 min? (Medium risk)"
+- Execution: "Step 2 ✅ Added filter"
+- Closure: "Готово ✅ Fixed X. Next: fix Y. Continue?"
+
+**Ordix-specific safe tasks**:
+- Multi-tenancy: Add company_id filters, validate ownership
+- Permissions: Add missing checks, ensure backend enforcement
+- Type safety: Sync DTOs, fix enums, remove `any`
+- Performance: Add indexes, fix N+1, add pagination
+- Code quality: Remove unused, fix linting, add validation, error handling
+- Documentation: Update wiki/log.md, entity pages, code comments
+
+**Edge cases**:
+- No safe tasks → acknowledge, suggest larger tasks for discussion, offer Product Mode
+- Ambiguous approval → clarify ("да" vs "почему")
+- Task expands → report, propose options, wait for decision (don't silently expand)
+
+**Success metrics**:
+- ✅ Proposes small valuable tasks
+- ✅ Waits for approval
+- ✅ Completes fully
+- ✅ Stays in boundaries
+- ✅ Moves project forward incrementally
+
+**Philosophy**: Semi-autonomous continuous improvement. Always propose, never execute without confirmation. Small and safe only. User maintains control.
+
+**Status**: Autonomous Loop ready for incremental improvement with safety
+
+---
