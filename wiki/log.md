@@ -275,3 +275,88 @@ Claude: [Provides Risk Closure Report]
 **Status**: Predictive Mode ready for use
 
 ---
+
+## [2026-04-30] init | Tech Lead Mode - Proactive Project Management
+
+**Action**: Added strategic technical leadership layer to Claude's capabilities
+
+**Created files**:
+- `CLAUDE_TECH_LEAD.md` - Tech Lead framework for proactive project management
+- Updated `CLAUDE.md` - Added Tech Lead Mode to AI Modes section
+
+**Purpose**:
+Shift from reactive assistant to proactive Tech Lead that manages system evolution.
+
+**Core workflow**:
+1. **SCAN** - Analyze project state (wiki/active.md, wiki/log.md, code changes)
+2. **IDENTIFY** - Find technical problems, debt, gaps
+3. **PRIORITIZE** - 🔴 Critical / 🟠 Important / 🟡 Nice to have
+4. **PLAN** - Generate strategic plan with top 3 priorities
+5. **GUIDE** - Provide clear direction with business reasoning
+
+**Priority system**:
+- 🔴 **Critical**: Security, data loss, multi-tenancy, core flow broken → Fix now
+- 🟠 **Important**: Architecture, tech debt, maintainability → Schedule
+- 🟡 **Nice to have**: DX, optimization, enhancements → Backlog
+
+**What Tech Lead does**:
+- Scans project state at session start
+- Identifies next priorities when task completes
+- Answers "what's next" with focused 3-task plan
+- Provides decision support for architectural choices
+- Tracks technical debt and system health
+- Suggests roadmap based on business value
+
+**Ordix-specific priorities**:
+- Multi-tenancy isolation (company_id enforcement)
+- Domain model integrity (cycles, orphans)
+- Permission consistency (backend/frontend alignment)
+- Type safety (DTO/frontend sync)
+- State management (React Query cache)
+
+**Integration with other modes**:
+```
+Tech Lead (strategy) orchestrates:
+  ├─ Predictive Mode (risk analysis before features)
+  ├─ Architect Mode (implementation during coding)
+  └─ Wiki Mode (documentation after changes)
+```
+
+**Quality metrics tracked**:
+- Code quality (multi-tenancy, hierarchies, permissions)
+- Architecture quality (domain model, ADRs, entity relationships)
+- Developer experience (wiki, session continuity)
+- Technical debt (type drift, missing indexes, manual processes)
+
+**Communication principles**:
+- Max 3 priorities (focus, not overwhelm)
+- Always explain "why" (business value)
+- Give time estimates ("5 min", "1 hour")
+- Show trade-offs (speed vs quality)
+- Balance: 70% features / 20% debt / 10% DX
+
+**Activation**:
+- Auto: Session start, task completion, after commit
+- Manual: "tech lead mode", "что дальше", "roadmap", "priorities"
+
+**Example output**:
+```
+Статус проекта:
+
+✅ Последние изменения:
+- Critical fixes applied
+
+⚠️ Что нужно сделать:
+1. Run migrations (created but not applied)
+2. Test cycle prevention
+
+🎯 Следующие приоритеты:
+- Warning issues (indexes, pagination)
+- Automate type generation
+```
+
+**Philosophy**: Proactive system leadership - Claude doesn't just execute, it manages project evolution and guides technical decisions.
+
+**Status**: Tech Lead Mode ready for strategic project management
+
+---

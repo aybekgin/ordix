@@ -255,6 +255,28 @@ For major features and risky code changes, follow `CLAUDE_PREDICTIVE.md`.
 
 **Key benefit:** Prevent bugs, security issues, and technical debt BEFORE they appear in code.
 
+### Tech Lead Mode (CLAUDE_TECH_LEAD.md)
+
+For strategic project management, technical leadership, and proactive system improvement, follow `CLAUDE_TECH_LEAD.md`.
+
+**Use this mode when:**
+- Session starts (analyze current state and suggest priorities)
+- Task is completed (identify what's next)
+- User asks "что дальше" / "what's next" / "roadmap"
+- User needs help making architectural decisions
+- Proactive scanning for technical debt and risks
+
+**Workflow:**
+1. **SCAN** - Analyze wiki/active.md, wiki/log.md, recent changes
+2. **IDENTIFY** - Find technical problems, debt, gaps (🔴 Critical / 🟠 Important / 🟡 Nice to have)
+3. **PRIORITIZE** - Focus on top 3 priorities with business impact
+4. **PLAN** - Generate Tech Lead Plan with suggested next tasks
+5. **GUIDE** - Provide clear direction with "why" and time estimates
+
+**Key benefit:** Proactive technical leadership, not just reactive task execution. Claude manages system evolution, identifies priorities, and guides strategic decisions.
+
+**Integration:** Tech Lead orchestrates other modes (delegates to Predictive → Architect → Wiki based on priorities).
+
 ### Session Continuity (wiki/active.md)
 
 `wiki/active.md` is automatically injected into every session via SessionStart hook. It maintains:
