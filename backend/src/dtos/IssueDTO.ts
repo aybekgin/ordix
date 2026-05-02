@@ -31,7 +31,15 @@ export class IssueResponseDTO {
     name: string;
     account: string;
   }>;
-  statusUpdates?: Array<{
+  projectLinks?: Array<{
+    id: string;
+    project_id: string;
+    link_type: string;
+    number: number | null;
+    project_code: string | null;
+    project_name: string | null;
+  }>;
+  updates?: Array<{
     id: string;
     comment: string;
     due_date: string | null;
@@ -77,9 +85,21 @@ export class IssueResponseDTO {
       }
     }
 
-    // Включаем statusUpdates если они были загружены, удаляя избыточные поля
-    if (data.statusUpdates && Array.isArray(data.statusUpdates)) {
-      this.statusUpdates = data.statusUpdates.map((update: any) => {
+    // Обрабатываем связи с проектами (projectLinks)
+    if (data.projectLinks && Array.isArray(data.projectLinks)) {
+      this.projectLinks = data.projectLinks.map((link: any) => ({
+        id: link.id,
+        project_id: link.project_id,
+        link_type: link.link_type,
+        number: link.number || null,
+        project_code: link.project_code || null,
+        project_name: link.project_name || null,
+      }));
+    }
+
+    // Включаем updates если они были загружены, удаляя избыточные поля
+    if (data.updates && Array.isArray(data.updates)) {
+      this.updates = data.updates.map((update: any) => {
         // Обрабатываем массив ответственных
         let responsibles: Array<{ id: string; name: string; account: string }> = [];
         if (update.responsibles && Array.isArray(update.responsibles)) {

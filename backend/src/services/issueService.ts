@@ -3,6 +3,7 @@ import { Issue } from '../entities/Issue';
 import { IssueProject, IssueLinkType } from '../entities/IssueProject';
 import { IssueUpdate, StatusType } from '../entities/IssueUpdate';
 import { CreateIssueDTO, UpdateIssueDTO, IssueResponseDTO } from '../dtos/IssueDTO';
+import { generateUniqueProjectCode } from '../utils/projectCodeGenerator';
 
 export class IssueService {
   private issueRepository = AppDataSource.getRepository(Issue);
@@ -258,7 +259,35 @@ export class IssueService {
       return null;
     }
 
-    return new IssueResponseDTO(issue);
+    // Загрузить все projectLinks для этой задачи с информацией о проектах
+    const projectLinks = await this.issueProjectRepository
+      .createQueryBuilder('ip')
+      .leftJoinAndSelect('ip.project', 'project')
+      .where('ip.issue_id = :issueId', { issueId })
+      .select([
+        'ip.id',
+        'ip.issue_id',
+        'ip.project_id',
+        'ip.link_type',
+        'ip.number',
+        'project.code',
+        'project.name',
+      ])
+      .getMany();
+
+    const issueData = {
+      ...issue,
+      projectLinks: projectLinks.map((link) => ({
+        id: link.id,
+        project_id: link.project_id,
+        link_type: link.link_type,
+        number: link.number,
+        project_code: link.project?.code || null,
+        project_name: link.project?.name || null,
+      })),
+    };
+
+    return new IssueResponseDTO(issueData);
   }
 
   /**
@@ -496,6 +525,39 @@ export class IssueService {
 
     const issues = issueProjects.map((ip) => ip.issue);
 
+    // Загрузить ВСЕ projectLinks для каждой задачи (для отображения эскалаций)
+    const issueIds = issues.map((issue) => issue.id);
+    const allProjectLinks = await this.issueProjectRepository
+      .createQueryBuilder('ip')
+      .leftJoinAndSelect('ip.project', 'project')
+      .where('ip.issue_id IN (:...issueIds)', { issueIds })
+      .select([
+        'ip.id',
+        'ip.issue_id',
+        'ip.project_id',
+        'ip.link_type',
+        'ip.number',
+        'project.code',
+        'project.name',
+      ])
+      .getMany();
+
+    // Группируем projectLinks по issue_id
+    const projectLinksByIssueId = new Map<string, any[]>();
+    allProjectLinks.forEach((link) => {
+      if (!projectLinksByIssueId.has(link.issue_id)) {
+        projectLinksByIssueId.set(link.issue_id, []);
+      }
+      projectLinksByIssueId.get(link.issue_id)!.push({
+        id: link.id,
+        project_id: link.project_id,
+        link_type: link.link_type,
+        number: link.number,
+        project_code: link.project?.code || null,
+        project_name: link.project?.name || null,
+      });
+    });
+
     console.log(`[IssueService] Fetching issues for project ${projectId}, found ${issues.length} issues`);
 
     // Преобразуем данные в формат для фронтенда
@@ -525,7 +587,7 @@ export class IssueService {
           parent_id: issue.parent_id,
           due_date: issue.due_date,
           responsibles: issueResponsibles,
-          projectLinks: [{ project_id: projectId, number: issueNumberMap.get(issue.id) || null }],
+          projectLinks: projectLinksByIssueId.get(issue.id) || [],
           updates: [],
         };
       }
@@ -585,7 +647,7 @@ export class IssueService {
         parent_id: issue.parent_id,
         due_date: issue.due_date,
         responsibles: issueResponsibles,
-        projectLinks: [{ project_id: projectId, number: issueNumberMap.get(issue.id) || null }],
+        projectLinks: projectLinksByIssueId.get(issue.id) || [],
         updates,
       };
     });
@@ -810,5 +872,183 @@ export class IssueService {
 
     addWithChildren(rootId);
     return result;
+  }
+
+  /**
+   * Escalate issue to parent project
+   * Creates an ESCALATED link between issue and parent project
+   * If parentProjectData provided, creates parent project first
+   */
+  async escalateIssue(issueId: string, parentProjectData?: any): Promise<IssueProject> {
+    const Project = AppDataSource.getRepository(require('../entities/Project').Project);
+
+    // Get issue with its origin project
+    const issueProjects = await this.issueProjectRepository.find({
+      where: { issue_id: issueId, link_type: IssueLinkType.ORIGIN },
+      relations: ['project'],
+    });
+
+    if (issueProjects.length === 0) {
+      throw new Error('Issue not found or has no origin project');
+    }
+
+    const originProject = issueProjects[0].project;
+    let targetProject: any;
+
+    // If parent project data provided, create new parent project
+    if (parentProjectData) {
+      // Generate unique code if not provided
+      let projectCode = parentProjectData.code;
+
+      if (!projectCode) {
+        // Fetch all existing project codes in the same company
+        const existingProjects = await Project.find({
+          where: { company_id: originProject.company_id },
+          select: ['code'],
+        });
+        const existingCodes = new Set(existingProjects.map((p: any) => p.code));
+
+        // Generate unique code
+        projectCode = await generateUniqueProjectCode(parentProjectData.name, existingCodes);
+      }
+
+      // Create new parent project
+      const newParent = Project.create({
+        name: parentProjectData.name,
+        code: projectCode,
+        description: parentProjectData.description || null,
+        manager_id: parentProjectData.manager_id,
+        company_id: originProject.company_id, // Use origin project's company
+        parent_id: null,
+      });
+      targetProject = await Project.save(newParent);
+
+      // Set new project as parent of current project
+      originProject.parent_id = targetProject.id;
+      await Project.save(originProject);
+    } else {
+      // Use existing parent project
+      if (!originProject.parent_id) {
+        const error: any = new Error('NO_PARENT_PROJECT');
+        error.currentProject = {
+          id: originProject.id,
+          name: originProject.name,
+          company_id: originProject.company_id,
+        };
+        throw error;
+      }
+
+      targetProject = await Project.findOne({
+        where: { id: originProject.parent_id },
+      });
+
+      if (!targetProject) {
+        throw new Error('Parent project not found');
+      }
+    }
+
+    // Check if already escalated to this project
+    const existing = await this.issueProjectRepository.findOne({
+      where: {
+        issue_id: issueId,
+        project_id: targetProject.id,
+      },
+    });
+
+    if (existing) {
+      throw new Error('Issue already linked to this project');
+    }
+
+    // Calculate rank for new position (add at the end of target project)
+    const maxRankResult = await this.issueProjectRepository
+      .createQueryBuilder('ip')
+      .select('MAX(ip.rank)', 'max_rank')
+      .where('ip.project_id = :project_id', { project_id: targetProject.id })
+      .getRawOne();
+
+    const maxRank = maxRankResult?.max_rank ?? 0;
+    const maxRankBigInt = typeof maxRank === 'bigint' ? maxRank : BigInt(maxRank as any);
+    const newRank = Number(maxRankBigInt + BigInt(1000000000));
+
+    // Create ESCALATED link
+    const issueProject = this.issueProjectRepository.create({
+      issue_id: issueId,
+      project_id: targetProject.id,
+      link_type: IssueLinkType.ESCALATED,
+      rank: newRank,
+    });
+
+    const saved = await this.issueProjectRepository.save(issueProject);
+
+    // Reload to get the number assigned by trigger
+    const reloaded = await this.issueProjectRepository.findOne({
+      where: { id: saved.id },
+      relations: ['project', 'issue'],
+    });
+
+    return reloaded!;
+  }
+
+  /**
+   * Удалить связь вопроса с проектом
+   * Нельзя удалить:
+   * - Последнюю ORIGIN связь
+   * - Последнюю связь вообще (задача должна быть хотя бы в одном проекте)
+   */
+  async removeProjectLink(issueId: string, projectId: string): Promise<void> {
+    const Project = AppDataSource.getRepository(require('../entities/Project').Project);
+
+    // 1. Найти связь
+    const link = await this.issueProjectRepository.findOne({
+      where: { issue_id: issueId, project_id: projectId },
+    });
+
+    if (!link) {
+      throw new Error('LINK_NOT_FOUND');
+    }
+
+    // 2. Получить issue и project для проверки multi-tenancy
+    const issue = await this.issueRepository.findOne({
+      where: { id: issueId },
+      relations: ['projectLinks', 'projectLinks.project'],
+    });
+
+    const project = await Project.findOne({
+      where: { id: projectId },
+    });
+
+    if (!issue || !project) {
+      throw new Error('LINK_NOT_FOUND');
+    }
+
+    // 3. Multi-tenancy проверка
+    const originLink = issue.projectLinks.find((pl: any) => pl.link_type === IssueLinkType.ORIGIN);
+    if (!originLink || !originLink.project) {
+      throw new Error('ISSUE_HAS_NO_ORIGIN');
+    }
+
+    if (originLink.project.company_id !== project.company_id) {
+      throw new Error('MULTI_TENANCY_VIOLATION');
+    }
+
+    // 4. Проверить что это не последняя связь
+    const totalLinks = issue.projectLinks.length;
+    if (totalLinks <= 1) {
+      throw new Error('CANNOT_REMOVE_LAST_LINK');
+    }
+
+    // 5. Если удаляем ORIGIN связь, проверить что есть другие ORIGIN
+    if (link.link_type === IssueLinkType.ORIGIN) {
+      const originCount = issue.projectLinks.filter(
+        (pl: any) => pl.link_type === IssueLinkType.ORIGIN
+      ).length;
+
+      if (originCount <= 1) {
+        throw new Error('CANNOT_REMOVE_LAST_ORIGIN');
+      }
+    }
+
+    // 6. Удалить связь
+    await this.issueProjectRepository.remove(link);
   }
 }

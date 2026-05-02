@@ -240,4 +240,84 @@ router.delete('/:id', canEditIssue, async (req: Request, res: Response) => {
   }
 });
 
+/**
+ * POST /api/issues/:id/escalate
+ * Escalate issue to parent project
+ * Body (optional): { parent_project_data } - if creating new parent project
+ * Requires: OWNER or EDITOR permission
+ */
+router.post('/:id/escalate', canEditIssue, async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params as any;
+    const { parent_project_data } = req.body;
+
+    const result = await issueService.escalateIssue(id, parent_project_data);
+
+    res.status(201).json({
+      message: 'Issue escalated successfully',
+      issueProject: result,
+    });
+  } catch (error: any) {
+    // Return specific error codes for frontend handling
+    if (error.message === 'NO_PARENT_PROJECT') {
+      res.status(400).json({
+        code: 'NO_PARENT_PROJECT',
+        error: 'Project has no parent. Please create a parent project first.',
+        currentProject: error.currentProject,
+      });
+      return;
+    }
+    res.status(400).json({ error: error.message || 'Failed to escalate issue' });
+  }
+});
+
+/**
+ * Remove issue-project link
+ * DELETE /api/issues/:id/projects/:projectId
+ * Requires: OWNER or EDITOR permission
+ */
+router.delete('/:id/projects/:projectId', canEditIssue, async (req: Request, res: Response) => {
+  try {
+    const { id: issueId, projectId } = req.params as { id: string; projectId: string };
+
+    await issueService.removeProjectLink(issueId, projectId);
+
+    res.status(200).json({
+      message: 'Project link removed successfully',
+      success: true,
+    });
+  } catch (error: any) {
+    // Return specific error codes for frontend handling
+    if (error.message === 'LINK_NOT_FOUND') {
+      res.status(404).json({
+        code: 'LINK_NOT_FOUND',
+        error: 'Link between issue and project not found',
+      });
+      return;
+    }
+    if (error.message === 'CANNOT_REMOVE_LAST_ORIGIN') {
+      res.status(400).json({
+        code: 'CANNOT_REMOVE_LAST_ORIGIN',
+        error: 'Cannot remove the last ORIGIN project. Issue must have at least one origin project.',
+      });
+      return;
+    }
+    if (error.message === 'CANNOT_REMOVE_LAST_LINK') {
+      res.status(400).json({
+        code: 'CANNOT_REMOVE_LAST_LINK',
+        error: 'Cannot remove the last project link. Issue must belong to at least one project.',
+      });
+      return;
+    }
+    if (error.message === 'MULTI_TENANCY_VIOLATION') {
+      res.status(403).json({
+        code: 'MULTI_TENANCY_VIOLATION',
+        error: 'Cannot remove link from a different company',
+      });
+      return;
+    }
+    res.status(400).json({ error: error.message || 'Failed to remove project link' });
+  }
+});
+
 export default router;

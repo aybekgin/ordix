@@ -230,6 +230,12 @@ export const issueAPI = {
   getResponsibles: (issueId: string) => api.get(`/issues/${issueId}/responsibles`),
   removeResponsible: (issueId: string, userId: string) =>
     api.delete(`/issues/${issueId}/responsibles/${userId}`),
+  // Escalate issue to parent project
+  escalate: (issueId: string, parentProjectData?: { name: string; code?: string; description?: string; manager_id: string }) =>
+    api.post(`/issues/${issueId}/escalate`, parentProjectData ? { parent_project_data: parentProjectData } : {}),
+  // Remove issue-project link
+  removeProjectLink: (issueId: string, projectId: string) =>
+    api.delete(`/issues/${issueId}/projects/${projectId}`),
 };
 
 // Issue Update API

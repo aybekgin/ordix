@@ -1,7 +1,7 @@
 import React, { useMemo, useRef, useEffect, useState } from 'react';
 import dayjs from 'dayjs';
-import { Button, Input, DatePicker, Modal, message } from 'antd';
-import { SearchOutlined, CalendarOutlined, UserAddOutlined, PlusOutlined } from '@ant-design/icons';
+import { Button, Input, DatePicker, Modal, message, Tag, Tooltip } from 'antd';
+import { SearchOutlined, CalendarOutlined, UserAddOutlined, PlusOutlined, ArrowUpOutlined, ArrowDownOutlined, BorderHorizontalOutlined, DeleteOutlined } from '@ant-design/icons';
 import DraggableIssueRow from './DraggableIssueRow';
 import IssueDetailsPanel from './IssueDetailsPanel';
 import IssueChartPanel from './IssueChartPanel';
@@ -20,7 +20,7 @@ import {
 } from '../utils/cellRenderers';
 import { findUpdateByColumn, getPreviousCommentByDate } from '../utils/updateLogic';
 import { issueAPI } from '../services/api';
-import type { Issue, ProjectColumn, StatusType, ProjectPermission } from '../types';
+import type { Issue, ProjectColumn, StatusType, ProjectPermission, IssueLinkType } from '../types';
 
 /**
  * Интерфейс для пропсов компонента IssueTableRow
@@ -89,6 +89,7 @@ interface IssueTableRowProps {
   onAppendCommentForToday: (issueId: string) => void;
   onAddNewIssue: (parentIssueId: string, newIssue: Issue) => void;
   onCreateSubQuestion: (parentIssueId: string) => void;
+  onEscalate: (issueId: string) => void;
   onMouseEnter: () => void;
   onMouseLeave: () => void;
   onDragListenersChange: (listeners: any, attributes: any) => void;
@@ -175,6 +176,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
   onAppendCommentForToday,
   onAddNewIssue,
   onCreateSubQuestion,
+  onEscalate,
   onMouseEnter,
   onMouseLeave,
   onDragListenersChange,
@@ -228,6 +230,37 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
   };
 
   /**
+   * Определяет тип связи задачи с текущим проектом
+   * Returns: 'ORIGIN' | 'ESCALATED_OUT' | 'ESCALATED_IN' | null
+   */
+  const getIssueLinkType = (): 'ORIGIN' | 'ESCALATED_OUT' | 'ESCALATED_IN' | null => {
+    if (!issue.projectLinks || issue.projectLinks.length === 0) {
+      return null;
+    }
+
+    // Найти связь с текущим проектом
+    const currentLink = issue.projectLinks.find(link => link.project_id === projectId);
+    if (!currentLink) return null;
+
+    // Если ORIGIN - задача создана в этом проекте
+    if (currentLink.link_type === 'ORIGIN') {
+      // Проверить, есть ли ESCALATED связи (задача эскалирована куда-то)
+      const hasEscalatedOut = issue.projectLinks.some(
+        link => link.project_id !== projectId && link.link_type === 'ESCALATED'
+      );
+      return hasEscalatedOut ? 'ESCALATED_OUT' : 'ORIGIN';
+    }
+
+    // Если ESCALATED - задача пришла сюда через эскалацию
+    if (currentLink.link_type === 'ESCALATED') {
+      return 'ESCALATED_IN';
+    }
+
+    // SHARED или другие типы - пока не обрабатываем
+    return null;
+  };
+
+  /**
    * Единая функция расфокуса textarea и ячейки
    * Вызывается как при нажатии Escape, так и при обычном blur события
    * При вызове из onBlur не нужно вызывать textarea.blur() снова (т.к. blur уже произошел)
@@ -257,7 +290,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
       const response = await issueAPI.getById(issue.id);
       console.log('Full issue data loaded:', response.data);
 
-      // Преобразуем statusUpdates в updates для совместимости с Issue интерфейсом
+      // Преобразуем updates для совместимости с Issue интерфейсом
       const issueData = response.data;
       const today = new Date();
       const todayStr = `${String(today.getDate()).padStart(2, '0')}.${String(today.getMonth() + 1).padStart(2, '0')}.${today.getFullYear()}`;
@@ -268,7 +301,8 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
         question: issueData.name, // API возвращает 'name', а Issue ожидает 'question'
         due_date: issueData.due_date,
         parent_id: issueData.parent_id,
-        updates: (issueData.statusUpdates || []).map((update: any) => {
+        projectLinks: issueData.projectLinks, // Копируем projectLinks из API ответа
+        updates: (issueData.updates || []).map((update: any) => {
           // Преобразуем created_at в формат ДД.ММ.ГГГГ (только дата без времени для date)
           let displayDate = todayStr;
           if (update.created_at) {
@@ -300,6 +334,48 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
     } finally {
       setLoadingFullIssue(false);
     }
+  };
+
+  // Удаление связи вопроса с проектом
+  const handleRemoveProjectLink = async (linkProjectId: string, linkProjectName: string) => {
+    Modal.confirm({
+      title: 'Убрать связь с проектом?',
+      content: `Вопрос будет удален из проекта "${linkProjectName}"`,
+      okText: 'Убрать',
+      okType: 'danger',
+      cancelText: 'Отмена',
+      onOk: async () => {
+        try {
+          await issueAPI.removeProjectLink(issue.id, linkProjectId);
+          message.success('Связь успешно удалена');
+
+          // Перезагрузить данные вопроса (не прерываем выполнение при ошибке)
+          try {
+            await handleOpenDetailsModal();
+          } catch (reloadError) {
+            console.error('Failed to reload issue data:', reloadError);
+          }
+
+          // Обновить список вопросов на странице
+          if (onUpdateIssue) {
+            onUpdateIssue(issue.id, { ...issue });
+          }
+        } catch (error: any) {
+          const errorCode = error.response?.data?.code;
+          if (errorCode === 'CANNOT_REMOVE_LAST_ORIGIN') {
+            message.error('Нельзя удалить оригинальный проект. Задача должна принадлежать хотя бы одному проекту.');
+          } else if (errorCode === 'CANNOT_REMOVE_LAST_LINK') {
+            message.error('Нельзя удалить последнюю связь. Задача должна быть хотя бы в одном проекте.');
+          } else if (errorCode === 'LINK_NOT_FOUND') {
+            message.error('Связь не найдена');
+          } else if (errorCode === 'MULTI_TENANCY_VIOLATION') {
+            message.error('Нельзя удалить связь из другой компании');
+          } else {
+            message.error('Не удалось удалить связь');
+          }
+        }
+      }
+    });
   };
 
   const lastStatusType = useMemo(() => {
@@ -566,34 +642,97 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
       })()}
 
       {/* Столбец с кодом задачи */}
-      {!hiddenColumns.has('code') && (
-        <div
-          style={{
-            width: `${codeColumnWidth}px`,
-            borderRight: '1px solid #d9d9d9',
-            borderTop: issue.parent_id ? '1px solid #d9d9d9' : 'none',
-            display: 'flex',
-            alignItems: 'flex-start',
-            justifyContent: 'center',
-            padding: '8px',
-            paddingTop: '16px',
-            flexShrink: 0,
-            backgroundColor: '#fff',
-            position: 'sticky',
-            left: hasChildIssues ? `${hierarchyColumnWidth}px` : 0,
-            zIndex: 9,
-            fontSize: '16px',
-            fontWeight: '400',
-            color: '#000',
-            textAlign: 'center',
-            cursor: issue.id === 'permanent-new-issue-row' ? 'default' : 'grab',
-          }}
-          {...(issue.id !== 'permanent-new-issue-row' ? (dragListeners[issue.id]?.listeners || {}) : {})}
-          {...(issue.id !== 'permanent-new-issue-row' ? (dragListeners[issue.id]?.attributes || {}) : {})}
-        >
-          {projectCode && issue.number ? `${projectCode}-${issue.number}` : ''}
-        </div>
-      )}
+      {!hiddenColumns.has('code') && (() => {
+        // Проверить, является ли текущий проект ORIGIN для этой задачи
+        const currentLink = issue.projectLinks?.find(link => link.project_id === projectId);
+        const isOriginProject = currentLink?.link_type === 'ORIGIN';
+        const canDrag = issue.id !== 'permanent-new-issue-row' && isOriginProject;
+
+        return (
+          <div
+            style={{
+              width: `${codeColumnWidth}px`,
+              borderRight: '1px solid #d9d9d9',
+              borderTop: issue.parent_id ? '1px solid #d9d9d9' : 'none',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '8px',
+              paddingTop: '16px',
+              flexShrink: 0,
+              backgroundColor: '#fff',
+              position: 'sticky',
+              left: hasChildIssues ? `${hierarchyColumnWidth}px` : 0,
+              zIndex: 9,
+              fontSize: '16px',
+              fontWeight: '400',
+              color: '#000',
+              textAlign: 'center',
+              cursor: canDrag ? 'grab' : 'default',
+            }}
+            {...(canDrag ? (dragListeners[issue.id]?.listeners || {}) : {})}
+            {...(canDrag ? (dragListeners[issue.id]?.attributes || {}) : {})}
+          >
+          {/* Иконка типа связи + Номер задачи */}
+          {(() => {
+            // Найти ORIGIN связь для получения кода проекта и номера
+            const originLink = issue.projectLinks?.find(link => link.link_type === 'ORIGIN');
+            const issueCode = originLink?.project_code || projectCode;
+            const issueNumber = originLink?.number || issue.number;
+
+            // Определить тип связи текущего проекта с задачей
+            const currentLink = issue.projectLinks?.find(link => link.project_id === projectId);
+            const linkType = currentLink?.link_type;
+
+            // Показываем иконку только если это НЕ ORIGIN
+            let IconComponent = null;
+            let iconColor = '';
+            let tooltipText = '';
+
+            if (linkType && linkType !== 'ORIGIN') {
+              if (linkType === 'ESCALATED') {
+                IconComponent = ArrowUpOutlined;
+                iconColor = '#ff4d4f'; // Красный как в меню
+                tooltipText = `Эскалирован из ${originLink?.project_name || originLink?.project_code || 'другого проекта'}`;
+              } else if (linkType === 'DELEGATED') {
+                IconComponent = ArrowDownOutlined;
+                iconColor = '#1890ff'; // Синий как в меню
+                tooltipText = `Делегирован из ${originLink?.project_name || originLink?.project_code || 'другого проекта'}`;
+              } else if (linkType === 'SHARED') {
+                IconComponent = BorderHorizontalOutlined;
+                iconColor = '#52c41a'; // Зелёный как в меню
+                tooltipText = `Расширен из ${originLink?.project_name || originLink?.project_code || 'другого проекта'}`;
+              }
+            }
+
+            const issueNumberText = issueCode && issueNumber ? `${issueCode}-${issueNumber}` : '';
+
+            return (
+              <span style={{ whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center' }}>
+                {/* Иконка с outline кружочком */}
+                {IconComponent && (
+                  <Tooltip title={tooltipText}>
+                    <span style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      width: '18px',
+                      height: '18px',
+                      borderRadius: '50%',
+                      border: `1px solid ${iconColor}`,
+                      marginRight: '4px'
+                    }}>
+                      <IconComponent style={{ fontSize: '10px', color: iconColor }} />
+                    </span>
+                  </Tooltip>
+                )}
+                {issueNumberText}
+              </span>
+            );
+          })()}
+          </div>
+        );
+      })()}
 
       {/* Столбец "Вопрос" */}
       <div
@@ -1010,6 +1149,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
             isOpen={true}
             onClose={() => onQuestionActionsMenuOpen(null)}
             onAdopt={() => onCreateSubQuestion(issue.id)}
+            onEscalate={() => onEscalate(issue.id)}
           />
         )}
       </div>
@@ -1710,6 +1850,90 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                 {fullIssueData.parent_id && (
                   <div style={{ marginBottom: '8px' }}>
                     <strong>Родительский вопрос:</strong> {fullIssueData.parent_id}
+                  </div>
+                )}
+
+                {/* Связи с проектами */}
+                {fullIssueData.projectLinks && fullIssueData.projectLinks.length > 0 && (
+                  <div style={{ marginTop: '16px', padding: '12px', backgroundColor: '#f5f5f5', borderRadius: '4px' }}>
+                    <div style={{ fontWeight: 'bold', marginBottom: '8px' }}>Связи с проектами:</div>
+                    {(() => {
+                      const originLink = fullIssueData.projectLinks.find(link => link.link_type === 'ORIGIN');
+                      const escalatedLinks = fullIssueData.projectLinks.filter(link => link.link_type === 'ESCALATED');
+
+                      // Формат номера задачи: PROJECT-28
+                      const formatIssueCode = (link: any) => {
+                        const code = link.project_code || link.project_id;
+                        return link.number ? `${code}-${link.number}` : code;
+                      };
+
+                      return (
+                        <>
+                          {escalatedLinks.length > 0 && (
+                            <>
+                              {escalatedLinks.some(link => link.project_id !== projectId) && (
+                                <div style={{ marginBottom: '8px' }}>
+                                  <span style={{ color: '#1890ff', marginRight: '8px' }}>↑</span>
+                                  <strong>Эскалирована в:</strong>
+                                  <ul style={{ margin: '4px 0 0 24px', paddingLeft: 0, listStyle: 'none' }}>
+                                    {escalatedLinks
+                                      .filter(link => link.project_id !== projectId)
+                                      .map(link => (
+                                        <li key={link.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
+                                          <span>
+                                            • {link.project_name || link.project_code || link.project_id}
+                                            {link.number && (
+                                              <span style={{ marginLeft: '8px', color: '#888', fontFamily: 'monospace' }}>
+                                                ({formatIssueCode(link)})
+                                              </span>
+                                            )}
+                                          </span>
+                                          <Button
+                                            type="link"
+                                            danger
+                                            size="small"
+                                            icon={<DeleteOutlined />}
+                                            onClick={() => handleRemoveProjectLink(link.project_id, link.project_name || link.project_code || link.project_id)}
+                                            style={{ padding: '0 4px' }}
+                                          >
+                                            Убрать связь
+                                          </Button>
+                                        </li>
+                                      ))}
+                                  </ul>
+                                </div>
+                              )}
+
+                              {/* Показываем "Эскалирована из" только если текущий проект НЕ является ORIGIN */}
+                              {originLink && originLink.project_id !== projectId && (
+                                <div style={{ marginBottom: '8px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                                  <div>
+                                    <span style={{ color: '#fa8c16', marginRight: '8px' }}>↓</span>
+                                    <strong>Эскалирована из:</strong>{' '}
+                                    {originLink.project_name || originLink.project_code || originLink.project_id}
+                                    {originLink.number && (
+                                      <span style={{ marginLeft: '8px', color: '#888', fontFamily: 'monospace' }}>
+                                        ({formatIssueCode(originLink)})
+                                      </span>
+                                    )}
+                                  </div>
+                                  <Button
+                                    type="link"
+                                    danger
+                                    size="small"
+                                    icon={<DeleteOutlined />}
+                                    onClick={() => handleRemoveProjectLink(projectId, fullIssueData.projectLinks?.find(l => l.project_id === projectId)?.project_name || 'текущего проекта')}
+                                    style={{ padding: '0 4px' }}
+                                  >
+                                    Убрать связь
+                                  </Button>
+                                </div>
+                              )}
+                            </>
+                          )}
+                        </>
+                      );
+                    })()}
                   </div>
                 )}
               </div>
