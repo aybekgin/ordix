@@ -69,55 +69,87 @@ export function generateProjectCode(projectName: string): string {
 /**
  * Generate unique code by extending with more letters if code already exists
  * Max length is 5 characters, letters only (no digits)
+ *
+ * Strategy:
+ * 1. Try base code (first letters of words)
+ * 2. Add letters from words sequentially (maintains readability)
+ * 3. Try all possible substrings from all letters
+ * 4. Generate random code with uniqueness check
+ *
+ * Examples:
+ * "Дневной Стендап" -> "DS"
+ * If "DS" exists -> "DST" (second letter of "Стендап")
+ * If "DST" exists -> "DSTE" (third letter of "Стендап")
  */
 export async function generateUniqueProjectCode(
   projectName: string,
   existingCodes: Set<string>
 ): Promise<string> {
+  // 1. Try base code (first letters of words)
   let code = generateProjectCode(projectName);
-
-  // If code doesn't exist, return it as is
   if (!existingCodes.has(code)) {
     return code;
   }
 
-  // If code already exists, try extending it with more letters from the project name
+  // 2. Get all letters and word structure for readability
   const transliteratedName = transliterate(projectName);
+  const words = transliteratedName.trim().split(/\s+/);
+
   const allLetters = transliteratedName
     .replace(/[^A-Za-z]/g, '')
     .toUpperCase();
 
-  // Try progressively longer substrings of all letters (up to 5 chars)
-  for (let length = code.length + 1; length <= 5; length++) {
-    const extendedCode = allLetters.substring(0, length);
-    if (extendedCode.length === length && !existingCodes.has(extendedCode)) {
-      return extendedCode;
+  // 3. Build letter pool from words (maintains readability)
+  // Priority: second letters of each word, then third, etc.
+  const letterPool: string[] = [];
+
+  // Extract letters from words, prioritizing early positions
+  const maxWordLength = Math.max(...words.map(w => w.length));
+  for (let position = 1; position < maxWordLength; position++) {
+    words.forEach(word => {
+      if (position < word.length) {
+        const letter = word.charAt(position).toUpperCase();
+        if (/[A-Z]/.test(letter)) {
+          letterPool.push(letter);
+        }
+      }
+    });
+  }
+
+  // 4. Try adding letters from pool to base code
+  let candidate = code;
+  for (const letter of letterPool) {
+    if (candidate.length >= 5) break;
+    candidate += letter;
+    if (!existingCodes.has(candidate)) {
+      return candidate;
     }
   }
 
-  // If all letter combinations are exhausted, try adding letters at different positions
-  for (let i = 0; i < allLetters.length && code.length < 5; i++) {
-    const suffixCode = code + allLetters[i];
-    if (suffixCode.length <= 5 && !existingCodes.has(suffixCode)) {
-      return suffixCode;
+  // 5. Try all possible substrings of allLetters (exhaustive search)
+  for (let len = code.length + 1; len <= 5 && len <= allLetters.length; len++) {
+    for (let start = 0; start <= allLetters.length - len; start++) {
+      const substring = allLetters.substring(start, start + len);
+      if (!existingCodes.has(substring)) {
+        return substring;
+      }
     }
   }
 
-  // Fallback: use full transliterated name (up to 5 letters)
-  const fallback = transliteratedName
-    .replace(/[^A-Za-z]/g, '')
-    .toUpperCase()
-    .substring(0, 5);
-
-  if (fallback.length > 0 && !existingCodes.has(fallback)) {
-    return fallback;
-  }
-
-  // Last resort: random code with letters only
+  // 6. Last resort: random code with uniqueness check
   const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-  let randomCode = '';
-  for (let i = 0; i < 5; i++) {
-    randomCode += chars[Math.floor(Math.random() * chars.length)];
+  let attempts = 0;
+  while (attempts < 1000) {
+    let randomCode = '';
+    for (let i = 0; i < 5; i++) {
+      randomCode += chars[Math.floor(Math.random() * chars.length)];
+    }
+    if (!existingCodes.has(randomCode)) {
+      return randomCode;
+    }
+    attempts++;
   }
-  return randomCode;
+
+  // If we couldn't generate unique code after 1000 attempts, throw error
+  throw new Error(`Unable to generate unique project code for "${projectName}" after 1000 attempts`);
 }

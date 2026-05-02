@@ -17,6 +17,8 @@ interface UseProjectDataReturn {
   issues: Issue[];
   projectName: string;
   projectCode: string;
+  projectParentId: string | null;
+  projectCompanyId: string | null;
   projectPath: ProjectPathItem[];
   projectColumns: ProjectColumn[];
   hiddenColumns: Set<string>;
@@ -119,6 +121,8 @@ export const useProjectData = (projectId: string | undefined): UseProjectDataRet
   const [issues, setIssues] = useState<Issue[]>([]);
   const [projectName, setProjectName] = useState<string>('');
   const [projectCode, setProjectCode] = useState<string>('');
+  const [projectParentId, setProjectParentId] = useState<string | null>(null);
+  const [projectCompanyId, setProjectCompanyId] = useState<string | null>(null);
   const [projectPath, setProjectPath] = useState<ProjectPathItem[]>([]);
   const [projectColumns, setProjectColumns] = useState<ProjectColumn[]>([]);
   const [hiddenColumns, setHiddenColumns] = useState<Set<string>>(new Set());
@@ -140,9 +144,13 @@ export const useProjectData = (projectId: string | undefined): UseProjectDataRet
         const projectResponse = await projectAPI.getById(projectId);
         const name = projectResponse.data.name || '';
         const code = projectResponse.data.code || '';
+        const parentId = projectResponse.data.parent_id || null;
+        const companyId = projectResponse.data.company_id || null;
 
         setProjectName(name);
         setProjectCode(code);
+        setProjectParentId(parentId);
+        setProjectCompanyId(companyId);
 
         // Fetch and set project path
         const path = await fetchProjectPath(projectId, name);
@@ -198,6 +206,8 @@ export const useProjectData = (projectId: string | undefined): UseProjectDataRet
     issues,
     projectName,
     projectCode,
+    projectParentId,
+    projectCompanyId,
     projectPath,
     projectColumns,
     hiddenColumns,

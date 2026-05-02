@@ -125,6 +125,8 @@ export interface IssueProject {
   link_type: IssueLinkType;
   rank: number;
   number?: number | null;
+  project_code?: string | null;
+  project_name?: string | null;
   display_order?: number;
   created_at: Date;
 }

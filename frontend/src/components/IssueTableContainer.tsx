@@ -10,6 +10,7 @@ import { IssueTableRow } from './IssueTableRow';
 import CommandAutocomplete from './CommandAutocomplete';
 import ColumnVisibilityMenu from './ColumnVisibilityMenu';
 import PermissionGate from './PermissionGate';
+import EscalateModal from './EscalateModal';
 import { parseCommand, getCommandSuggestions } from '../utils/commandParser';
 import { CompanyRole, ProjectPermission } from '../types';
 import { getTodayDateString, normalizeDateToUse } from '../utils/dateUtils';
@@ -202,6 +203,11 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
     todayComment: DailyUpdate;
     previousComment: DailyUpdate | null;
   }>>({});
+
+  // Escalation state
+  const [escalateModalOpen, setEscalateModalOpen] = useState(false);
+  const [escalatingIssueId, setEscalatingIssueId] = useState<string | null>(null);
+  const [projectInfo, setProjectInfo] = useState<{ id: string; name: string } | null>(null);
 
   // Настройка sensors для drag and drop
   const sensors = useSensors(
@@ -612,6 +618,34 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
       }
     } else {
       setIssueResponsibleSearchResults([]);
+    }
+  };
+
+  const handleEscalate = async (parentProjectData?: { name: string; code?: string; description?: string; manager_id: string }) => {
+    if (!escalatingIssueId) return;
+
+    try {
+      await issueAPI.escalate(escalatingIssueId, parentProjectData);
+      message.success('Задача успешно эскалирована');
+      // Close modal
+      setEscalateModalOpen(false);
+      setEscalatingIssueId(null);
+      setProjectInfo(null);
+      // Reload issues to show the updated state
+      // Note: Parent component should handle this via refetch
+    } catch (error: any) {
+      // Check for NO_PARENT_PROJECT error code
+      if (error.response?.data?.code === 'NO_PARENT_PROJECT') {
+        const currentProject = error.response.data.currentProject;
+        setProjectInfo({
+          id: currentProject.id,
+          name: currentProject.name,
+        });
+        setEscalateModalOpen(true);
+        return; // Don't throw, show modal instead
+      }
+      message.error(error.response?.data?.error || error.message || 'Не удалось эскалировать задачу');
+      throw error;
     }
   };
 
@@ -1978,6 +2012,13 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
                   // Закрываем меню действий
                   setQuestionActionsMenuIssueIdCompat(null);
                 }}
+                onEscalate={async (issueId) => {
+                  // Set escalating issue and call handleEscalate
+                  // Backend will handle parent check
+                  setEscalatingIssueId(issueId);
+                  setQuestionActionsMenuIssueIdCompat(null);
+                  await handleEscalate(); // Try to escalate without parent data
+                }}
                 onMouseEnter={() => setHoverTableHeaderCompat(true)}
                 onMouseLeave={() => setHoverTableHeaderCompat(false)}
                 onDragListenersChange={(listeners, attributes) => setDragListener(issue.id, listeners, attributes)}
@@ -2151,6 +2192,18 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
             />
           )}
         </div>
+
+        {/* Escalate Modal */}
+        <EscalateModal
+          isOpen={escalateModalOpen}
+          onClose={() => {
+            setEscalateModalOpen(false);
+            setEscalatingIssueId(null);
+            setProjectInfo(null);
+          }}
+          onEscalate={handleEscalate}
+          projectInfo={projectInfo}
+        />
       </SortableContext>
     </DndContext>
   );

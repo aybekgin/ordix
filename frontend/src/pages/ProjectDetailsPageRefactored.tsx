@@ -25,6 +25,7 @@ export default function ProjectDetailsPage() {
     projectCode,
     projectColumns,
     hiddenColumns,
+    userPermission,
     loading,
     setIssues,
     setHiddenColumns,
@@ -48,6 +49,7 @@ export default function ProjectDetailsPage() {
         projectName={projectName}
         projectColumns={projectColumns}
         hiddenColumns={hiddenColumns}
+        userPermission={userPermission}
         setHiddenColumns={setHiddenColumns}
         setIssues={setIssues}
       />
