@@ -11,6 +11,7 @@ import CommandAutocomplete from './CommandAutocomplete';
 import ColumnVisibilityMenu from './ColumnVisibilityMenu';
 import PermissionGate from './PermissionGate';
 import EscalateModal from './EscalateModal';
+import ShareModal from './ShareModal';
 import DelegateModal from './DelegateModal';
 import { parseCommand, getCommandSuggestions } from '../utils/commandParser';
 import { CompanyRole, ProjectPermission } from '../types';
@@ -59,6 +60,7 @@ interface IssueTableContainerProps {
   projectId: string;
   projectName: string;
   projectParentId?: string | null;
+  projectCompanyId?: string | null;
   projectPath?: ProjectPathItem[];
   projectColumns: ProjectColumn[];
   hiddenColumns: Set<string>;
@@ -73,6 +75,7 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
   projectId,
   projectName,
   projectParentId = null,
+  projectCompanyId = null,
   projectPath = [],
   projectColumns,
   hiddenColumns,
@@ -218,6 +221,10 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
   const [escalateModalOpen, setEscalateModalOpen] = useState(false);
   const [escalatingIssueId, setEscalatingIssueId] = useState<string | null>(null);
   const [projectInfo, setProjectInfo] = useState<{ id: string; name: string } | null>(null);
+
+  // Share state
+  const [shareModalOpen, setShareModalOpen] = useState(false);
+  const [sharingIssueId, setSharingIssueId] = useState<string | null>(null);
 
   // Delegation state
   const [delegateModalOpen, setDelegateModalOpen] = useState(false);
@@ -638,7 +645,25 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
 
   // Handler для удаления issue из списка (например, после удаления связи с текущим проектом)
   const handleRemoveIssue = (issueId: string) => {
-    setIssues((prevIssues) => prevIssues.filter((issue) => issue.id !== issueId));
+    Modal.confirm({
+      title: 'Отвязать вопрос?',
+      content: 'Вопрос будет удалён из этого проекта, но останется в других связанных проектах.',
+      okText: 'Отвязать',
+      cancelText: 'Отмена',
+      okButtonProps: { danger: true },
+      onOk: async () => {
+        try {
+          // Вызываем API для удаления связи issue-project
+          await issueAPI.removeProjectLink(issueId, projectId);
+          message.success('Вопрос отвязан от проекта');
+
+          // Удаляем из локального state
+          setIssues((prevIssues) => prevIssues.filter((issue) => issue.id !== issueId));
+        } catch (error: any) {
+          message.error(error.response?.data?.error || 'Не удалось отвязать вопрос');
+        }
+      },
+    });
   };
 
   const handleEscalate = async (
@@ -741,6 +766,29 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
         return;
       }
       message.error(error.response?.data?.error || error.message || 'Не удалось делегировать задачу');
+      throw error;
+    }
+  };
+
+  const handleShare = async (
+    targetProjectId?: string,
+    targetProjectCode?: string
+  ) => {
+    if (!sharingIssueId) {
+      message.error('No issue selected for sharing');
+      return;
+    }
+
+    try {
+      await issueAPI.share(sharingIssueId, targetProjectId, targetProjectCode);
+      message.success('Вопрос успешно расширен');
+      // Close modal
+      setShareModalOpen(false);
+      setSharingIssueId(null);
+      // Reload issues to show the updated state
+      // Note: Parent component should handle this via refetch
+    } catch (error: any) {
+      // Error handling is done in ShareModal component
       throw error;
     }
   };
@@ -2126,6 +2174,14 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
                   // QuestionActionsMenu will handle closing itself
                   await handleDelegate(issueId); // Pass issueId directly
                 }}
+                onShare={async (issueId) => {
+                  // Сбрасываем editingCellKey чтобы меню не переоткрылось
+                  stopEditing();
+
+                  // Open share modal
+                  setSharingIssueId(issueId);
+                  setShareModalOpen(true);
+                }}
                 onRemoveIssue={handleRemoveIssue}
                 onMouseEnter={() => setHoverTableHeaderCompat(true)}
                 onMouseLeave={() => setHoverTableHeaderCompat(false)}
@@ -2327,6 +2383,18 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
           }
           projectInfo={projectInfo}
           childProjects={childProjects}
+        />
+
+        {/* Share Modal */}
+        <ShareModal
+          isOpen={shareModalOpen}
+          onClose={() => {
+            setShareModalOpen(false);
+            setSharingIssueId(null);
+          }}
+          onShare={handleShare}
+          currentProjectId={projectId}
+          companyId={projectCompanyId || ''}
         />
       </SortableContext>
     </DndContext>

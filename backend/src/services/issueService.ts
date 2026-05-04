@@ -1175,6 +1175,107 @@ export class IssueService {
   }
 
   /**
+   * Share issue with another project (creates SHARED link)
+   * Target project can be any project in the same company
+   * @param issueId - Issue ID to share
+   * @param targetProjectId - Target project ID (optional if targetProjectCode provided)
+   * @param targetProjectCode - Target project CODE (optional if targetProjectId provided)
+   */
+  async shareIssue(
+    issueId: string,
+    targetProjectId?: string,
+    targetProjectCode?: string
+  ): Promise<IssueProject> {
+    const Project = AppDataSource.getRepository(require('../entities/Project').Project);
+
+    // Get issue with its origin project
+    const issueProjects = await this.issueProjectRepository.find({
+      where: { issue_id: issueId, link_type: IssueLinkType.ORIGIN },
+      relations: ['project'],
+    });
+
+    if (issueProjects.length === 0) {
+      throw new Error('Issue not found or has no origin project');
+    }
+
+    const originProject = issueProjects[0].project;
+    let targetProject: any;
+
+    // Find target project by ID or CODE
+    if (targetProjectId) {
+      targetProject = await Project.findOne({
+        where: { id: targetProjectId },
+      });
+    } else if (targetProjectCode) {
+      targetProject = await Project.findOne({
+        where: { code: targetProjectCode },
+      });
+    } else {
+      throw new Error('Either target_project_id or target_project_code must be provided');
+    }
+
+    if (!targetProject) {
+      throw new Error('Target project not found');
+    }
+
+    // Validation: cannot share to the same project (ORIGIN)
+    if (targetProject.id === originProject.id) {
+      throw new Error('Cannot share issue to its origin project');
+    }
+
+    // Validation: multi-tenancy check (same company)
+    if (targetProject.company_id !== originProject.company_id) {
+      throw new Error('Cannot share to project in different company');
+    }
+
+    // Check if already linked to this project
+    const existing = await this.issueProjectRepository.findOne({
+      where: {
+        issue_id: issueId,
+        project_id: targetProject.id,
+      },
+    });
+
+    if (existing) {
+      // If already has SHARED link to this project
+      if (existing.link_type === IssueLinkType.SHARED) {
+        throw new Error('ALREADY_SHARED');
+      }
+      // If has other type of link (ORIGIN, ESCALATED, DELEGATED)
+      throw new Error('Issue already linked to this project');
+    }
+
+    // Calculate rank for new position (add at the end of target project)
+    const maxRankResult = await this.issueProjectRepository
+      .createQueryBuilder('ip')
+      .select('MAX(ip.rank)', 'max_rank')
+      .where('ip.project_id = :project_id', { project_id: targetProject.id })
+      .getRawOne();
+
+    const maxRank = maxRankResult?.max_rank ?? 0;
+    const maxRankBigInt = typeof maxRank === 'bigint' ? maxRank : BigInt(maxRank as any);
+    const newRank = Number(maxRankBigInt + BigInt(1000000000));
+
+    // Create SHARED link
+    const issueProject = this.issueProjectRepository.create({
+      issue_id: issueId,
+      project_id: targetProject.id,
+      link_type: IssueLinkType.SHARED,
+      rank: newRank,
+    });
+
+    const saved = await this.issueProjectRepository.save(issueProject);
+
+    // Reload to get the number assigned by trigger
+    const reloaded = await this.issueProjectRepository.findOne({
+      where: { id: saved.id },
+      relations: ['project', 'issue'],
+    });
+
+    return reloaded!;
+  }
+
+  /**
    * Удалить связь вопроса с проектом
    * Нельзя удалить:
    * - Последнюю ORIGIN связь

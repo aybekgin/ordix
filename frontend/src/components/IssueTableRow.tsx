@@ -91,6 +91,7 @@ interface IssueTableRowProps {
   onCreateSubQuestion: (parentIssueId: string) => void;
   onEscalate: (issueId: string) => void;
   onDelegate: (issueId: string) => void;
+  onShare: (issueId: string) => void;
   onRemoveIssue?: (issueId: string) => void; // Handler для удаления issue из списка
   onMouseEnter: () => void;
   onMouseLeave: () => void;
@@ -180,6 +181,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
   onCreateSubQuestion,
   onEscalate,
   onDelegate,
+  onShare,
   onRemoveIssue,
   onMouseEnter,
   onMouseLeave,
@@ -235,9 +237,9 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
 
   /**
    * Определяет тип связи задачи с текущим проектом
-   * Returns: 'ORIGIN' | 'ESCALATED_OUT' | 'ESCALATED_IN' | 'DELEGATED_OUT' | 'DELEGATED_IN' | null
+   * Returns: 'ORIGIN' | 'ESCALATED_OUT' | 'ESCALATED_IN' | 'DELEGATED_OUT' | 'DELEGATED_IN' | 'SHARED' | null
    */
-  const getIssueLinkType = (): 'ORIGIN' | 'ESCALATED_OUT' | 'ESCALATED_IN' | 'DELEGATED_OUT' | 'DELEGATED_IN' | null => {
+  const getIssueLinkType = (): 'ORIGIN' | 'ESCALATED_OUT' | 'ESCALATED_IN' | 'DELEGATED_OUT' | 'DELEGATED_IN' | 'SHARED' | null => {
     if (!issue.projectLinks || issue.projectLinks.length === 0) {
       return null;
     }
@@ -272,7 +274,12 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
       return 'DELEGATED_IN';
     }
 
-    // SHARED или другие типы - пока не обрабатываем
+    // Если SHARED - задача расширена в этот проект
+    if (currentLink.link_type === 'SHARED') {
+      return 'SHARED';
+    }
+
+    // Другие типы - не обрабатываем
     return null;
   };
 
@@ -1163,15 +1170,29 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
         />
 
         {/* Меню действий с вопросом */}
-        {questionActionsMenuIssueId === issue.id && (
-          <QuestionActionsMenu
-            isOpen={true}
-            onClose={() => onQuestionActionsMenuOpen(null)}
-            onAdopt={() => onCreateSubQuestion(issue.id)}
-            onEscalate={() => onEscalate(issue.id)}
-            onDelegate={() => onDelegate(issue.id)}
-          />
-        )}
+        {questionActionsMenuIssueId === issue.id && (() => {
+          // Проверяем, является ли задача ORIGIN в текущем проекте
+          const currentLink = issue.projectLinks?.find(link => link.project_id === projectId);
+          const isOriginIssue = currentLink?.link_type === 'ORIGIN';
+
+          return (
+            <QuestionActionsMenu
+              isOpen={true}
+              onClose={() => onQuestionActionsMenuOpen(null)}
+              onAdopt={() => onCreateSubQuestion(issue.id)}
+              onEscalate={() => onEscalate(issue.id)}
+              onDelegate={() => onDelegate(issue.id)}
+              onShare={() => onShare(issue.id)}
+              onUnlink={() => {
+                // Вызываем onRemoveIssue для отвязки задачи от проекта
+                if (onRemoveIssue) {
+                  onRemoveIssue(issue.id);
+                }
+              }}
+              isOriginIssue={isOriginIssue}
+            />
+          );
+        })()}
       </div>
 
       {/* Столбцы дат */}
@@ -1886,6 +1907,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                         const originLink = fullIssueData.projectLinks.find(link => link.link_type === 'ORIGIN');
                         const escalatedLinks = fullIssueData.projectLinks.filter(link => link.link_type === 'ESCALATED');
                         const delegatedLinks = fullIssueData.projectLinks.filter(link => link.link_type === 'DELEGATED');
+                        const sharedLinks = fullIssueData.projectLinks.filter(link => link.link_type === 'SHARED');
 
                       // Формат номера задачи: PROJECT-28
                       const formatIssueCode = (link: any) => {
@@ -2021,6 +2043,38 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                                 </div>
                               )}
                             </>
+                          )}
+
+                          {/* РАСШИРЕНИЕ */}
+                          {sharedLinks.length > 0 && (
+                            <div style={{ marginBottom: '8px' }}>
+                              <span style={{ color: '#52c41a', marginRight: '8px' }}>↔</span>
+                              <strong>Расширена в:</strong>
+                              <ul style={{ margin: '4px 0 0 24px', paddingLeft: 0, listStyle: 'none' }}>
+                                {sharedLinks.map(link => (
+                                  <li key={link.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
+                                    <span>
+                                      • {link.project_name || link.project_code || link.project_id}
+                                      {link.number && (
+                                        <span style={{ marginLeft: '8px', color: '#888', fontFamily: 'monospace' }}>
+                                          ({formatIssueCode(link)})
+                                        </span>
+                                      )}
+                                    </span>
+                                    <Button
+                                      type="link"
+                                      danger
+                                      size="small"
+                                      icon={<DeleteOutlined />}
+                                      onClick={() => handleRemoveProjectLink(link.project_id, link.project_name || link.project_code || link.project_id)}
+                                      style={{ padding: '0 4px' }}
+                                    >
+                                      Убрать связь
+                                    </Button>
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
                           )}
                         </>
                       );

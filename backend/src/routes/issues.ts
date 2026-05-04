@@ -330,6 +330,57 @@ router.post('/:id/delegate', canEditIssue, async (req: Request, res: Response) =
 });
 
 /**
+ * POST /api/issues/:id/share
+ * Share issue with another project (creates SHARED link)
+ * Body: { target_project_id, target_project_code } - specify target by ID or CODE
+ * Requires: OWNER or EDITOR permission
+ */
+router.post('/:id/share', canEditIssue, async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params as any;
+    const { target_project_id, target_project_code } = req.body;
+
+    const result = await issueService.shareIssue(id, target_project_id, target_project_code);
+
+    res.status(201).json({
+      message: 'Issue shared successfully',
+      issueProject: result,
+    });
+  } catch (error: any) {
+    // Return specific error codes for frontend handling
+    if (error.message === 'ALREADY_SHARED') {
+      res.status(400).json({
+        code: 'ALREADY_SHARED',
+        error: 'Issue is already shared with this project',
+      });
+      return;
+    }
+    if (error.message === 'Cannot share issue to its origin project') {
+      res.status(400).json({
+        code: 'CANNOT_SHARE_TO_ORIGIN',
+        error: 'Cannot share issue to its origin project',
+      });
+      return;
+    }
+    if (error.message === 'Cannot share to project in different company') {
+      res.status(400).json({
+        code: 'DIFFERENT_COMPANY',
+        error: 'Cannot share to project in different company',
+      });
+      return;
+    }
+    if (error.message === 'Target project not found') {
+      res.status(404).json({
+        code: 'PROJECT_NOT_FOUND',
+        error: 'Target project not found',
+      });
+      return;
+    }
+    res.status(400).json({ error: error.message || 'Failed to share issue' });
+  }
+});
+
+/**
  * Remove issue-project link
  * DELETE /api/issues/:id/projects/:projectId
  * Requires: OWNER or EDITOR permission

@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowUpOutlined, ArrowDownOutlined, BorderHorizontalOutlined, PlusOutlined } from '@ant-design/icons';
+import { ArrowUpOutlined, ArrowDownOutlined, BorderHorizontalOutlined, PlusOutlined, DisconnectOutlined } from '@ant-design/icons';
 
 /**
  * Интерфейс для пропсов компонента QuestionActionsMenu
@@ -9,14 +9,16 @@ interface QuestionActionsMenuProps {
   onClose: () => void;
   onEscalate?: () => void;
   onDelegate?: () => void;
-  onExpand?: () => void;
+  onShare?: () => void;
   onAdopt?: () => void;
+  onUnlink?: () => void;
+  isOriginIssue?: boolean; // true если задача создана в текущем проекте (ORIGIN)
 }
 
 /**
  * Тип действия над вопросом
  */
-type ActionType = 'escalate' | 'delegate' | 'expand' | 'adopt';
+type ActionType = 'escalate' | 'delegate' | 'share' | 'adopt' | 'unlink';
 
 /**
  * Информация о действии
@@ -30,9 +32,9 @@ interface ActionInfo {
 }
 
 /**
- * Список всех доступных действий
+ * Список всех доступных действий для ORIGIN задач
  */
-const AVAILABLE_ACTIONS: ActionInfo[] = [
+const ORIGIN_ACTIONS: ActionInfo[] = [
   {
     key: 'escalate',
     label: 'Эскалировать',
@@ -48,7 +50,7 @@ const AVAILABLE_ACTIONS: ActionInfo[] = [
     bgColor: '#e6f7ff',
   },
   {
-    key: 'expand',
+    key: 'share',
     label: 'Расширить',
     icon: BorderHorizontalOutlined,
     color: '#52c41a',
@@ -60,6 +62,19 @@ const AVAILABLE_ACTIONS: ActionInfo[] = [
     icon: PlusOutlined,
     color: '#722ed1',
     bgColor: '#f9f0ff',
+  },
+];
+
+/**
+ * Список действий для задач из других проектов (не ORIGIN)
+ */
+const NON_ORIGIN_ACTIONS: ActionInfo[] = [
+  {
+    key: 'unlink',
+    label: 'Отвязать',
+    icon: DisconnectOutlined,
+    color: '#ff4d4f',
+    bgColor: '#fff1f0',
   },
 ];
 
@@ -78,13 +93,18 @@ export const QuestionActionsMenu: React.FC<QuestionActionsMenuProps> = ({
   onClose,
   onEscalate,
   onDelegate,
-  onExpand,
+  onShare,
   onAdopt,
+  onUnlink,
+  isOriginIssue = true, // По умолчанию считаем ORIGIN
 }) => {
   // Не рендерим меню если оно закрыто
   if (!isOpen) {
     return null;
   }
+
+  // Выбираем список действий в зависимости от типа задачи
+  const availableActions = isOriginIssue ? ORIGIN_ACTIONS : NON_ORIGIN_ACTIONS;
 
   const handleActionClick = (actionKey: ActionType) => {
     switch (actionKey) {
@@ -94,11 +114,14 @@ export const QuestionActionsMenu: React.FC<QuestionActionsMenuProps> = ({
       case 'delegate':
         onDelegate?.();
         break;
-      case 'expand':
-        onExpand?.();
+      case 'share':
+        onShare?.();
         break;
       case 'adopt':
         onAdopt?.();
+        break;
+      case 'unlink':
+        onUnlink?.();
         break;
     }
     onClose();
@@ -126,7 +149,7 @@ export const QuestionActionsMenu: React.FC<QuestionActionsMenuProps> = ({
       }}
       onClick={(e) => e.stopPropagation()}
     >
-      {AVAILABLE_ACTIONS.map((action) => {
+      {availableActions.map((action) => {
         const IconComponent = action.icon;
 
         return (

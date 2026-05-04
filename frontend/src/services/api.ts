@@ -241,6 +241,12 @@ export const issueAPI = {
       child_project_id: childProjectId,
       child_project_data: childProjectData,
     }),
+  // Share issue with another project
+  share: (issueId: string, targetProjectId?: string, targetProjectCode?: string) =>
+    api.post(`/issues/${issueId}/share`, {
+      target_project_id: targetProjectId,
+      target_project_code: targetProjectCode,
+    }),
   // Remove issue-project link
   removeProjectLink: (issueId: string, projectId: string) =>
     api.delete(`/issues/${issueId}/projects/${projectId}`),
