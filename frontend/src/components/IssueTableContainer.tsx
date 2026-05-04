@@ -1372,7 +1372,7 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
       }
 
       // Получаем обновленные данные из ответа бэкенда
-      const savedStatus = response.data?.status;
+      const savedStatus = response.data?.update;
       const finalComment = savedStatus?.comment || commentToSend;
       const finalStatusTypeFromBackend = savedStatus?.status_type || statusToSend;
       const finalId = savedStatus?.id;
