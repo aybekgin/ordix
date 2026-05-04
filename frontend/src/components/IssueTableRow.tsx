@@ -90,6 +90,8 @@ interface IssueTableRowProps {
   onAddNewIssue: (parentIssueId: string, newIssue: Issue) => void;
   onCreateSubQuestion: (parentIssueId: string) => void;
   onEscalate: (issueId: string) => void;
+  onDelegate: (issueId: string) => void;
+  onRemoveIssue?: (issueId: string) => void; // Handler для удаления issue из списка
   onMouseEnter: () => void;
   onMouseLeave: () => void;
   onDragListenersChange: (listeners: any, attributes: any) => void;
@@ -177,6 +179,8 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
   onAddNewIssue,
   onCreateSubQuestion,
   onEscalate,
+  onDelegate,
+  onRemoveIssue,
   onMouseEnter,
   onMouseLeave,
   onDragListenersChange,
@@ -231,9 +235,9 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
 
   /**
    * Определяет тип связи задачи с текущим проектом
-   * Returns: 'ORIGIN' | 'ESCALATED_OUT' | 'ESCALATED_IN' | null
+   * Returns: 'ORIGIN' | 'ESCALATED_OUT' | 'ESCALATED_IN' | 'DELEGATED_OUT' | 'DELEGATED_IN' | null
    */
-  const getIssueLinkType = (): 'ORIGIN' | 'ESCALATED_OUT' | 'ESCALATED_IN' | null => {
+  const getIssueLinkType = (): 'ORIGIN' | 'ESCALATED_OUT' | 'ESCALATED_IN' | 'DELEGATED_OUT' | 'DELEGATED_IN' | null => {
     if (!issue.projectLinks || issue.projectLinks.length === 0) {
       return null;
     }
@@ -248,12 +252,24 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
       const hasEscalatedOut = issue.projectLinks.some(
         link => link.project_id !== projectId && link.link_type === 'ESCALATED'
       );
-      return hasEscalatedOut ? 'ESCALATED_OUT' : 'ORIGIN';
+      // Проверить, есть ли DELEGATED связи (задача делегирована куда-то)
+      const hasDelegatedOut = issue.projectLinks.some(
+        link => link.project_id !== projectId && link.link_type === 'DELEGATED'
+      );
+
+      if (hasEscalatedOut) return 'ESCALATED_OUT';
+      if (hasDelegatedOut) return 'DELEGATED_OUT';
+      return 'ORIGIN';
     }
 
     // Если ESCALATED - задача пришла сюда через эскалацию
     if (currentLink.link_type === 'ESCALATED') {
       return 'ESCALATED_IN';
+    }
+
+    // Если DELEGATED - задача пришла сюда через делегирование
+    if (currentLink.link_type === 'DELEGATED') {
+      return 'DELEGATED_IN';
     }
 
     // SHARED или другие типы - пока не обрабатываем
@@ -287,7 +303,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
     setIsDetailsModalOpen(true);
     setLoadingFullIssue(true);
     try {
-      const response = await issueAPI.getById(issue.id);
+      const response = await issueAPI.getById(issue.id, projectId);
       console.log('Full issue data loaded:', response.data);
 
       // Преобразуем updates для совместимости с Issue интерфейсом
@@ -349,16 +365,19 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
           await issueAPI.removeProjectLink(issue.id, linkProjectId);
           message.success('Связь успешно удалена');
 
-          // Перезагрузить данные вопроса (не прерываем выполнение при ошибке)
-          try {
-            await handleOpenDetailsModal();
-          } catch (reloadError) {
-            console.error('Failed to reload issue data:', reloadError);
-          }
-
-          // Обновить список вопросов на странице
-          if (onUpdateIssue) {
-            onUpdateIssue(issue.id, { ...issue });
+          // Если удалили связь с текущим проектом - закрыть модалку и убрать задачу из списка
+          if (linkProjectId === projectId) {
+            setIsDetailsModalOpen(false);
+            if (onRemoveIssue) {
+              onRemoveIssue(issue.id);
+            }
+          } else {
+            // Если удалили связь с другим проектом - перезагрузить данные модалки
+            try {
+              await handleOpenDetailsModal();
+            } catch (reloadError) {
+              console.error('Failed to reload issue data:', reloadError);
+            }
           }
         } catch (error: any) {
           const errorCode = error.response?.data?.code;
@@ -1150,6 +1169,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
             onClose={() => onQuestionActionsMenuOpen(null)}
             onAdopt={() => onCreateSubQuestion(issue.id)}
             onEscalate={() => onEscalate(issue.id)}
+            onDelegate={() => onDelegate(issue.id)}
           />
         )}
       </div>
@@ -1854,12 +1874,18 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                 )}
 
                 {/* Связи с проектами */}
-                {fullIssueData.projectLinks && fullIssueData.projectLinks.length > 0 && (
-                  <div style={{ marginTop: '16px', padding: '12px', backgroundColor: '#f5f5f5', borderRadius: '4px' }}>
-                    <div style={{ fontWeight: 'bold', marginBottom: '8px' }}>Связи с проектами:</div>
-                    {(() => {
-                      const originLink = fullIssueData.projectLinks.find(link => link.link_type === 'ORIGIN');
-                      const escalatedLinks = fullIssueData.projectLinks.filter(link => link.link_type === 'ESCALATED');
+                {fullIssueData.projectLinks && fullIssueData.projectLinks.length > 1 && (() => {
+                  // Показывать блок только если есть связи кроме ORIGIN
+                  const hasNonOriginLinks = fullIssueData.projectLinks.some(link => link.link_type !== 'ORIGIN');
+                  if (!hasNonOriginLinks) return null;
+
+                  return (
+                    <div style={{ marginTop: '16px', padding: '12px', backgroundColor: '#f5f5f5', borderRadius: '4px' }}>
+                      <div style={{ fontWeight: 'bold', marginBottom: '8px' }}>Связи с проектами:</div>
+                      {(() => {
+                        const originLink = fullIssueData.projectLinks.find(link => link.link_type === 'ORIGIN');
+                        const escalatedLinks = fullIssueData.projectLinks.filter(link => link.link_type === 'ESCALATED');
+                        const delegatedLinks = fullIssueData.projectLinks.filter(link => link.link_type === 'DELEGATED');
 
                       // Формат номера задачи: PROJECT-28
                       const formatIssueCode = (link: any) => {
@@ -1869,11 +1895,12 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
 
                       return (
                         <>
+                          {/* ЭСКАЛАЦИЯ */}
                           {escalatedLinks.length > 0 && (
                             <>
                               {escalatedLinks.some(link => link.project_id !== projectId) && (
                                 <div style={{ marginBottom: '8px' }}>
-                                  <span style={{ color: '#1890ff', marginRight: '8px' }}>↑</span>
+                                  <span style={{ color: '#ff4d4f', marginRight: '8px' }}>↑</span>
                                   <strong>Эскалирована в:</strong>
                                   <ul style={{ margin: '4px 0 0 24px', paddingLeft: 0, listStyle: 'none' }}>
                                     {escalatedLinks
@@ -1904,8 +1931,8 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                                 </div>
                               )}
 
-                              {/* Показываем "Эскалирована из" только если текущий проект НЕ является ORIGIN */}
-                              {originLink && originLink.project_id !== projectId && (
+                              {/* Показываем "Эскалирована из" только если текущий проект имеет ESCALATED связь */}
+                              {fullIssueData.projectLinks.find(l => l.project_id === projectId && l.link_type === 'ESCALATED') && originLink && (
                                 <div style={{ marginBottom: '8px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                                   <div>
                                     <span style={{ color: '#fa8c16', marginRight: '8px' }}>↓</span>
@@ -1931,11 +1958,76 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                               )}
                             </>
                           )}
+
+                          {/* ДЕЛЕГИРОВАНИЕ */}
+                          {delegatedLinks.length > 0 && (
+                            <>
+                              {delegatedLinks.some(link => link.project_id !== projectId) && (
+                                <div style={{ marginBottom: '8px' }}>
+                                  <span style={{ color: '#1890ff', marginRight: '8px' }}>↓</span>
+                                  <strong>Делегирована в:</strong>
+                                  <ul style={{ margin: '4px 0 0 24px', paddingLeft: 0, listStyle: 'none' }}>
+                                    {delegatedLinks
+                                      .filter(link => link.project_id !== projectId)
+                                      .map(link => (
+                                        <li key={link.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
+                                          <span>
+                                            • {link.project_name || link.project_code || link.project_id}
+                                            {link.number && (
+                                              <span style={{ marginLeft: '8px', color: '#888', fontFamily: 'monospace' }}>
+                                                ({formatIssueCode(link)})
+                                              </span>
+                                            )}
+                                          </span>
+                                          <Button
+                                            type="link"
+                                            danger
+                                            size="small"
+                                            icon={<DeleteOutlined />}
+                                            onClick={() => handleRemoveProjectLink(link.project_id, link.project_name || link.project_code || link.project_id)}
+                                            style={{ padding: '0 4px' }}
+                                          >
+                                            Убрать связь
+                                          </Button>
+                                        </li>
+                                      ))}
+                                  </ul>
+                                </div>
+                              )}
+
+                              {/* Показываем "Делегирована из" только если текущий проект имеет DELEGATED связь */}
+                              {fullIssueData.projectLinks.find(l => l.project_id === projectId && l.link_type === 'DELEGATED') && originLink && (
+                                <div style={{ marginBottom: '8px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                                  <div>
+                                    <span style={{ color: '#52c41a', marginRight: '8px' }}>↑</span>
+                                    <strong>Делегирована из:</strong>{' '}
+                                    {originLink.project_name || originLink.project_code || originLink.project_id}
+                                    {originLink.number && (
+                                      <span style={{ marginLeft: '8px', color: '#888', fontFamily: 'monospace' }}>
+                                        ({formatIssueCode(originLink)})
+                                      </span>
+                                    )}
+                                  </div>
+                                  <Button
+                                    type="link"
+                                    danger
+                                    size="small"
+                                    icon={<DeleteOutlined />}
+                                    onClick={() => handleRemoveProjectLink(projectId, fullIssueData.projectLinks?.find(l => l.project_id === projectId)?.project_name || 'текущего проекта')}
+                                    style={{ padding: '0 4px' }}
+                                  >
+                                    Убрать связь
+                                  </Button>
+                                </div>
+                              )}
+                            </>
+                          )}
                         </>
                       );
                     })()}
-                  </div>
-                )}
+                    </div>
+                  );
+                })()}
               </div>
 
               {/* График динамики вопроса */}

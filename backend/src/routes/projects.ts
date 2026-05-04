@@ -17,11 +17,11 @@ router.use(authMiddleware);
  */
 router.post('/', async (req: Request, res: Response) => {
   try {
-    const { name, code, manager_id, description, parent_id, company_id } = req.body;
+    const { name, code, description, parent_id, company_id } = req.body;
 
-    if (!name || !manager_id) {
+    if (!name) {
       res.status(400).json({
-        error: 'Name and manager_id are required',
+        error: 'Name is required',
       });
       return;
     }
@@ -83,12 +83,11 @@ router.post('/', async (req: Request, res: Response) => {
     const dto: CreateProjectDTO = {
       name,
       code: code || undefined,
-      manager_id,
       description: description || null,
       parent_id: parent_id || null,
       company_id: company_id || undefined
     };
-    const project = await projectService.createProject(dto);
+    const project = await projectService.createProject(dto, req.userId);
 
     res.status(201).json({
       message: 'Project created successfully',
@@ -133,16 +132,16 @@ router.get('/:id', requireProjectAccess, async (req: Request, res: Response) => 
 });
 
 /**
- * GET /api/projects/manager/:managerId
- * Получить проекты менеджера
+ * GET /api/projects/:id/children
+ * Получить дочерние проекты - требует доступ к проекту
  */
-router.get('/manager/:managerId', async (req: Request, res: Response) => {
+router.get('/:id/children', requireProjectAccess, async (req: Request, res: Response) => {
   try {
-    const { managerId } = req.params as any;
-    const projects = await projectService.getProjectsByManager(managerId);
-    res.json(projects);
+    const { id } = req.params as any;
+    const children = await projectService.getChildren(id);
+    res.json(children);
   } catch (error: any) {
-    res.status(500).json({ error: error.message || 'Failed to fetch projects' });
+    res.status(500).json({ error: error.message || 'Failed to fetch child projects' });
   }
 });
 
@@ -270,6 +269,24 @@ router.get('/tree/all', async (req: Request, res: Response) => {
       projectPermissionMap.set(pm.project_id, pm.permission);
     });
 
+    // Get all project owners (members with OWNER permission)
+    const { User } = await import('../entities/User');
+    const allOwners = await projectMemberRepo.find({
+      where: { permission: ProjectPermission.OWNER },
+      relations: ['user']
+    });
+
+    // Build owner map: project_id -> owner info
+    const ownerMap = new Map<string, { owner_id: string; owner_name: string }>();
+    allOwners.forEach(pm => {
+      if (pm.user) {
+        ownerMap.set(pm.project_id, {
+          owner_id: pm.user.id,
+          owner_name: pm.user.name
+        });
+      }
+    });
+
     // Filter and enrich projects with user permissions
     const accessibleProjects = allProjects
       .filter(project => {
@@ -291,8 +308,11 @@ router.get('/tree/all', async (req: Request, res: Response) => {
           projectPermission = projectPermissionMap.get(project.id) || ProjectPermission.VIEWER;
         }
 
+        const ownerInfo = ownerMap.get(project.id);
         return {
           ...project,
+          owner_id: ownerInfo?.owner_id || null,
+          owner_name: ownerInfo?.owner_name || null,
           userPermissions: {
             companyRole,
             projectPermission,

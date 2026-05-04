@@ -55,12 +55,14 @@ router.post('/', canCreateIssue, async (req: Request, res: Response) => {
 /**
  * GET /api/issues/:id
  * Получить issue по ID
+ * Query params: projectId (optional) - для фильтрации projectLinks
  * Requires: Access to at least one of the issue's projects
  */
 router.get('/:id', canAccessIssue, async (req: Request, res: Response) => {
   try {
     const { id } = req.params as any;
-    const issue = await issueService.getIssueById(id);
+    const { projectId } = req.query as any;
+    const issue = await issueService.getIssueById(id, projectId);
 
     if (!issue) {
       res.status(404).json({ error: 'Issue not found' });
@@ -251,7 +253,12 @@ router.post('/:id/escalate', canEditIssue, async (req: Request, res: Response) =
     const { id } = req.params as any;
     const { parent_project_data } = req.body;
 
-    const result = await issueService.escalateIssue(id, parent_project_data);
+    if (!req.userId) {
+      res.status(401).json({ error: 'User not authenticated' });
+      return;
+    }
+
+    const result = await issueService.escalateIssue(id, parent_project_data, req.userId);
 
     res.status(201).json({
       message: 'Issue escalated successfully',
@@ -267,7 +274,58 @@ router.post('/:id/escalate', canEditIssue, async (req: Request, res: Response) =
       });
       return;
     }
+    if (error.message === 'ALREADY_ESCALATED') {
+      res.status(400).json({
+        code: 'ALREADY_ESCALATED',
+        error: 'Issue is already escalated to the parent project',
+      });
+      return;
+    }
     res.status(400).json({ error: error.message || 'Failed to escalate issue' });
+  }
+});
+
+/**
+ * POST /api/issues/:id/delegate
+ * Delegate issue to child project
+ * Body (optional): { child_project_id, child_project_data } - specify child or create new
+ * Requires: OWNER or EDITOR permission
+ */
+router.post('/:id/delegate', canEditIssue, async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params as any;
+    const { child_project_id, child_project_data } = req.body;
+
+    if (!req.userId) {
+      res.status(401).json({ error: 'User not authenticated' });
+      return;
+    }
+
+    const result = await issueService.delegateIssue(id, child_project_id, child_project_data, req.userId);
+
+    res.status(201).json({
+      message: 'Issue delegated successfully',
+      issueProject: result,
+    });
+  } catch (error: any) {
+    // Return specific error codes for frontend handling
+    if (error.message === 'NO_CHILD_PROJECTS') {
+      res.status(400).json({
+        code: 'NO_CHILD_PROJECTS',
+        error: 'Project has no child projects. Please create a child project or select one.',
+        currentProject: error.currentProject,
+        children: error.children,
+      });
+      return;
+    }
+    if (error.message === 'ALREADY_DELEGATED') {
+      res.status(400).json({
+        code: 'ALREADY_DELEGATED',
+        error: 'Issue is already delegated to this child project',
+      });
+      return;
+    }
+    res.status(400).json({ error: error.message || 'Failed to delegate issue' });
   }
 });
 

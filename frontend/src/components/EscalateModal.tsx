@@ -1,25 +1,20 @@
-import React, { useState, useEffect } from 'react';
-import { Modal, Form, Input, Select, message } from 'antd';
-import { userAPI } from '../services/api';
+import React, { useState } from 'react';
+import { Modal, Form, Input, message } from 'antd';
 
 interface EscalateModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onEscalate: (parentProjectData?: { name: string; code?: string; description?: string; manager_id: string }) => Promise<void>;
+  onEscalate: (parentProjectData?: { name: string; code?: string; description?: string }) => Promise<void>;
   projectInfo?: {
     id: string;
     name: string;
   } | null;
 }
 
-interface User {
-  id: string;
-  name: string;
-}
-
 /**
  * Модалка для создания родительского проекта при эскалации
  * Показывается только когда backend вернул NO_PARENT_PROJECT
+ * Owner проекта автоматически назначается из токена пользователя
  */
 export const EscalateModal: React.FC<EscalateModalProps> = ({
   isOpen,
@@ -29,23 +24,6 @@ export const EscalateModal: React.FC<EscalateModalProps> = ({
 }) => {
   const [form] = Form.useForm();
   const [loading, setLoading] = useState(false);
-  const [users, setUsers] = useState<User[]>([]);
-
-  // Load users for manager selection
-  useEffect(() => {
-    if (isOpen) {
-      loadUsers();
-    }
-  }, [isOpen]);
-
-  const loadUsers = async () => {
-    try {
-      const response = await userAPI.getAll();
-      setUsers(response.data);
-    } catch (error) {
-      console.error('Failed to load users:', error);
-    }
-  };
 
   const handleOk = async () => {
     try {
@@ -54,11 +32,11 @@ export const EscalateModal: React.FC<EscalateModalProps> = ({
 
       // Call onEscalate with parent project data
       // Backend will create the parent and escalate the issue
+      // Owner будет назначен автоматически из токена пользователя
       await onEscalate({
         name: values.name,
         code: values.code,
         description: values.description,
-        manager_id: values.manager_id,
       });
 
       message.success('Родительский проект создан и задача эскалирована');
@@ -115,25 +93,11 @@ export const EscalateModal: React.FC<EscalateModalProps> = ({
           <Form.Item label="Описание" name="description">
             <Input.TextArea rows={3} placeholder="Описание проекта (опционально)" />
           </Form.Item>
-
-          <Form.Item
-            label="Менеджер проекта"
-            name="manager_id"
-            rules={[{ required: true, message: 'Выберите менеджера' }]}
-          >
-            <Select placeholder="Выберите менеджера" showSearch optionFilterProp="children">
-              {users.map((user) => (
-                <Select.Option key={user.id} value={user.id}>
-                  {user.name}
-                </Select.Option>
-              ))}
-            </Select>
-          </Form.Item>
         </Form>
 
         <p style={{ color: '#888', fontSize: '12px', marginTop: '16px' }}>
           После создания проект <strong>{projectInfo?.name}</strong> автоматически станет дочерним, а задача будет
-          эскалирована в новый родительский проект.
+          эскалирована в новый родительский проект. Вы станете владельцем (owner) нового проекта.
         </p>
       </div>
     </Modal>

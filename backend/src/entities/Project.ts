@@ -8,7 +8,6 @@ import {
   OneToMany,
   JoinColumn,
 } from 'typeorm';
-import { User } from './User';
 import { IssueProject } from './IssueProject';
 import { Company } from './Company';
 import { ProjectMember } from './ProjectMember';
@@ -27,18 +26,11 @@ export class Project {
   @Column({ type: 'text', nullable: true })
   description!: string | null;
 
-  @Column({ type: 'uuid' })
-  manager_id!: string;
-
   @Column({ type: 'uuid', nullable: true })
   parent_id!: string | null;
 
   @Column({ type: 'uuid', nullable: false })
   company_id!: string;
-
-  @ManyToOne(() => User, { eager: true })
-  @JoinColumn({ name: 'manager_id' })
-  manager!: User;
 
   @ManyToOne(() => Company, (company) => company.projects, { nullable: false })
   @JoinColumn({ name: 'company_id' })

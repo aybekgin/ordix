@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Button, Spin, DatePicker, Tag, Avatar } from 'antd';
+import { Button, Spin, DatePicker, Tag, Avatar, Modal } from 'antd';
 import { PlusOutlined, DeleteOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { DndContext, closestCenter, PointerSensor, useSensor, useSensors, DragEndEvent } from '@dnd-kit/core';
@@ -11,6 +11,7 @@ import CommandAutocomplete from './CommandAutocomplete';
 import ColumnVisibilityMenu from './ColumnVisibilityMenu';
 import PermissionGate from './PermissionGate';
 import EscalateModal from './EscalateModal';
+import DelegateModal from './DelegateModal';
 import { parseCommand, getCommandSuggestions } from '../utils/commandParser';
 import { CompanyRole, ProjectPermission } from '../types';
 import { getTodayDateString, normalizeDateToUse } from '../utils/dateUtils';
@@ -47,11 +48,18 @@ interface ColumnHeader {
   label: string;
 }
 
+interface ProjectPathItem {
+  id: string;
+  name: string;
+}
+
 interface IssueTableContainerProps {
   issues: Issue[];
   projectCode: string;
   projectId: string;
   projectName: string;
+  projectParentId?: string | null;
+  projectPath?: ProjectPathItem[];
   projectColumns: ProjectColumn[];
   hiddenColumns: Set<string>;
   userPermission: ProjectPermission | null;
@@ -64,6 +72,8 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
   projectCode,
   projectId,
   projectName,
+  projectParentId = null,
+  projectPath = [],
   projectColumns,
   hiddenColumns,
   userPermission,
@@ -208,6 +218,11 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
   const [escalateModalOpen, setEscalateModalOpen] = useState(false);
   const [escalatingIssueId, setEscalatingIssueId] = useState<string | null>(null);
   const [projectInfo, setProjectInfo] = useState<{ id: string; name: string } | null>(null);
+
+  // Delegation state
+  const [delegateModalOpen, setDelegateModalOpen] = useState(false);
+  const [delegatingIssueId, setDelegatingIssueId] = useState<string | null>(null);
+  const [childProjects, setChildProjects] = useState<Array<{ id: string; name: string; code: string }>>([]);
 
   // Настройка sensors для drag and drop
   const sensors = useSensors(
@@ -621,11 +636,50 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
     }
   };
 
-  const handleEscalate = async (parentProjectData?: { name: string; code?: string; description?: string; manager_id: string }) => {
-    if (!escalatingIssueId) return;
+  // Handler для удаления issue из списка (например, после удаления связи с текущим проектом)
+  const handleRemoveIssue = (issueId: string) => {
+    setIssues((prevIssues) => prevIssues.filter((issue) => issue.id !== issueId));
+  };
 
+  const handleEscalate = async (
+    issueId: string,
+    parentProjectData?: { name: string; code?: string; description?: string }
+  ) => {
+    // Check if parent project exists
+    // projectPath contains: [root, ..., parent, current]
+    // So parent is at index length-2, and we need at least 2 items
+    if (!parentProjectData && projectParentId && projectPath && projectPath.length >= 2) {
+      // Parent exists, show confirmation modal
+      const parentProject = projectPath[projectPath.length - 2]; // Parent is second-to-last
+
+      Modal.confirm({
+        title: 'Эскалировать задачу?',
+        content: `Задача будет эскалирована в родительский проект "${parentProject.name}"`,
+        okText: 'Эскалировать',
+        cancelText: 'Отмена',
+        onOk: async () => {
+          try {
+            await issueAPI.escalate(issueId);
+            message.success('Задача успешно эскалирована');
+            setEscalatingIssueId(null);
+            // Reload issues to show the updated state
+            // Note: Parent component should handle this via refetch
+          } catch (error: any) {
+            // Check for ALREADY_ESCALATED error code
+            if (error.response?.data?.code === 'ALREADY_ESCALATED') {
+              message.warning('Задача уже эскалирована в родительский проект');
+              return;
+            }
+            message.error(error.response?.data?.error || error.message || 'Не удалось эскалировать задачу');
+          }
+        }
+      });
+      return;
+    }
+
+    // No parent or creating new parent
     try {
-      await issueAPI.escalate(escalatingIssueId, parentProjectData);
+      await issueAPI.escalate(issueId, parentProjectData);
       message.success('Задача успешно эскалирована');
       // Close modal
       setEscalateModalOpen(false);
@@ -641,10 +695,52 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
           id: currentProject.id,
           name: currentProject.name,
         });
+        setEscalatingIssueId(issueId);
         setEscalateModalOpen(true);
         return; // Don't throw, show modal instead
       }
+      // Check for ALREADY_ESCALATED error code
+      if (error.response?.data?.code === 'ALREADY_ESCALATED') {
+        message.warning('Задача уже эскалирована в родительский проект');
+        return;
+      }
       message.error(error.response?.data?.error || error.message || 'Не удалось эскалировать задачу');
+      throw error;
+    }
+  };
+
+  const handleDelegate = async (
+    issueId: string,
+    childProjectId?: string,
+    childProjectData?: { name: string; code?: string; description?: string }
+  ) => {
+    try {
+      await issueAPI.delegate(issueId, childProjectId, childProjectData);
+      message.success('Задача успешно делегирована');
+      // Close modal
+      setDelegateModalOpen(false);
+      setDelegatingIssueId(null);
+      setProjectInfo(null);
+      setChildProjects([]);
+    } catch (error: any) {
+      // Check for NO_CHILD_PROJECTS error code
+      if (error.response?.data?.code === 'NO_CHILD_PROJECTS') {
+        const { currentProject, children } = error.response.data;
+        setProjectInfo({
+          id: currentProject.id,
+          name: currentProject.name,
+        });
+        setChildProjects(children || []);
+        setDelegatingIssueId(issueId);
+        setDelegateModalOpen(true);
+        return; // Don't throw, show modal instead
+      }
+      // Check for ALREADY_DELEGATED error code
+      if (error.response?.data?.code === 'ALREADY_DELEGATED') {
+        message.warning('Задача уже делегирована в этот дочерний проект');
+        return;
+      }
+      message.error(error.response?.data?.error || error.message || 'Не удалось делегировать задачу');
       throw error;
     }
   };
@@ -1978,6 +2074,9 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
                   setFocusIssueId(newIssue.id);
                 }}
                 onCreateSubQuestion={(parentIssueId) => {
+                  // Сбрасываем editingCellKey чтобы меню не переоткрылось
+                  stopEditing();
+
                   // Создаем новую временную задачу с parent_id
                   const newSubQuestion: Issue = {
                     id: Math.random().toString(36).substr(2, 9),
@@ -2009,16 +2108,25 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
                   // Устанавливаем фокус на новую подзадачу
                   setFocusIssueId(newSubQuestion.id);
 
-                  // Закрываем меню действий
-                  setQuestionActionsMenuIssueIdCompat(null);
+                  // QuestionActionsMenu will handle closing itself
                 }}
                 onEscalate={async (issueId) => {
-                  // Set escalating issue and call handleEscalate
-                  // Backend will handle parent check
-                  setEscalatingIssueId(issueId);
-                  setQuestionActionsMenuIssueIdCompat(null);
-                  await handleEscalate(); // Try to escalate without parent data
+                  // Сбрасываем editingCellKey чтобы меню не переоткрылось
+                  stopEditing();
+
+                  // Call handleEscalate with issueId directly
+                  // QuestionActionsMenu will handle closing itself
+                  await handleEscalate(issueId); // Pass issueId directly
                 }}
+                onDelegate={async (issueId) => {
+                  // Сбрасываем editingCellKey чтобы меню не переоткрылось
+                  stopEditing();
+
+                  // Call handleDelegate with issueId directly
+                  // QuestionActionsMenu will handle closing itself
+                  await handleDelegate(issueId); // Pass issueId directly
+                }}
+                onRemoveIssue={handleRemoveIssue}
                 onMouseEnter={() => setHoverTableHeaderCompat(true)}
                 onMouseLeave={() => setHoverTableHeaderCompat(false)}
                 onDragListenersChange={(listeners, attributes) => setDragListener(issue.id, listeners, attributes)}
@@ -2201,8 +2309,24 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
             setEscalatingIssueId(null);
             setProjectInfo(null);
           }}
-          onEscalate={handleEscalate}
+          onEscalate={(parentProjectData) => escalatingIssueId ? handleEscalate(escalatingIssueId, parentProjectData) : Promise.resolve()}
           projectInfo={projectInfo}
+        />
+
+        {/* Delegate Modal */}
+        <DelegateModal
+          isOpen={delegateModalOpen}
+          onClose={() => {
+            setDelegateModalOpen(false);
+            setDelegatingIssueId(null);
+            setProjectInfo(null);
+            setChildProjects([]);
+          }}
+          onDelegate={(childProjectId, childProjectData) =>
+            delegatingIssueId ? handleDelegate(delegatingIssueId, childProjectId, childProjectData) : Promise.resolve()
+          }
+          projectInfo={projectInfo}
+          childProjects={childProjects}
         />
       </SortableContext>
     </DndContext>

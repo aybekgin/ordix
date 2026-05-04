@@ -181,7 +181,7 @@ export const projectAPI = {
   },
   getChildren: (parentId: string) => api.get(`/projects/${parentId}/children`),
   getPath: (projectId: string) => api.get(`/projects/${projectId}/path`),
-  create: (data: { name: string; code?: string; manager_id: string; description?: string | null; parent_id?: string | null; company_id?: string }) =>
+  create: (data: { name: string; code?: string; description?: string | null; parent_id?: string | null; company_id?: string }) =>
     api.post('/projects', data),
   update: (id: string, data: any) => api.put(`/projects/${id}`, data),
   delete: (id: string) => api.delete(`/projects/${id}`),
@@ -201,7 +201,8 @@ export const taskAPI = {
 // Issue API
 export const issueAPI = {
   getAll: () => api.get('/issues'),
-  getById: (id: string) => api.get(`/issues/${id}`),
+  getById: (id: string, projectId?: string) =>
+    api.get(`/issues/${id}`, projectId ? { params: { projectId } } : {}),
   getByProject: (projectId: string) => api.get(`/issues/project/${projectId}`),
   getByProjectWithUpdates: (projectId: string) => api.get(`/issues/project/${projectId}/with-updates`),
   getByAssignee: (assigneeId: string) => api.get(`/issues/assignee/${assigneeId}`),
@@ -231,8 +232,14 @@ export const issueAPI = {
   removeResponsible: (issueId: string, userId: string) =>
     api.delete(`/issues/${issueId}/responsibles/${userId}`),
   // Escalate issue to parent project
-  escalate: (issueId: string, parentProjectData?: { name: string; code?: string; description?: string; manager_id: string }) =>
+  escalate: (issueId: string, parentProjectData?: { name: string; code?: string; description?: string }) =>
     api.post(`/issues/${issueId}/escalate`, parentProjectData ? { parent_project_data: parentProjectData } : {}),
+  // Delegate issue to child project
+  delegate: (issueId: string, childProjectId?: string, childProjectData?: { name: string; code?: string; description?: string }) =>
+    api.post(`/issues/${issueId}/delegate`, {
+      child_project_id: childProjectId,
+      child_project_data: childProjectData,
+    }),
   // Remove issue-project link
   removeProjectLink: (issueId: string, projectId: string) =>
     api.delete(`/issues/${issueId}/projects/${projectId}`),

@@ -248,8 +248,10 @@ export class IssueService {
 
   /**
    * Получить issue по ID
+   * @param issueId - ID задачи
+   * @param projectId - ID проекта (опционально) для фильтрации projectLinks
    */
-  async getIssueById(issueId: string): Promise<IssueResponseDTO | null> {
+  async getIssueById(issueId: string, projectId?: string): Promise<IssueResponseDTO | null> {
     const issue = await this.issueRepository.findOne({
       where: { id: issueId },
       relations: ['updates', 'updates.author', 'updates.responsibles', 'updates.responsibles.user'],
@@ -260,7 +262,7 @@ export class IssueService {
     }
 
     // Загрузить все projectLinks для этой задачи с информацией о проектах
-    const projectLinks = await this.issueProjectRepository
+    const allProjectLinks = await this.issueProjectRepository
       .createQueryBuilder('ip')
       .leftJoinAndSelect('ip.project', 'project')
       .where('ip.issue_id = :issueId', { issueId })
@@ -275,9 +277,29 @@ export class IssueService {
       ])
       .getMany();
 
+    // Фильтруем projectLinks в зависимости от того, из какого проекта запрос
+    let filteredProjectLinks = allProjectLinks;
+
+    if (projectId) {
+      // Найти тип связи запрашиваемого проекта с этой задачей
+      const currentProjectLink = allProjectLinks.find(link => link.project_id === projectId);
+
+      if (currentProjectLink) {
+        // Если запрос из ORIGIN проекта - показываем все связи
+        if (currentProjectLink.link_type !== IssueLinkType.ORIGIN) {
+          // Если запрос НЕ из ORIGIN проекта - показываем только:
+          // 1. Связь с текущим проектом
+          // 2. Связь с ORIGIN проектом
+          filteredProjectLinks = allProjectLinks.filter(
+            link => link.project_id === projectId || link.link_type === IssueLinkType.ORIGIN
+          );
+        }
+      }
+    }
+
     const issueData = {
       ...issue,
-      projectLinks: projectLinks.map((link) => ({
+      projectLinks: filteredProjectLinks.map((link) => ({
         id: link.id,
         project_id: link.project_id,
         link_type: link.link_type,
@@ -517,10 +539,12 @@ export class IssueService {
       .addOrderBy('updates.created_at', 'ASC')
       .getMany();
 
-    // Создаем Map для быстрого доступа к номеру по issue_id
+    // Создаем Map для быстрого доступа к номеру и типу связи по issue_id
     const issueNumberMap = new Map<string, number | null>();
+    const issueLinkTypeMap = new Map<string, string>();
     issueProjects.forEach((ip) => {
       issueNumberMap.set(ip.issue_id, ip.number || null);
+      issueLinkTypeMap.set(ip.issue_id, ip.link_type);
     });
 
     const issues = issueProjects.map((ip) => ip.issue);
@@ -542,20 +566,41 @@ export class IssueService {
       ])
       .getMany();
 
-    // Группируем projectLinks по issue_id
+    // Группируем projectLinks по issue_id с фильтрацией
     const projectLinksByIssueId = new Map<string, any[]>();
     allProjectLinks.forEach((link) => {
       if (!projectLinksByIssueId.has(link.issue_id)) {
         projectLinksByIssueId.set(link.issue_id, []);
       }
-      projectLinksByIssueId.get(link.issue_id)!.push({
-        id: link.id,
-        project_id: link.project_id,
-        link_type: link.link_type,
-        number: link.number,
-        project_code: link.project?.code || null,
-        project_name: link.project?.name || null,
-      });
+
+      // Определяем тип связи запрашиваемого проекта с этой задачей
+      const currentProjectLinkType = issueLinkTypeMap.get(link.issue_id);
+
+      // Если запрос из ORIGIN проекта - показываем все связи
+      if (currentProjectLinkType === IssueLinkType.ORIGIN) {
+        projectLinksByIssueId.get(link.issue_id)!.push({
+          id: link.id,
+          project_id: link.project_id,
+          link_type: link.link_type,
+          number: link.number,
+          project_code: link.project?.code || null,
+          project_name: link.project?.name || null,
+        });
+      } else {
+        // Если запрос НЕ из ORIGIN проекта - показываем только:
+        // 1. Связь с текущим проектом
+        // 2. Связь с ORIGIN проектом
+        if (link.project_id === projectId || link.link_type === IssueLinkType.ORIGIN) {
+          projectLinksByIssueId.get(link.issue_id)!.push({
+            id: link.id,
+            project_id: link.project_id,
+            link_type: link.link_type,
+            number: link.number,
+            project_code: link.project?.code || null,
+            project_name: link.project?.name || null,
+          });
+        }
+      }
     });
 
     console.log(`[IssueService] Fetching issues for project ${projectId}, found ${issues.length} issues`);
@@ -878,8 +923,9 @@ export class IssueService {
    * Escalate issue to parent project
    * Creates an ESCALATED link between issue and parent project
    * If parentProjectData provided, creates parent project first
+   * @param userId - ID пользователя-создателя (используется как owner нового проекта)
    */
-  async escalateIssue(issueId: string, parentProjectData?: any): Promise<IssueProject> {
+  async escalateIssue(issueId: string, parentProjectData?: any, userId?: string): Promise<IssueProject> {
     const Project = AppDataSource.getRepository(require('../entities/Project').Project);
 
     // Get issue with its origin project
@@ -917,7 +963,6 @@ export class IssueService {
         name: parentProjectData.name,
         code: projectCode,
         description: parentProjectData.description || null,
-        manager_id: parentProjectData.manager_id,
         company_id: originProject.company_id, // Use origin project's company
         parent_id: null,
       });
@@ -956,6 +1001,11 @@ export class IssueService {
     });
 
     if (existing) {
+      // If already has ESCALATED link to this project
+      if (existing.link_type === IssueLinkType.ESCALATED) {
+        throw new Error('ALREADY_ESCALATED');
+      }
+      // If has other type of link (ORIGIN, etc.)
       throw new Error('Issue already linked to this project');
     }
 
@@ -975,6 +1025,141 @@ export class IssueService {
       issue_id: issueId,
       project_id: targetProject.id,
       link_type: IssueLinkType.ESCALATED,
+      rank: newRank,
+    });
+
+    const saved = await this.issueProjectRepository.save(issueProject);
+
+    // Reload to get the number assigned by trigger
+    const reloaded = await this.issueProjectRepository.findOne({
+      where: { id: saved.id },
+      relations: ['project', 'issue'],
+    });
+
+    return reloaded!;
+  }
+
+  /**
+   * Delegate issue to child project
+   * Creates a DELEGATED link between issue and child project
+   * If childProjectData provided, creates child project first
+   * @param userId - ID пользователя-создателя (используется как owner нового проекта)
+   */
+  async delegateIssue(
+    issueId: string,
+    childProjectId?: string,
+    childProjectData?: any,
+    userId?: string
+  ): Promise<IssueProject> {
+    const Project = AppDataSource.getRepository(require('../entities/Project').Project);
+
+    // Get issue with its origin project
+    const issueProjects = await this.issueProjectRepository.find({
+      where: { issue_id: issueId, link_type: IssueLinkType.ORIGIN },
+      relations: ['project'],
+    });
+
+    if (issueProjects.length === 0) {
+      throw new Error('Issue not found or has no origin project');
+    }
+
+    const originProject = issueProjects[0].project;
+    let targetProject: any;
+
+    // If child project data provided, create new child project
+    if (childProjectData) {
+      // Generate unique code if not provided
+      let projectCode = childProjectData.code;
+
+      if (!projectCode) {
+        // Fetch all existing project codes in the same company
+        const existingProjects = await Project.find({
+          where: { company_id: originProject.company_id },
+          select: ['code'],
+        });
+        const existingCodes = new Set(existingProjects.map((p: any) => p.code));
+
+        // Generate unique code
+        projectCode = await generateUniqueProjectCode(childProjectData.name, existingCodes);
+      }
+
+      // Create new child project
+      const newChild = Project.create({
+        name: childProjectData.name,
+        code: projectCode,
+        description: childProjectData.description || null,
+        company_id: originProject.company_id, // Use origin project's company
+        parent_id: originProject.id, // Set origin project as parent
+      });
+      targetProject = await Project.save(newChild);
+    } else if (childProjectId) {
+      // Use existing child project
+      targetProject = await Project.findOne({
+        where: { id: childProjectId },
+      });
+
+      if (!targetProject) {
+        throw new Error('Child project not found');
+      }
+
+      // Verify that target is actually a child of origin project
+      if (targetProject.parent_id !== originProject.id) {
+        throw new Error('Target project is not a child of the origin project');
+      }
+
+      // Verify multi-tenancy (same company)
+      if (targetProject.company_id !== originProject.company_id) {
+        throw new Error('Cannot delegate to project in different company');
+      }
+    } else {
+      // No child project ID or data provided - need to check if children exist
+      const children = await Project.find({
+        where: { parent_id: originProject.id },
+      });
+
+      const error: any = new Error('NO_CHILD_PROJECTS');
+      error.currentProject = {
+        id: originProject.id,
+        name: originProject.name,
+        company_id: originProject.company_id,
+      };
+      error.children = children;
+      throw error;
+    }
+
+    // Check if already delegated to this project
+    const existing = await this.issueProjectRepository.findOne({
+      where: {
+        issue_id: issueId,
+        project_id: targetProject.id,
+      },
+    });
+
+    if (existing) {
+      // If already has DELEGATED link to this project
+      if (existing.link_type === IssueLinkType.DELEGATED) {
+        throw new Error('ALREADY_DELEGATED');
+      }
+      // If has other type of link (ORIGIN, etc.)
+      throw new Error('Issue already linked to this project');
+    }
+
+    // Calculate rank for new position (add at the end of target project)
+    const maxRankResult = await this.issueProjectRepository
+      .createQueryBuilder('ip')
+      .select('MAX(ip.rank)', 'max_rank')
+      .where('ip.project_id = :project_id', { project_id: targetProject.id })
+      .getRawOne();
+
+    const maxRank = maxRankResult?.max_rank ?? 0;
+    const maxRankBigInt = typeof maxRank === 'bigint' ? maxRank : BigInt(maxRank as any);
+    const newRank = Number(maxRankBigInt + BigInt(1000000000));
+
+    // Create DELEGATED link
+    const issueProject = this.issueProjectRepository.create({
+      issue_id: issueId,
+      project_id: targetProject.id,
+      link_type: IssueLinkType.DELEGATED,
       rank: newRank,
     });
 

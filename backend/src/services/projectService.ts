@@ -8,8 +8,10 @@ export class ProjectService {
 
   /**
    * Создать новый проект
+   * @param dto - данные проекта
+   * @param userId - ID пользователя-создателя (автоматически добавляется как OWNER в ProjectMember)
    */
-  async createProject(dto: CreateProjectDTO): Promise<ProjectResponseDTO> {
+  async createProject(dto: CreateProjectDTO, userId: string): Promise<ProjectResponseDTO> {
     let companyId = dto.company_id;
 
     // Validate parent_id if provided and inherit company_id
@@ -57,7 +59,6 @@ export class ProjectService {
       name: dto.name,
       code: code,
       description: dto.description || null,
-      manager_id: dto.manager_id,
       parent_id: dto.parent_id || null,
       company_id: companyId,
     });
@@ -87,17 +88,6 @@ export class ProjectService {
     }
 
     return new ProjectResponseDTO(project);
-  }
-
-  /**
-   * Получить проекты менеджера
-   */
-  async getProjectsByManager(managerId: string): Promise<ProjectResponseDTO[]> {
-    const projects = await this.projectRepository.find({
-      where: { manager_id: managerId },
-    });
-
-    return projects.map((p) => new ProjectResponseDTO(p));
   }
 
   /**
@@ -139,9 +129,6 @@ export class ProjectService {
     }
     if (dto.description !== undefined) {
       project.description = dto.description || null;
-    }
-    if (dto.manager_id) {
-      project.manager_id = dto.manager_id;
     }
     if (dto.parent_id !== undefined) {
       // Validate parent_id
@@ -206,14 +193,14 @@ export class ProjectService {
       query = `
         WITH RECURSIVE project_tree AS (
           -- Base case: root projects (no parent) filtered by company
-          SELECT p.id, p.name, p.code, p.description, p.manager_id, p.parent_id, p.company_id, p.created_at, p.updated_at, 0 as level
+          SELECT p.id, p.name, p.code, p.description, p.parent_id, p.company_id, p.created_at, p.updated_at, 0 as level
           FROM projects p
           WHERE p.parent_id IS NULL AND p.company_id = ANY($1)
 
           UNION ALL
 
           -- Recursive case: child projects
-          SELECT p.id, p.name, p.code, p.description, p.manager_id, p.parent_id, p.company_id, p.created_at, p.updated_at, pt.level + 1
+          SELECT p.id, p.name, p.code, p.description, p.parent_id, p.company_id, p.created_at, p.updated_at, pt.level + 1
           FROM projects p
           INNER JOIN project_tree pt ON p.parent_id = pt.id
         )
@@ -226,14 +213,14 @@ export class ProjectService {
       query = `
         WITH RECURSIVE project_tree AS (
           -- Base case: root projects (no parent)
-          SELECT p.id, p.name, p.code, p.description, p.manager_id, p.parent_id, p.company_id, p.created_at, p.updated_at, 0 as level
+          SELECT p.id, p.name, p.code, p.description, p.parent_id, p.company_id, p.created_at, p.updated_at, 0 as level
           FROM projects p
           WHERE p.parent_id IS NULL
 
           UNION ALL
 
           -- Recursive case: child projects
-          SELECT p.id, p.name, p.code, p.description, p.manager_id, p.parent_id, p.company_id, p.created_at, p.updated_at, pt.level + 1
+          SELECT p.id, p.name, p.code, p.description, p.parent_id, p.company_id, p.created_at, p.updated_at, pt.level + 1
           FROM projects p
           INNER JOIN project_tree pt ON p.parent_id = pt.id
         )

@@ -136,7 +136,6 @@ export default function ProjectsPage() {
         name: project.name,
         code: project.code,
         description: project.description || undefined,
-        manager_id: project.manager_id,
         parent_id: project.parent_id || undefined,
         company_id: project.company_id || undefined,
       });
@@ -186,10 +185,6 @@ export default function ProjectsPage() {
     } catch (error: any) {
       message.error(error.response?.data?.error || 'Failed to delete project');
     }
-  };
-
-  const getManagerName = (managerId: string) => {
-    return users.find((u) => u.id === managerId)?.name || 'Unknown';
   };
 
   // Build tree data for parent_id selector (exclude current project and descendants)
@@ -287,10 +282,10 @@ export default function ProjectsPage() {
       },
     },
     {
-      title: 'Manager',
-      key: 'manager',
+      title: 'Owner',
+      key: 'owner',
       width: 150,
-      render: (_: any, record: TableProject) => getManagerName(record.manager_id),
+      render: (_: any, record: TableProject) => record.owner_name || '-',
     },
     {
       title: 'Actions',
@@ -425,20 +420,6 @@ export default function ProjectsPage() {
               maxLength={500}
               showCount
             />
-          </Form.Item>
-
-          <Form.Item
-            label="Manager"
-            name="manager_id"
-            rules={[{ required: true, message: 'Please select manager' }]}
-          >
-            <Select placeholder="Select manager">
-              {users.map((user) => (
-                <Select.Option key={user.id} value={user.id}>
-                  {user.name}
-                </Select.Option>
-              ))}
-            </Select>
           </Form.Item>
 
           <Form.Item label="Parent Project (optional)" name="parent_id">

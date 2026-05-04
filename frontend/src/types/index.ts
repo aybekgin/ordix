@@ -10,7 +10,8 @@ export enum StatusType {
 
 export enum IssueLinkType {
   ORIGIN = 'ORIGIN',            // Оригинальная задача (создана в этом проекте)
-  ESCALATED = 'ESCALATED',      // Эскалированная задача (передана в этот проект)
+  ESCALATED = 'ESCALATED',      // Эскалированная задача (передана в родительский проект)
+  DELEGATED = 'DELEGATED',      // Делегированная задача (передана в дочерний проект)
   SHARED = 'SHARED',            // Общая задача (работается в нескольких проектах)
 }
 
@@ -86,9 +87,10 @@ export interface Project {
   name: string;
   code: string;
   description: string | null;
-  manager_id: string;
   parent_id: string | null;
   company_id: string;  // Required for multi-tenancy isolation
+  owner_id: string | null;  // ID of project owner (from ProjectMember with OWNER permission)
+  owner_name: string | null;  // Name of project owner
   children?: Project[];
   level?: number;
   created_at: Date;
