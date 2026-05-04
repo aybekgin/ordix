@@ -1376,6 +1376,17 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
       const finalComment = savedStatus?.comment || commentToSend;
       const finalStatusTypeFromBackend = savedStatus?.status_type || statusToSend;
       const finalId = savedStatus?.id;
+      const finalCreatedAt = savedStatus?.created_at;
+
+      // Конвертируем created_at в формат date (DD.MM.YYYY)
+      let finalDate = columnDate;
+      if (finalCreatedAt && isToday) {
+        const dateObj = new Date(finalCreatedAt);
+        const day = String(dateObj.getDate()).padStart(2, '0');
+        const month = String(dateObj.getMonth() + 1).padStart(2, '0');
+        const year = dateObj.getFullYear();
+        finalDate = `${day}.${month}.${year}`;
+      }
 
       // После успешного сохранения, обновляем дату и originalComment в памяти
       if (isToday && updateToSave) {
@@ -1391,9 +1402,8 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
                   ? {
                       ...u,
                       id: finalId,
-                      createdAt: savedStatus?.created_at,
-                      // date больше не нужно обновлять - используем 'today' или существующее значение
-                      date: u.date,
+                      createdAt: finalCreatedAt,
+                      date: finalDate, // Обновляем date с 'today' на реальную дату
                       comment: finalComment,
                       originalComment: finalComment,
                       statusType: finalStatusTypeFromBackend,
