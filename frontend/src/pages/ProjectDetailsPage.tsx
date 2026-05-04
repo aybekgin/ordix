@@ -23,6 +23,8 @@ export default function ProjectDetailsPage() {
     issues,
     projectName,
     projectCode,
+    projectParentId,
+    projectPath,
     projectColumns,
     hiddenColumns,
     userPermission,
@@ -47,6 +49,8 @@ export default function ProjectDetailsPage() {
         projectCode={projectCode}
         projectId={projectId || ''}
         projectName={projectName}
+        projectParentId={projectParentId}
+        projectPath={projectPath}
         projectColumns={projectColumns}
         hiddenColumns={hiddenColumns}
         userPermission={userPermission}
