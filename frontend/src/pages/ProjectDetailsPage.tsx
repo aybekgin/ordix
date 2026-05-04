@@ -25,6 +25,7 @@ export default function ProjectDetailsPage() {
     projectCode,
     projectId,
     projectParentId,
+    projectCompanyId,
     projectPath,
     projectColumns,
     hiddenColumns,
@@ -51,6 +52,7 @@ export default function ProjectDetailsPage() {
         projectId={projectId || ''}
         projectName={projectName}
         projectParentId={projectParentId}
+        projectCompanyId={projectCompanyId}
         projectPath={projectPath}
         projectColumns={projectColumns}
         hiddenColumns={hiddenColumns}

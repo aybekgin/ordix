@@ -23,7 +23,9 @@ export default function ProjectDetailsPage() {
     issues,
     projectName,
     projectCode,
+    projectId: loadedProjectId,
     projectParentId,
+    projectCompanyId,
     projectPath,
     projectColumns,
     hiddenColumns,
@@ -47,9 +49,10 @@ export default function ProjectDetailsPage() {
       <IssueTableContainer
         issues={issues}
         projectCode={projectCode}
-        projectId={projectId || ''}
+        projectId={loadedProjectId || ''}
         projectName={projectName}
         projectParentId={projectParentId}
+        projectCompanyId={projectCompanyId}
         projectPath={projectPath}
         projectColumns={projectColumns}
         hiddenColumns={hiddenColumns}
