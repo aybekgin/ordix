@@ -91,6 +91,21 @@ export class ProjectService {
   }
 
   /**
+   * Получить проект по коду
+   */
+  async getProjectByCode(code: string): Promise<ProjectResponseDTO | null> {
+    const project = await this.projectRepository.findOne({
+      where: { code: code.toUpperCase() },
+    });
+
+    if (!project) {
+      return null;
+    }
+
+    return new ProjectResponseDTO(project);
+  }
+
+  /**
    * Обновить проект
    */
   async updateProject(projectId: string, dto: UpdateProjectDTO): Promise<ProjectResponseDTO | null> {

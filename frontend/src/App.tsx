@@ -98,8 +98,8 @@ function App() {
                 <Route path="/companies/:companyId" element={<CompanyDetailsPage />} />
                 <Route path="/companies/:companyId/members" element={<CompanyMembersPage />} />
                 <Route path="/projects" element={<ProjectsPage />} />
-                <Route path="/projects/:projectId" element={<ProjectDetailsPage />} />
-                <Route path="/projects/:projectId/members" element={<ProjectMembersPage />} />
+                <Route path="/projects/:projectCode" element={<ProjectDetailsPage />} />
+                <Route path="/projects/:projectCode/members" element={<ProjectMembersPage />} />
               </Route>
 
               {/* Root route - handle auth and redirect */}

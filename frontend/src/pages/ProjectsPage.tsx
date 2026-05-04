@@ -243,7 +243,7 @@ export default function ProjectsPage() {
       key: 'name',
       width: 200,
       render: (text: string, record: TableProject) => (
-        <a onClick={() => navigate(`/projects/${record.id}`)} style={{ cursor: 'pointer' }}>
+        <a onClick={() => navigate(`/projects/${record.code}`)} style={{ cursor: 'pointer' }}>
           {text}
         </a>
       ),
@@ -302,7 +302,7 @@ export default function ProjectsPage() {
             <Button
               shape="circle"
               icon={<TeamOutlined />}
-              onClick={() => navigate(`/projects/${record.id}/members`)}
+              onClick={() => navigate(`/projects/${record.code}/members`)}
               disabled={!canManageMembers}
               title={canManageMembers ? "Members" : "No permission to manage members"}
             />

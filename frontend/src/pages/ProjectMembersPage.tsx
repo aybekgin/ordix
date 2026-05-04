@@ -13,9 +13,10 @@ interface ProjectMember {
 }
 
 export default function ProjectMembersPage() {
-  const { projectId } = useParams<{ projectId: string }>();
+  const { projectCode: projectCodeParam } = useParams<{ projectCode: string }>();
   const navigate = useNavigate();
   const [project, setProject] = useState<Project | null>(null);
+  const [projectId, setProjectId] = useState<string | null>(null);
   const [members, setMembers] = useState<ProjectMember[]>([]);
   const [allUsers, setAllUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(false);
@@ -24,8 +25,13 @@ export default function ProjectMembersPage() {
   const [form] = Form.useForm();
 
   useEffect(() => {
-    if (projectId) {
+    if (projectCodeParam) {
       fetchProject();
+    }
+  }, [projectCodeParam]);
+
+  useEffect(() => {
+    if (projectId) {
       fetchMembers();
       fetchAllUsers();
     }
@@ -33,8 +39,9 @@ export default function ProjectMembersPage() {
 
   const fetchProject = async () => {
     try {
-      const response = await projectAPI.getById(projectId!);
+      const response = await projectAPI.getByCode(projectCodeParam!);
       setProject(response.data);
+      setProjectId(response.data.id);
     } catch (error) {
       message.error('Failed to fetch project');
     }

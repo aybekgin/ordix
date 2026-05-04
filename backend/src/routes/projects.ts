@@ -112,6 +112,43 @@ router.get('/', async (req: Request, res: Response) => {
 });
 
 /**
+ * GET /api/projects/by-code/:code
+ * Получить проект по коду - требует доступ к проекту
+ */
+router.get('/by-code/:code', authMiddleware, async (req: Request, res: Response) => {
+  try {
+    const { code } = req.params as any;
+    const project = await projectService.getProjectByCode(code);
+
+    if (!project) {
+      res.status(404).json({ error: 'Project not found' });
+      return;
+    }
+
+    // Check if user has access to this project
+    const { ProjectMember } = await import('../entities/ProjectMember');
+    const { AppDataSource } = await import('../config/database');
+    const projectMemberRepo = AppDataSource.getRepository(ProjectMember);
+
+    const membership = await projectMemberRepo.findOne({
+      where: {
+        project_id: project.id,
+        user_id: req.userId,
+      },
+    });
+
+    if (!membership) {
+      res.status(403).json({ error: 'Access denied to this project' });
+      return;
+    }
+
+    res.json(project);
+  } catch (error: any) {
+    res.status(500).json({ error: error.message || 'Failed to fetch project' });
+  }
+});
+
+/**
  * GET /api/projects/:id
  * Получить проект по ID - требует доступ к проекту
  */

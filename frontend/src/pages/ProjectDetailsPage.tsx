@@ -15,7 +15,7 @@ import { IssueTableContainer } from '../components';
  */
 export default function ProjectDetailsPage() {
   const navigate = useNavigate();
-  const { projectId } = useParams<{ projectId: string }>();
+  const { projectCode: projectCodeParam } = useParams<{ projectCode: string }>();
   const { message } = AntApp.useApp();
 
   // Load project data using custom hook
@@ -23,6 +23,7 @@ export default function ProjectDetailsPage() {
     issues,
     projectName,
     projectCode,
+    projectId,
     projectParentId,
     projectPath,
     projectColumns,
@@ -31,7 +32,7 @@ export default function ProjectDetailsPage() {
     loading,
     setIssues,
     setHiddenColumns,
-  } = useProjectData(projectId);
+  } = useProjectData(projectCodeParam);
 
   if (loading) {
     return (

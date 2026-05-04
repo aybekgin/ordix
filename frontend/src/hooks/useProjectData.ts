@@ -17,6 +17,7 @@ interface UseProjectDataReturn {
   issues: Issue[];
   projectName: string;
   projectCode: string;
+  projectId: string | null;
   projectParentId: string | null;
   projectCompanyId: string | null;
   projectPath: ProjectPathItem[];
@@ -116,11 +117,13 @@ const loadHiddenColumns = (projectId: string): Set<string> => {
 
 /**
  * Custom hook for loading and managing project data
+ * @param projectCodeParam - Project code from URL (e.g., "BEMF")
  */
-export const useProjectData = (projectId: string | undefined): UseProjectDataReturn => {
+export const useProjectData = (projectCodeParam: string | undefined): UseProjectDataReturn => {
   const [issues, setIssues] = useState<Issue[]>([]);
   const [projectName, setProjectName] = useState<string>('');
   const [projectCode, setProjectCode] = useState<string>('');
+  const [projectId, setProjectId] = useState<string | null>(null);
   const [projectParentId, setProjectParentId] = useState<string | null>(null);
   const [projectCompanyId, setProjectCompanyId] = useState<string | null>(null);
   const [projectPath, setProjectPath] = useState<ProjectPathItem[]>([]);
@@ -135,39 +138,41 @@ export const useProjectData = (projectId: string | undefined): UseProjectDataRet
       try {
         setLoading(true);
 
-        if (!projectId) {
+        if (!projectCodeParam) {
           setLoading(false);
           return;
         }
 
-        // Fetch project details
-        const projectResponse = await projectAPI.getById(projectId);
+        // Fetch project details by code
+        const projectResponse = await projectAPI.getByCode(projectCodeParam);
+        const id = projectResponse.data.id || '';
         const name = projectResponse.data.name || '';
         const code = projectResponse.data.code || '';
         const parentId = projectResponse.data.parent_id || null;
         const companyId = projectResponse.data.company_id || null;
 
+        setProjectId(id);
         setProjectName(name);
         setProjectCode(code);
         setProjectParentId(parentId);
         setProjectCompanyId(companyId);
 
         // Fetch and set project path
-        const path = await fetchProjectPath(projectId, name);
+        const path = await fetchProjectPath(id, name);
         setProjectPath(path);
 
         // Fetch and transform issues
-        const issuesResponse = await issueAPI.getByProjectWithUpdates(projectId);
+        const issuesResponse = await issueAPI.getByProjectWithUpdates(id);
         const transformedIssues = transformIssuesData(issuesResponse.data);
         setIssues(transformedIssues);
 
         // Fetch project columns
         try {
-          const columnsResponse = await projectColumnAPI.getAll(projectId);
+          const columnsResponse = await projectColumnAPI.getAll(id);
           setProjectColumns(columnsResponse.data);
 
           // Load hidden columns from localStorage
-          const hidden = loadHiddenColumns(projectId);
+          const hidden = loadHiddenColumns(id);
           setHiddenColumns(hidden);
         } catch (error) {
           console.error('Failed to load project columns:', error);
@@ -176,7 +181,7 @@ export const useProjectData = (projectId: string | undefined): UseProjectDataRet
         // Fetch user's permission for this project
         if (user?.id) {
           try {
-            const membersResponse = await projectMemberAPI.getMembers(projectId);
+            const membersResponse = await projectMemberAPI.getMembers(id);
             const currentUserMember = membersResponse.data.find(
               (member: any) => member.user_id === user.id
             );
@@ -200,12 +205,13 @@ export const useProjectData = (projectId: string | undefined): UseProjectDataRet
     };
 
     loadData();
-  }, [projectId, user]);
+  }, [projectCodeParam, user]);
 
   return {
     issues,
     projectName,
     projectCode,
+    projectId,
     projectParentId,
     projectCompanyId,
     projectPath,

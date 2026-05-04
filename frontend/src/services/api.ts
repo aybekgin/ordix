@@ -172,6 +172,7 @@ export const userAPI = {
 export const projectAPI = {
   getAll: () => api.get('/projects'),
   getById: (id: string) => api.get(`/projects/${id}`),
+  getByCode: (code: string) => api.get(`/projects/by-code/${code}`),
   getByManager: (managerId: string) => api.get(`/projects/manager/${managerId}`),
   getTree: (companyIds?: string[]) => {
     const params = companyIds && companyIds.length > 0
