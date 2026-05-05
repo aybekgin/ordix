@@ -125,6 +125,7 @@ export class IssueUpdateService {
     const updateData: any = {
       issue_id: dto.issue_id,
       author_id: dto.author_id,
+      project_id: dto.project_id || null,
       comment: dto.comment,
       due_date: dto.due_date || null,
       created_at: targetDate,

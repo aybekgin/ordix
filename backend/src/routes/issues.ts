@@ -223,13 +223,13 @@ router.patch('/:projectId/:issueId/order', async (req: Request, res: Response) =
 
 /**
  * DELETE /api/issues/:id
- * Удалить issue
+ * Логическое удаление issue (soft delete)
  * Requires: OWNER or EDITOR permission in at least one of the issue's projects
  */
 router.delete('/:id', canEditIssue, async (req: Request, res: Response) => {
   try {
     const { id } = req.params as any;
-    const success = await issueService.deleteIssue(id);
+    const success = await issueService.softDeleteIssue(id);
 
     if (!success) {
       res.status(404).json({ error: 'Issue not found' });

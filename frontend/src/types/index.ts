@@ -47,6 +47,7 @@ export interface IssueUpdate {
   id: string;
   issue_id: string;
   author_id: string;
+  project_id?: string | null; // ID проекта, в котором создан апдейт
   comment: string;
   status_type: StatusType;
   created_at: Date;
@@ -118,6 +119,8 @@ export interface DailyUpdate {
   responsibles?: { id: string; name: string; account: string }[];
   author?: { id: string; name: string }; // Автор комментария
   due_date?: string | null; // Срок в формате YYYY-MM-DD
+  project_id?: string | null; // ID проекта, в котором создан комментарий
+  projectInfo?: { code: string; name: string }; // Информация о проекте
 }
 
 export interface IssueProject {

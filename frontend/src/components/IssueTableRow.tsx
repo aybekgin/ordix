@@ -1189,6 +1189,12 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                   onRemoveIssue(issue.id);
                 }
               }}
+              onDelete={() => {
+                // Вызываем onRemoveIssue для удаления задачи (soft delete)
+                if (onRemoveIssue) {
+                  onRemoveIssue(issue.id);
+                }
+              }}
               isOriginIssue={isOriginIssue}
             />
           );
@@ -2146,6 +2152,15 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                                 {update.author && (
                                   <span style={{ fontWeight: 'bold', color: '#1890ff', marginLeft: '8px' }}>
                                     (с) {update.author.name}
+                                  </span>
+                                )}
+                                {/* Показываем проект только если комментарий создан НЕ в ORIGIN проекте */}
+                                {update.project_id && update.projectInfo && update.project_id !== (() => {
+                                  const originLink = issue.projectLinks?.find(link => link.link_type === 'ORIGIN');
+                                  return originLink?.project_id;
+                                })() && (
+                                  <span style={{ fontSize: '11px', color: '#666', marginLeft: '8px', backgroundColor: '#e6f7ff', padding: '2px 6px', borderRadius: '3px' }}>
+                                    из {update.projectInfo.code}
                                   </span>
                                 )}
                               </p>

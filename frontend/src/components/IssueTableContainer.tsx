@@ -643,27 +643,58 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
     }
   };
 
-  // Handler для удаления issue из списка (например, после удаления связи с текущим проектом)
+  // Handler для удаления/отвязки issue
   const handleRemoveIssue = (issueId: string) => {
-    Modal.confirm({
-      title: 'Отвязать вопрос?',
-      content: 'Вопрос будет удалён из этого проекта, но останется в других связанных проектах.',
-      okText: 'Отвязать',
-      cancelText: 'Отмена',
-      okButtonProps: { danger: true },
-      onOk: async () => {
-        try {
-          // Вызываем API для удаления связи issue-project
-          await issueAPI.removeProjectLink(issueId, projectId);
-          message.success('Вопрос отвязан от проекта');
+    // Определяем тип связи текущего проекта с задачей
+    const issue = issues.find((i) => i.id === issueId);
+    if (!issue) return;
 
-          // Удаляем из локального state
-          setIssues((prevIssues) => prevIssues.filter((issue) => issue.id !== issueId));
-        } catch (error: any) {
-          message.error(error.response?.data?.error || 'Не удалось отвязать вопрос');
-        }
-      },
-    });
+    const currentLink = issue.projectLinks?.find(link => link.project_id === projectId);
+    const isOriginIssue = currentLink?.link_type === 'ORIGIN';
+
+    if (isOriginIssue) {
+      // Для ORIGIN задач - показываем модалку удаления (soft delete)
+      Modal.confirm({
+        title: 'Удалить вопрос?',
+        content: 'Вопрос будет удалён логически (помечен как удалённый). Это действие можно будет отменить.',
+        okText: 'Удалить',
+        cancelText: 'Отмена',
+        okButtonProps: { danger: true },
+        onOk: async () => {
+          try {
+            // Вызываем API для логического удаления issue
+            await issueAPI.delete(issueId);
+            message.success('Вопрос удалён');
+
+            // Удаляем из локального state
+            setIssues((prevIssues) => prevIssues.filter((issue) => issue.id !== issueId));
+          } catch (error: any) {
+            message.error(error.response?.data?.error || 'Не удалось удалить вопрос');
+          }
+        },
+      });
+    } else {
+      // Для не-ORIGIN задач - показываем модалку отвязки
+      Modal.confirm({
+        title: 'Отвязать вопрос?',
+        content: 'Вопрос будет удалён из этого проекта, но останется в других связанных проектах.',
+        okText: 'Отвязать',
+        cancelText: 'Отмена',
+        okButtonProps: { danger: true },
+        onOk: async () => {
+          try {
+            // Вызываем API для удаления связи issue-project
+            await issueAPI.removeProjectLink(issueId, projectId);
+            message.success('Вопрос отвязан от проекта');
+
+            // Удаляем из локального state
+            setIssues((prevIssues) => prevIssues.filter((issue) => issue.id !== issueId));
+          } catch (error: any) {
+            message.error(error.response?.data?.error || 'Не удалось отвязать вопрос');
+          }
+        },
+      });
+    }
   };
 
   const handleEscalate = async (

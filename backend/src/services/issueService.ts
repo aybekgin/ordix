@@ -254,7 +254,7 @@ export class IssueService {
   async getIssueById(issueId: string, projectId?: string): Promise<IssueResponseDTO | null> {
     const issue = await this.issueRepository.findOne({
       where: { id: issueId },
-      relations: ['updates', 'updates.author', 'updates.responsibles', 'updates.responsibles.user'],
+      relations: ['updates', 'updates.author', 'updates.project', 'updates.responsibles', 'updates.responsibles.user'],
     });
 
     if (!issue) {
@@ -434,6 +434,26 @@ export class IssueService {
   }
 
   /**
+   * Логическое удаление вопроса (soft delete)
+   * Устанавливает deleted_at в текущее время
+   */
+  async softDeleteIssue(issueId: string): Promise<boolean> {
+    const issue = await this.issueRepository.findOne({
+      where: { id: issueId },
+    });
+
+    if (!issue) {
+      throw new Error('Issue not found');
+    }
+
+    // Устанавливаем deleted_at в текущее время
+    issue.deleted_at = new Date();
+    await this.issueRepository.save(issue);
+
+    return true;
+  }
+
+  /**
    * Получить вложенные задачи по ID родителя
    */
   async getChildrenIssues(parentId: string): Promise<IssueResponseDTO[]> {
@@ -535,6 +555,7 @@ export class IssueService {
       .leftJoinAndSelect('updates.responsibles', 'responsibles')
       .leftJoinAndSelect('responsibles.user', 'user')
       .where('ip.project_id = :project_id', { project_id: projectId })
+      .andWhere('issue.deleted_at IS NULL') // Фильтруем удалённые вопросы
       .orderBy('ip.rank', 'ASC')  // Используем rank вместо display_order
       .addOrderBy('updates.created_at', 'ASC')
       .getMany();

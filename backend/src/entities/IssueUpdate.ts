@@ -10,6 +10,7 @@ import {
 } from 'typeorm';
 import { Issue } from './Issue';
 import { User } from './User';
+import { Project } from './Project';
 import { IssueUpdateResponsible } from './IssueUpdateResponsible';
 
 export enum StatusType {
@@ -33,6 +34,9 @@ export class IssueUpdate {
   @Column({ type: 'uuid' })
   author_id!: string;
 
+  @Column({ type: 'uuid', nullable: true })
+  project_id!: string | null;
+
   @Column({ type: 'text' })
   comment!: string;
 
@@ -49,6 +53,10 @@ export class IssueUpdate {
   @ManyToOne(() => User, { eager: true })
   @JoinColumn({ name: 'author_id' })
   author!: User;
+
+  @ManyToOne(() => Project, { nullable: true })
+  @JoinColumn({ name: 'project_id' })
+  project?: Project | null;
 
   @OneToMany(
     () => IssueUpdateResponsible,

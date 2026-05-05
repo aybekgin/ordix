@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowUpOutlined, ArrowDownOutlined, BorderHorizontalOutlined, PlusOutlined, DisconnectOutlined } from '@ant-design/icons';
+import { ArrowUpOutlined, ArrowDownOutlined, BorderHorizontalOutlined, PlusOutlined, DisconnectOutlined, DeleteOutlined } from '@ant-design/icons';
 
 /**
  * Интерфейс для пропсов компонента QuestionActionsMenu
@@ -12,13 +12,14 @@ interface QuestionActionsMenuProps {
   onShare?: () => void;
   onAdopt?: () => void;
   onUnlink?: () => void;
+  onDelete?: () => void;
   isOriginIssue?: boolean; // true если задача создана в текущем проекте (ORIGIN)
 }
 
 /**
  * Тип действия над вопросом
  */
-type ActionType = 'escalate' | 'delegate' | 'share' | 'adopt' | 'unlink';
+type ActionType = 'escalate' | 'delegate' | 'share' | 'adopt' | 'unlink' | 'delete';
 
 /**
  * Информация о действии
@@ -63,6 +64,13 @@ const ORIGIN_ACTIONS: ActionInfo[] = [
     color: '#722ed1',
     bgColor: '#f9f0ff',
   },
+  {
+    key: 'delete',
+    label: 'Удалить',
+    icon: DeleteOutlined,
+    color: '#ff4d4f',
+    bgColor: '#fff1f0',
+  },
 ];
 
 /**
@@ -96,6 +104,7 @@ export const QuestionActionsMenu: React.FC<QuestionActionsMenuProps> = ({
   onShare,
   onAdopt,
   onUnlink,
+  onDelete,
   isOriginIssue = true, // По умолчанию считаем ORIGIN
 }) => {
   // Не рендерим меню если оно закрыто
@@ -122,6 +131,9 @@ export const QuestionActionsMenu: React.FC<QuestionActionsMenuProps> = ({
         break;
       case 'unlink':
         onUnlink?.();
+        break;
+      case 'delete':
+        onDelete?.();
         break;
     }
     onClose();

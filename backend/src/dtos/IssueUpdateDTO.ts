@@ -11,6 +11,7 @@ export enum StatusTypeDTO {
 export class CreateIssueUpdateDTO {
   issue_id!: string;
   author_id!: string;
+  project_id?: string | null; // ID проекта, в котором создан апдейт
   comment!: string;
   status_type?: StatusTypeDTO; // опциональный статус - оставляется без изменения если не предоставлен
   date?: string; // опциональная дата в формате ДД.ММ.ГГГГ
@@ -30,6 +31,8 @@ export class IssueUpdateResponseDTO {
   id!: string;
   issue_id!: string;
   author_id!: string;
+  project_id?: string | null; // ID проекта, в котором создан апдейт
+  projectInfo?: { code: string; name: string } | null; // Информация о проекте
   comment!: string;
   status_type!: StatusTypeDTO;
   due_date?: string | null; // срок в формате YYYY-MM-DD
@@ -41,6 +44,18 @@ export class IssueUpdateResponseDTO {
     this.id = data.id;
     this.issue_id = data.issue_id;
     this.author_id = data.author_id;
+    this.project_id = data.project_id || null;
+
+    // Добавляем информацию о проекте если есть
+    if (data.project) {
+      this.projectInfo = {
+        code: data.project.code,
+        name: data.project.name,
+      };
+    } else {
+      this.projectInfo = null;
+    }
+
     this.comment = data.comment;
     this.status_type = data.status_type;
     this.due_date = data.due_date || null;

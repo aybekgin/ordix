@@ -21,7 +21,7 @@ router.use(authMiddleware);
  */
 router.post('/', canAddCommentToIssue, async (req: Request, res: Response) => {
   try {
-    const { issue_id, comment, status_type, date, responsible_id, due_date } = req.body;
+    const { issue_id, comment, status_type, date, responsible_id, due_date, project_id } = req.body;
 
     // Use authenticated user as author
     const author_id = req.userId;
@@ -34,6 +34,7 @@ router.post('/', canAddCommentToIssue, async (req: Request, res: Response) => {
     console.log('[IssueUpdate POST] Received payload:', {
       issue_id,
       author_id,
+      project_id,
       comment,
       status_type,
       date,
@@ -60,6 +61,7 @@ router.post('/', canAddCommentToIssue, async (req: Request, res: Response) => {
     const dto: CreateIssueUpdateDTO = {
       issue_id,
       author_id,
+      project_id, // ID проекта, в котором создан апдейт
       comment,
       status_type,
       date, // опциональная дата (ДД.ММ.ГГГГ формат)
