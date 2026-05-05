@@ -1170,7 +1170,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
         />
 
         {/* Меню действий с вопросом */}
-        {questionActionsMenuIssueId === issue.id && (() => {
+        {questionActionsMenuIssueId === issue.id && !issue.isTemporary && (() => {
           // Проверяем, является ли задача ORIGIN в текущем проекте
           const currentLink = issue.projectLinks?.find(link => link.project_id === projectId);
           const isOriginIssue = currentLink?.link_type === 'ORIGIN';
