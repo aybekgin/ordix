@@ -2,21 +2,21 @@
 
 **Type**: Architecture
 **Created**: 2026-04-29
-**Last Updated**: 2026-04-29
-**Sources**: [README.md, CLAUDE.md]
+**Last Updated**: 2026-05-08
+**Sources**: [README.md, CLAUDE.md, backend/src/index.ts, backend/src/ormconfig.ts, frontend/src/App.tsx]
 **Related**: [[Architecture/Backend-Structure]], [[Architecture/Frontend-Architecture]], [[Concepts/Tech-Stack]]
 
 ---
 
 ## Summary
 
-Ordix is a full-stack project management application built with Node.js/Express backend, React frontend, and PostgreSQL database. It implements issue tracking with hierarchical structure, role-based access control via Keycloak SSO, and modern state management patterns.
+Ordix is a full-stack project and issue management application built with a Node.js/Express backend, React frontend, PostgreSQL database, and Keycloak SSO. It implements company/project membership, hierarchical project and issue structures, configurable project columns, issue status updates, and role-based access control.
 
 ## What is Ordix?
 
 Ordix is an enterprise-grade project and issue management system designed for teams. It allows users to:
-- Create and manage projects
-- Track issues/tasks with hierarchical relationships
+- Create and manage companies and projects
+- Track issues with hierarchical relationships
 - Organize work using customizable project columns (kanban-style)
 - Control access through role-based permissions
 - Track issue status updates with responsible parties
@@ -104,20 +104,25 @@ ordix/
 ### Decision 003: Rename Task → Issue
 - **Date**: 2026-04-29
 - **Rationale**: Better terminology alignment with project management standards
-- **Status**: In progress
+- **Status**: Implemented in the current codebase; some legacy `Task*` DTO/migration names remain for compatibility/history
 - See: Migration `1776360000000-RenameTaskStatusUpdatesToIssueUpdates.ts`
 
 ## Core Domain Model
 
 ### Main Entities
-- **[[Entities/User]]** - User accounts (managed by Keycloak)
-- **[[Entities/Project]]** - Projects containing issues
-- **[[Entities/Issue]]** - Tasks/issues within projects (formerly "Task")
+- **[[Entities/User]]** - Ordix users linked to Keycloak identities
+- **[[Entities/Company]]** - Companies that own root projects and company membership
+- **[[Entities/Project]]** - Hierarchical projects with unique project codes
+- **[[Entities/ProjectMember]]** - Project-level permissions
+- **[[Entities/Issue]]** - Hierarchical work items/issues
+- **[[Entities/IssueProject]]** - Project links for issues, including shared/delegated relationships
 - **[[Entities/ProjectColumn]]** - Column definitions for kanban boards
 - **[[Entities/IssueUpdate]]** - Status tracking for issues (formerly "TaskStatusUpdate")
 
 ### Relationships
-- Projects → Issues (one-to-many)
+- Companies → Projects (one-to-many)
+- Projects → Projects (hierarchical parent-child)
+- Projects → IssueProject → Issues (many-to-many-style project scoping/linking)
 - Issues → Issues (hierarchical parent-child)
 - Issues → IssueUpdates (one-to-many)
 - IssueUpdates → Responsible Users (many-to-many)
@@ -129,41 +134,50 @@ See: [[Architecture/Database-Schema]] for full ER diagram
 RESTful API on `http://localhost:3001/api`:
 
 - `/health` - Health check
-- `/auth` - Authentication (Keycloak integration)
+- `/auth` - Authentication and current-user integration
+- `/admin` - Administrative operations
 - `/users` - User management
-- `/projects` - Project CRUD
+- `/companies` - Company management
+- `/projects` - Project CRUD and project hierarchy
 - `/projects/:id/columns` - Project columns (nested resource)
+- `/projects/:projectId/members` - Project membership
 - `/issues` - Issue management
-- `/issue-updates` - Issue status tracking (formerly `/task-status`)
+- `/updates` - Issue status/comment updates
 
 See: [[Architecture/API-Design]] for full endpoint documentation
 
 ## Development Workflow
 
-1. **Start services**: `npm run dev` from root
-2. **Database**: Auto-starts via docker-compose
-3. **Migrations**: Applied automatically on backend startup
+1. **Start infrastructure**: `npm run docker:up` from root starts PostgreSQL and Keycloak
+2. **Run migrations when needed**: `npm run migration:run --workspace=backend`
+3. **Start app services**: `npm run dev` from root starts backend and frontend
 4. **Hot reload**: Both frontend (Vite HMR) and backend (nodemon) watch for changes
+
+Current TypeORM configuration uses `synchronize: false` and `migrationsRun: false`, so migrations are explicit rather than automatic on backend startup.
 
 See: `wiki/raw/SETUP_GUIDE.md` for detailed setup
 
-## Current State (as of 2026-04-29)
+## Current State (as of 2026-05-08)
 
 ### Completed Features
 ✅ User authentication via Keycloak
 ✅ Role-based permissions (Admin, Manager, User)
+✅ Company management and company membership
 ✅ Project management
+✅ Project hierarchy
 ✅ Hierarchical issue structure
 ✅ Issue status updates
 ✅ Project columns (kanban)
 ✅ TypeORM migrations
 
 ### Recently Completed
-✅ Task → Issue terminology migration (April 2026, commit 1fa7d05)
+✅ Task → Issue terminology migration (April 2026)
 ✅ Keycloak SSO integration (April 2026)
 
-### Known Issues
-- Status update creation has debugging logs (see DEBUG_STATUS_UPDATE_ISSUE.md in project root)
+### Known Issues / Cleanup Notes
+- `issueUpdates` route still contains debug `console.log` calls around create/update flows.
+- Some legacy files and API helper names still use `task` terminology even though the active domain is `issue`.
+- Root README was refreshed on 2026-05-08; older generated docs may still contain references to the initial users-only scaffold.
 
 ## Cross-References
 
@@ -179,4 +193,5 @@ See: `wiki/raw/SETUP_GUIDE.md` for detailed setup
 
 ## Changelog
 
+- **2026-05-08**: Refreshed overview to match current code: Keycloak-protected API, companies/projects/issues domain, `/api/updates`, and explicit TypeORM migrations.
 - **2026-04-29**: Initial wiki page created from README.md and CLAUDE.md

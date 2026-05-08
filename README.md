@@ -1,205 +1,203 @@
-# Ordix - Full Stack Application
+# Ordix
 
-A modern full-stack application built with:
-- **Backend**: Node.js + Express + TypeScript
-- **Frontend**: React + Vite + TypeScript
-- **State Management**: Zustand + React Query
-- **Database**: PostgreSQL
+Ordix is a full-stack project and issue management application for teams. It combines company/project membership, hierarchical projects, hierarchical issues, project columns, issue updates, and role-based access through Keycloak SSO.
+
+## Tech Stack
+
+- **Backend**: Node.js, Express, TypeScript, TypeORM
+- **Frontend**: React 19, Vite, TypeScript, Ant Design
+- **State/data**: React Query, Zustand, Axios
+- **Auth**: Keycloak OAuth2/OIDC
+- **Database**: PostgreSQL 16
+- **Monorepo**: npm workspaces
+- **Local infra**: Docker Compose for PostgreSQL and Keycloak
 
 ## Project Structure
 
-```
+```text
 ordix/
-├── backend/           # Node.js/Express API server
+├── backend/                  # Express API server
 │   ├── src/
-│   │   ├── config/    # Database configuration
-│   │   ├── routes/    # API routes
-│   │   ├── services/  # Business logic
-│   │   ├── types/     # TypeScript types
-│   │   └── index.ts   # Application entry point
+│   │   ├── config/           # TypeORM/DataSource configuration
+│   │   ├── dtos/             # Request/response DTOs
+│   │   ├── entities/         # TypeORM entities
+│   │   ├── middleware/       # Auth, permissions, error handling
+│   │   ├── migrations/       # TypeORM migrations
+│   │   ├── routes/           # REST API routes
+│   │   ├── services/         # Business logic
+│   │   └── index.ts          # Backend entrypoint
 │   └── package.json
-├── frontend/          # React Vite application
+├── frontend/                 # React/Vite application
 │   ├── src/
-│   │   ├── components/# React components
-│   │   ├── hooks/     # Custom hooks
-│   │   ├── stores/    # Zustand stores
-│   │   ├── services/  # API services
-│   │   ├── types/     # TypeScript types
-│   │   └── App.tsx    # Main app component
+│   │   ├── auth/             # Keycloak bootstrap and API auth helpers
+│   │   ├── components/       # Reusable UI components
+│   │   ├── hooks/            # React hooks
+│   │   ├── pages/            # Route pages
+│   │   ├── services/         # Axios API client
+│   │   ├── stores/           # Zustand stores
+│   │   ├── types/            # Shared frontend types
+│   │   └── App.tsx           # App routes
 │   └── package.json
-├── docker-compose.yml # PostgreSQL database setup
-└── package.json       # Root workspace configuration
+├── docker/                   # Keycloak realm and database init files
+├── wiki/                     # Project knowledge base
+├── docker-compose.yml        # PostgreSQL + Keycloak
+└── package.json              # Root workspace scripts
 ```
 
-## Getting Started
+## Core Domain
 
-### Prerequisites
+- **Companies**: organizations that own root projects and company membership.
+- **Users**: application users linked to Keycloak identities.
+- **Projects**: hierarchical project tree with unique project codes.
+- **Project members**: project-level permissions.
+- **Project columns**: configurable columns for project issue views.
+- **Issues**: hierarchical work items with due dates, assignees, responsibles, ordering, and soft deletion.
+- **Issue updates**: dated comments/status updates with responsible users.
+- **Issue-project links**: issues can be linked into project scope through `IssueProject`.
+
+## Prerequisites
+
 - Node.js 18+
+- npm
 - Docker and Docker Compose
-- npm or yarn
 
-### Installation
+## Environment Setup
 
-1. Clone the repository
-2. Copy environment files:
+Copy the example env files:
+
 ```bash
 cp .env.example .env
 cp backend/.env.example backend/.env
 cp frontend/.env.example frontend/.env
 ```
 
-3. Install dependencies (from root):
+The default local services are:
+
+- Backend API: `http://localhost:3001`
+- Frontend: `http://localhost:5173`
+- PostgreSQL: `localhost:5432`
+- Keycloak: `http://localhost:8080`
+
+## Install
+
+From the repository root:
+
 ```bash
 npm install
 ```
 
-### Running Locally
+## Running Locally
 
-#### Option 1: Start all services
-```bash
-# Start PostgreSQL
-npm run docker:up
+Start PostgreSQL and Keycloak:
 
-# In another terminal, start backend and frontend
-npm run dev
-```
-
-#### Option 2: Start services separately
-
-**Backend:**
-```bash
-cd backend
-npm run dev
-```
-
-**Frontend:**
-```bash
-cd frontend
-npm run dev
-```
-
-### Database
-
-Start PostgreSQL container:
 ```bash
 npm run docker:up
 ```
 
-View database logs:
+Run database migrations when needed:
+
 ```bash
-npm run docker:logs
+npm run migration:run --workspace=backend
 ```
 
-Stop database:
+Start backend and frontend:
+
 ```bash
-npm run docker:down
+npm run dev
 ```
 
-Database will be automatically initialized with the `users` table on first backend run.
+You can also run services separately:
+
+```bash
+npm run dev --workspace=backend
+npm run dev --workspace=frontend
+```
 
 ## Development Commands
 
-### Root Commands
-- `npm run dev` - Start backend and frontend simultaneously
-- `npm run build` - Build both backend and frontend for production
-- `npm run lint` - Run linters on both projects
-- `npm run format` - Format code in both projects
-- `npm run docker:up` - Start PostgreSQL database
-- `npm run docker:down` - Stop PostgreSQL database
-- `npm run docker:logs` - View PostgreSQL logs
+Root workspace commands:
 
-### Backend Commands
 ```bash
-cd backend
-npm run dev        # Start development server
-npm run build      # Build for production
-npm run start      # Run production build
-npm run lint       # Lint code
-npm run format     # Format code
+npm run dev          # Start backend and frontend
+npm run build        # Build backend and frontend
+npm run lint         # Lint backend and frontend
+npm run format       # Format backend and frontend source
+npm run docker:up    # Start PostgreSQL and Keycloak
+npm run docker:down  # Stop Docker services
+npm run docker:logs  # Follow PostgreSQL logs
 ```
 
-### Frontend Commands
+Backend commands:
+
 ```bash
-cd frontend
-npm run dev        # Start development server
-npm run build      # Build for production
-npm run preview    # Preview production build
-npm run lint       # Lint code
-npm run typecheck  # TypeScript type checking
+npm run dev --workspace=backend
+npm run build --workspace=backend
+npm run start --workspace=backend
+npm run lint --workspace=backend
+npm run format --workspace=backend
+npm run migration:run --workspace=backend
+npm run migration:revert --workspace=backend
 ```
 
-## API Endpoints
+Frontend commands:
 
-### Health Check
-- `GET /api/health` - Server health status
-
-### Users
-- `GET /api/users` - Get all users
-- `GET /api/users/:id` - Get user by ID
-- `POST /api/users` - Create new user
-- `PUT /api/users/:id` - Update user
-- `DELETE /api/users/:id` - Delete user
-
-## Environment Variables
-
-### Backend (.env)
-```
-DB_HOST=localhost
-DB_PORT=5432
-DB_USER=ordix_user
-DB_PASSWORD=ordix_password
-DB_NAME=ordix_db
-SERVER_PORT=3001
-NODE_ENV=development
-```
-
-### Frontend (.env)
-```
-VITE_API_URL=http://localhost:3001/api
-```
-
-## Architecture
-
-### Frontend State Management
-- **Zustand**: Global UI state (user list, cache)
-- **React Query**: Server state management and caching
-- **Axios**: API requests with interceptors
-
-### Backend Structure
-- **Express**: HTTP server
-- **pg**: PostgreSQL client
-- **Services**: Business logic layer
-- **Routes**: API endpoints
-- **Middleware**: Error handling, CORS
-
-## Database Schema
-
-### users table
-```sql
-CREATE TABLE users (
-  id SERIAL PRIMARY KEY,
-  name VARCHAR(255) NOT NULL,
-  email VARCHAR(255) NOT NULL UNIQUE,
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-)
-```
-
-## Production Build
-
-Backend:
 ```bash
-cd backend
-npm run build
-npm run start
+npm run dev --workspace=frontend
+npm run build --workspace=frontend
+npm run preview --workspace=frontend
+npm run lint --workspace=frontend
+npm run typecheck --workspace=frontend
 ```
 
-Frontend:
+## API Overview
+
+The API is served under `http://localhost:3001/api`.
+
+Public routes:
+
+- `GET /api/health`
+- `/api/auth`
+
+Protected routes require a valid Keycloak token and a matching Ordix user:
+
+- `/api/admin`
+- `/api/users`
+- `/api/companies`
+- `/api/projects`
+- `/api/projects/:projectId/members`
+- `/api/issues`
+- `/api/updates`
+
+## Authentication
+
+The frontend initializes Keycloak before rendering the React app. API calls attach the current Keycloak access token through the Axios interceptor in `frontend/src/services/api.ts`.
+
+The backend validates Keycloak JWTs in `keycloakAuthMiddleware` and requires the authenticated principal to be mapped to an Ordix user before allowing protected API access.
+
+## Database and Migrations
+
+The backend uses TypeORM with `synchronize: false`. Schema changes are managed through migrations in `backend/src/migrations`.
+
+Migrations are not run automatically on backend startup in the current configuration. Run them explicitly:
+
 ```bash
-cd frontend
-npm run build
-# Serve the dist/ folder
+npm run migration:run --workspace=backend
 ```
+
+To revert the latest migration:
+
+```bash
+npm run migration:revert --workspace=backend
+```
+
+## Documentation
+
+The most detailed project notes live in `wiki/`, especially:
+
+- `wiki/pages/Architecture/Project-Overview.md`
+- `wiki/pages/Architecture/Domain-Model.md`
+- `wiki/pages/Concepts/Authentication.md`
+- `wiki/pages/Concepts/Permissions.md`
 
 ## License
 
