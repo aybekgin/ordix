@@ -19,7 +19,7 @@ const queryClient = new QueryClient({
 import ProfilePage from './pages/ProfilePage';
 import UserProfilePage from './pages/UserProfilePage';
 import ProjectsPage from './pages/ProjectsPage';
-import ProjectDetailsPage from './pages/ProjectDetailsPageRefactored';
+import ProjectDetailsPage from './pages/ProjectDetailsPage';
 import ProjectMembersPage from './pages/ProjectMembersPage';
 import CompaniesPage from './pages/CompaniesPage';
 import CompanyDetailsPage from './pages/CompanyDetailsPage';
