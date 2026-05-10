@@ -697,6 +697,15 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
     }
   };
 
+  // Handler для обновления issue (например, is_in_sprint)
+  const handleIssueUpdate = (issueId: string, updates: Partial<Issue>) => {
+    setIssues((prevIssues) =>
+      prevIssues.map((issue) =>
+        issue.id === issueId ? { ...issue, ...updates } : issue
+      )
+    );
+  };
+
   const handleEscalate = async (
     issueId: string,
     parentProjectData?: { name: string; code?: string; description?: string }
@@ -2224,6 +2233,7 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
                   setShareModalOpen(true);
                 }}
                 onRemoveIssue={handleRemoveIssue}
+                onIssueUpdate={handleIssueUpdate}
                 onMouseEnter={() => setHoverTableHeaderCompat(true)}
                 onMouseLeave={() => setHoverTableHeaderCompat(false)}
                 onDragListenersChange={(listeners, attributes) => setDragListener(issue.id, listeners, attributes)}

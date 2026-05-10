@@ -66,4 +66,7 @@ export class Issue {
 
   @Column({ type: 'timestamp', nullable: true })
   deleted_at!: Date | null;
+
+  @Column({ type: 'boolean', default: false })
+  is_in_sprint!: boolean;
 }

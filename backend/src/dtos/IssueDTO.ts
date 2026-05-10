@@ -15,6 +15,7 @@ export class UpdateIssueDTO {
   parent_id?: string | null; // null удалит связь с родителем
   author_id?: string; // для создания обновления при изменении due_date
   create_status_update?: boolean; // флаг для создания IssueUpdate с due_date
+  is_in_sprint?: boolean;
 }
 
 export class IssueResponseDTO {
@@ -24,6 +25,7 @@ export class IssueResponseDTO {
   assignee_id?: string;
   parent_id?: string | null;
   number?: number | null;
+  is_in_sprint?: boolean;
   created_at!: Date;
   updated_at!: Date;
   responsibles?: Array<{
@@ -63,6 +65,7 @@ export class IssueResponseDTO {
     this.assignee_id = data.assignee_id;
     this.parent_id = data.parent_id;
     this.number = data.number;
+    this.is_in_sprint = data.is_in_sprint;
     this.created_at = data.created_at;
     this.updated_at = data.updated_at;
 

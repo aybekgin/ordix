@@ -1,7 +1,9 @@
 import { useParams, useNavigate } from 'react-router-dom';
-import { Spin, App as AntApp } from 'antd';
+import { Spin, App as AntApp, Button } from 'antd';
+import { useEffect } from 'react';
 import { useProjectData } from '../hooks/useProjectData';
 import { IssueTableContainer } from '../components';
+import { useLayoutActions } from '../components/Layout';
 
 /**
  * ProjectDetailsPage - Главная страница проекта с таблицей задач
@@ -15,8 +17,9 @@ import { IssueTableContainer } from '../components';
  */
 export default function ProjectDetailsPage() {
   const navigate = useNavigate();
-  const { projectId } = useParams<{ projectId: string }>();
+  const { projectCode: projectCodeParam } = useParams<{ projectCode: string }>();
   const { message } = AntApp.useApp();
+  const { setHeaderActions } = useLayoutActions();
 
   // Load project data using custom hook
   const {
@@ -33,7 +36,30 @@ export default function ProjectDetailsPage() {
     loading,
     setIssues,
     setHiddenColumns,
-  } = useProjectData(projectId);
+  } = useProjectData(projectCodeParam);
+
+  // Set header actions when component mounts
+  useEffect(() => {
+    setHeaderActions(
+      <Button
+        type="primary"
+        size="middle"
+        style={{
+          backgroundColor: '#52c41a',
+          borderColor: '#52c41a',
+        }}
+        onClick={() => {
+          // TODO: Implement sprint packaging logic
+          message.info('Упаковка спринта - в разработке');
+        }}
+      >
+        Упаковать спринт
+      </Button>
+    );
+
+    // Cleanup on unmount
+    return () => setHeaderActions(null);
+  }, [setHeaderActions, message]);
 
   if (loading) {
     return (

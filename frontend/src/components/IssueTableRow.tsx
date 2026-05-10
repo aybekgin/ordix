@@ -97,6 +97,7 @@ interface IssueTableRowProps {
   onMouseLeave: () => void;
   onDragListenersChange: (listeners: any, attributes: any) => void;
   getColumnWidth: (date: string | null) => number | undefined;
+  onIssueUpdate?: (issueId: string, updates: Partial<Issue>) => void; // Handler для обновления issue
 
   // Hierarchy props
   hasChildIssues: boolean;
@@ -187,6 +188,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
   onMouseLeave,
   onDragListenersChange,
   getColumnWidth,
+  onIssueUpdate,
   hasChildIssues,
   isParent,
   isCollapsed,
@@ -207,6 +209,31 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
   const [isDetailsModalOpen, setIsDetailsModalOpen] = useState(false);
   const [fullIssueData, setFullIssueData] = useState<Issue | null>(null);
   const [loadingFullIssue, setLoadingFullIssue] = useState(false);
+
+  // Sprint toggle handler
+  const handleSprintToggle = async () => {
+    const newValue = !issue.is_in_sprint;
+
+    // Optimistic UI update
+    if (onIssueUpdate) {
+      onIssueUpdate(issue.id, { is_in_sprint: newValue });
+    }
+
+    try {
+      const response = await issueAPI.toggleSprint(issue.id, newValue);
+
+      // Update with backend response
+      if (onIssueUpdate && response.data?.issue) {
+        onIssueUpdate(issue.id, { is_in_sprint: response.data.issue.is_in_sprint });
+      }
+    } catch (error: any) {
+      // Rollback on error
+      if (onIssueUpdate) {
+        onIssueUpdate(issue.id, { is_in_sprint: issue.is_in_sprint });
+      }
+      message.error(error?.response?.data?.message || 'Не удалось изменить статус спринта');
+    }
+  };
 
   /**
    * Проверяет, может ли пользователь редактировать конкретный комментарий
@@ -935,6 +962,32 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
               }
               return null;
             })()}
+
+            {/* Sprint badge */}
+            {!hiddenColumns.has('sprint') && (
+              <div
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleSprintToggle();
+                }}
+                style={{
+                  padding: '2px 8px',
+                  borderRadius: '10px',
+                  backgroundColor: issue.is_in_sprint ? '#f6ffed' : '#f5f5f5',
+                  border: `1px solid ${issue.is_in_sprint ? '#b7eb8f' : '#d9d9d9'}`,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                  transition: 'all 0.2s ease',
+                }}
+                title={issue.is_in_sprint ? "Убрать из спринта" : "Добавить в спринт"}
+              >
+                <span style={{ fontSize: '11px', fontWeight: 500, color: issue.is_in_sprint ? '#52c41a' : '#999', whiteSpace: 'nowrap' }}>
+                  Спринт
+                </span>
+              </div>
+            )}
 
             {/* Бадж срока или иконка календаря */}
             {issue.due_date ? (

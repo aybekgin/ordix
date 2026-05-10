@@ -375,6 +375,10 @@ export class IssueService {
       issue.parent_id = dto.parent_id || null;
     }
 
+    if (dto.is_in_sprint !== undefined) {
+      issue.is_in_sprint = dto.is_in_sprint;
+    }
+
     const updatedIssue = await this.issueRepository.save(issue);
 
     // Если срок был изменен и указан author_id, создаем комментарий на сегодня
@@ -652,6 +656,7 @@ export class IssueService {
           question: issue.name,
           parent_id: issue.parent_id,
           due_date: issue.due_date,
+          is_in_sprint: issue.is_in_sprint,
           responsibles: issueResponsibles,
           projectLinks: projectLinksByIssueId.get(issue.id) || [],
           updates: [],
@@ -712,6 +717,7 @@ export class IssueService {
         question: issue.name,
         parent_id: issue.parent_id,
         due_date: issue.due_date,
+        is_in_sprint: issue.is_in_sprint,
         responsibles: issueResponsibles,
         projectLinks: projectLinksByIssueId.get(issue.id) || [],
         updates,

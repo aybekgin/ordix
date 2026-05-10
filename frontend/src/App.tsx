@@ -1,13 +1,25 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { ConfigProvider, App as AntApp, Spin } from 'antd';
 import { useEffect, useState } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import keycloak from './auth/keycloak';
+
+// Create QueryClient instance
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      refetchOnWindowFocus: false,
+      retry: 1,
+      staleTime: 5 * 60 * 1000, // 5 minutes
+    },
+  },
+});
 
 // Pages
 import ProfilePage from './pages/ProfilePage';
 import UserProfilePage from './pages/UserProfilePage';
 import ProjectsPage from './pages/ProjectsPage';
-import ProjectDetailsPage from './pages/ProjectDetailsPage';
+import ProjectDetailsPage from './pages/ProjectDetailsPageRefactored';
 import ProjectMembersPage from './pages/ProjectMembersPage';
 import CompaniesPage from './pages/CompaniesPage';
 import CompanyDetailsPage from './pages/CompanyDetailsPage';
@@ -71,16 +83,17 @@ function LoadingPage() {
 function App() {
   return (
     <ErrorBoundary>
-      <ConfigProvider
-        theme={{
-          token: {
-            colorPrimary: '#667eea',
-          },
-        }}
-      >
-        <AntApp>
-          <BrowserRouter>
-            <Routes>
+      <QueryClientProvider client={queryClient}>
+        <ConfigProvider
+          theme={{
+            token: {
+              colorPrimary: '#667eea',
+            },
+          }}
+        >
+          <AntApp>
+            <BrowserRouter>
+              <Routes>
               {/* Public Routes */}
               <Route path="/access-denied" element={<AccessDeniedPage />} />
 
@@ -107,10 +120,11 @@ function App() {
 
               {/* Catch-all route - redirect any unknown route to root */}
               <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-          </BrowserRouter>
-        </AntApp>
-      </ConfigProvider>
+              </Routes>
+            </BrowserRouter>
+          </AntApp>
+        </ConfigProvider>
+      </QueryClientProvider>
     </ErrorBoundary>
   );
 }

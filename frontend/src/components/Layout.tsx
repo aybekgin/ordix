@@ -1,12 +1,18 @@
-import { Outlet, Link, useNavigate } from 'react-router-dom';
+import { Outlet, Link, useNavigate, useOutletContext } from 'react-router-dom';
 import { Layout as AntLayout, Menu, Avatar, Dropdown, Space } from 'antd';
 import { LogoutOutlined, UserOutlined } from '@ant-design/icons';
+import { ReactNode, useState } from 'react';
 import keycloak from '../auth/keycloak';
 
 const { Header, Content } = AntLayout;
 
+interface LayoutContextType {
+  setHeaderActions: (actions: ReactNode) => void;
+}
+
 export default function Layout() {
   const navigate = useNavigate();
+  const [headerActions, setHeaderActions] = useState<ReactNode>(null);
 
   // Get user info from Keycloak token
   const username = keycloak.tokenParsed?.preferred_username || 'User';
@@ -73,6 +79,7 @@ export default function Layout() {
           />
 
           <Space size="middle">
+            {headerActions}
             <Dropdown menu={userMenu} trigger={['click']}>
               <div style={{ cursor: 'pointer' }}>
                 <Avatar icon={<UserOutlined />} />
@@ -84,8 +91,13 @@ export default function Layout() {
       </Header>
 
       <Content style={{ padding: '0', width: '100%', display: 'flex', flexDirection: 'column', flex: 1 }}>
-        <Outlet />
+        <Outlet context={{ setHeaderActions } satisfies LayoutContextType} />
       </Content>
     </AntLayout>
   );
+}
+
+// Hook for child components to set header actions
+export function useLayoutActions() {
+  return useOutletContext<LayoutContextType>();
 }

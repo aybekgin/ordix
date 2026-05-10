@@ -56,6 +56,7 @@ const transformIssuesData = (data: any[]): Issue[] => {
     question: issue.question,
     due_date: issue.due_date,
     parent_id: issue.parent_id,
+    is_in_sprint: issue.is_in_sprint,
     responsibles: issue.responsibles || [],
     projectLinks: issue.projectLinks || [],
     updates: issue.updates.map((update: any) => {

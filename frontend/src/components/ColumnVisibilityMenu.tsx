@@ -28,8 +28,8 @@ export default function ColumnVisibilityMenu({
   const [loading, setLoading] = useState(false);
 
   const handleToggle = async (columnId: string, newVisibility: boolean) => {
-    // Виртуальные колонки ("last", "code", "today") не требуют API запроса
-    if (columnId === 'last' || columnId === 'code' || columnId === 'today') {
+    // Виртуальные колонки ("last", "code", "today", "sprint") не требуют API запроса
+    if (columnId === 'last' || columnId === 'code' || columnId === 'today' || columnId === 'sprint') {
       onToggleVisibility(columnId, newVisibility);
       return;
     }
@@ -82,6 +82,14 @@ export default function ColumnVisibilityMenu({
           disabled={loading}
         >
           Предыдущие комментарии
+        </Checkbox>
+        <Checkbox
+          key="sprint"
+          checked={!hiddenColumns.has('sprint')}
+          onChange={(e) => handleToggle('sprint', e.target.checked)}
+          disabled={loading}
+        >
+          Отношение к спринту
         </Checkbox>
       </Space>
     </div>

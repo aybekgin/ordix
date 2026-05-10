@@ -143,6 +143,7 @@ export interface Issue {
   updates: DailyUpdate[];
   due_date?: string;
   parent_id?: string | null;
+  is_in_sprint?: boolean;
   responsibles?: { id: string; name: string; account: string }[];
   projectLinks?: IssueProject[];  // Связи с проектами
   isTemporary?: boolean;

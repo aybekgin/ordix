@@ -250,6 +250,9 @@ export const issueAPI = {
   // Remove issue-project link
   removeProjectLink: (issueId: string, projectId: string) =>
     api.delete(`/issues/${issueId}/projects/${projectId}`),
+  // Toggle sprint status
+  toggleSprint: (id: string, isInSprint: boolean) =>
+    api.put(`/issues/${id}`, { is_in_sprint: isInSprint }),
 };
 
 // Issue Update API
