@@ -151,6 +151,7 @@ export default function ProjectDetailsPage() {
           userPermission={userPermission}
           setHiddenColumns={setHiddenColumns}
           setIssues={setIssues}
+          onDateFilterSearch={refreshProject}
         />
       </div>
 

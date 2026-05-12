@@ -68,6 +68,7 @@ interface IssueTableContainerProps {
   setHiddenColumns: (columns: Set<string>) => void;
   setIssues: (issues: Issue[] | ((prev: Issue[]) => Issue[])) => void;
   readOnly?: boolean;
+  onDateFilterSearch?: (filters: { createdFrom?: string | null; createdTo?: string | null; dueFrom?: string | null; dueTo?: string | null }) => void;
 }
 
 export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
@@ -84,6 +85,7 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
   setHiddenColumns,
   setIssues,
   readOnly = false,
+  onDateFilterSearch,
 }) => {
   const { message } = AntApp.useApp();
   const navigate = useNavigate();
@@ -232,6 +234,14 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
   const [delegateModalOpen, setDelegateModalOpen] = useState(false);
   const [delegatingIssueId, setDelegatingIssueId] = useState<string | null>(null);
   const [childProjects, setChildProjects] = useState<Array<{ id: string; name: string; code: string }>>([]);
+
+  // Filter state
+  const [filterAssignedToMe, setFilterAssignedToMe] = useState(false);
+  const [filterInSprint, setFilterInSprint] = useState(false);
+  const [filterCreatedDateFrom, setFilterCreatedDateFrom] = useState<string | null>(null);
+  const [filterCreatedDateTo, setFilterCreatedDateTo] = useState<string | null>(null);
+  const [filterDueDateFrom, setFilterDueDateFrom] = useState<string | null>(null);
+  const [filterDueDateTo, setFilterDueDateTo] = useState<string | null>(null);
 
   // Настройка sensors для drag and drop (отключено в readOnly режиме)
   const sensors = useSensors(
@@ -1544,6 +1554,69 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
         strategy={verticalListSortingStrategy}
       >
         <div style={{ flex: 1, overflow: 'auto', padding: '16px', display: 'flex', flexDirection: 'column', backgroundColor: '#fff', width: '100%' }}>
+          {/* Фильтры (скрыты в readOnly режиме) */}
+          {!readOnly && (
+            <div style={{ marginBottom: '16px', display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
+              <Button
+                type={filterAssignedToMe ? 'primary' : 'default'}
+                onClick={() => setFilterAssignedToMe(!filterAssignedToMe)}
+              >
+                Назначено на меня
+              </Button>
+              <Button
+                type={filterInSprint ? 'primary' : 'default'}
+                onClick={() => setFilterInSprint(!filterInSprint)}
+              >
+                В спринте
+              </Button>
+              <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                <span style={{ fontSize: '14px', color: '#595959' }}>Создан:</span>
+                <DatePicker
+                  placeholder="От"
+                  value={filterCreatedDateFrom ? dayjs(filterCreatedDateFrom) : null}
+                  onChange={(date) => setFilterCreatedDateFrom(date ? date.format('YYYY-MM-DD') : null)}
+                  format="DD.MM.YYYY"
+                />
+                <DatePicker
+                  placeholder="До"
+                  value={filterCreatedDateTo ? dayjs(filterCreatedDateTo) : null}
+                  onChange={(date) => setFilterCreatedDateTo(date ? date.format('YYYY-MM-DD') : null)}
+                  format="DD.MM.YYYY"
+                />
+              </div>
+              <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                <span style={{ fontSize: '14px', color: '#595959' }}>Срок:</span>
+                <DatePicker
+                  placeholder="От"
+                  value={filterDueDateFrom ? dayjs(filterDueDateFrom) : null}
+                  onChange={(date) => setFilterDueDateFrom(date ? date.format('YYYY-MM-DD') : null)}
+                  format="DD.MM.YYYY"
+                />
+                <DatePicker
+                  placeholder="До"
+                  value={filterDueDateTo ? dayjs(filterDueDateTo) : null}
+                  onChange={(date) => setFilterDueDateTo(date ? date.format('YYYY-MM-DD') : null)}
+                  format="DD.MM.YYYY"
+                />
+              </div>
+              <Button
+                type="primary"
+                onClick={() => {
+                  if (onDateFilterSearch) {
+                    onDateFilterSearch({
+                      createdFrom: filterCreatedDateFrom,
+                      createdTo: filterCreatedDateTo,
+                      dueFrom: filterDueDateFrom,
+                      dueTo: filterDueDateTo,
+                    });
+                  }
+                }}
+              >
+                Поиск
+              </Button>
+            </div>
+          )}
+
           {/* Таблица с скругленными углами */}
           <div style={{ position: 'relative', width: '100%' }}>
             {/* Заголовки столбцов с относительным позиционированием для абсолютной кнопка */}
@@ -1831,14 +1904,41 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
 
               // Рекурсивная функция для проверки, виден ли issue (учитывает всех родителей)
               const isIssueVisible = (issue: Issue): boolean => {
-                if (!issue.parent_id) return true; // Корневые задачи всегда видны
+                // Check collapse state first
+                if (issue.parent_id) {
+                  const parent = issues.find(i => i.id === issue.parent_id);
+                  if (parent && collapsedParents.has(issue.parent_id)) return false;
+                  if (parent && !isIssueVisible(parent)) return false;
+                }
 
-                const parent = issues.find(i => i.id === issue.parent_id);
-                if (!parent) return true; // Если родитель не найден, показываем
+                // Apply filters
+                // Filter: Assigned to me (check issue responsibles + LATEST update responsible only)
+                if (filterAssignedToMe && currentUser) {
+                  const isIssueResponsible = issue.responsibles?.some(r => r.id === currentUser.id);
 
-                if (collapsedParents.has(issue.parent_id)) return false; // Родитель свернут
+                  // Check ONLY latest update (most recent by date)
+                  let hasLatestUpdateWithMe = false;
+                  if (issue.updates && issue.updates.length > 0) {
+                    const sortedUpdates = [...issue.updates].sort((a, b) => {
+                      const dateA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+                      const dateB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+                      return dateB - dateA; // Descending (newest first)
+                    });
+                    const latestUpdate = sortedUpdates[0];
+                    hasLatestUpdateWithMe = latestUpdate.responsibles?.some(r => r.id === currentUser.id) || false;
+                  }
 
-                return isIssueVisible(parent); // Проверяем видимость родителя
+                  if (!isIssueResponsible && !hasLatestUpdateWithMe) return false;
+                }
+
+                // Filter: In sprint (client-side)
+                if (filterInSprint) {
+                  if (!issue.isInSprint && !issue.is_in_sprint) return false;
+                }
+
+                // Date filters removed - handled by backend via onDateFilterSearch
+
+                return true;
               };
 
               // Фильтруем видимые задачи

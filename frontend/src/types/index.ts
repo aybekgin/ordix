@@ -184,6 +184,7 @@ export interface Issue {
   isTemporary?: boolean;
   isNew?: boolean;
   parentIssueId?: string | null;
+  created_at?: string; // ISO date string from backend
 }
 
 // Auth types for JWT

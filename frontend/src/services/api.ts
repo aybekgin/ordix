@@ -206,7 +206,15 @@ export const issueAPI = {
   getById: (id: string, projectId?: string) =>
     api.get(`/issues/${id}`, projectId ? { params: { projectId } } : {}),
   getByProject: (projectId: string) => api.get(`/issues/project/${projectId}`),
-  getByProjectWithUpdates: (projectId: string) => api.get(`/issues/project/${projectId}/with-updates`),
+  getByProjectWithUpdates: (projectId: string, filters?: { createdFrom?: string | null; createdTo?: string | null; dueFrom?: string | null; dueTo?: string | null }) => {
+    const params = new URLSearchParams();
+    if (filters?.createdFrom) params.append('createdFrom', filters.createdFrom);
+    if (filters?.createdTo) params.append('createdTo', filters.createdTo);
+    if (filters?.dueFrom) params.append('dueFrom', filters.dueFrom);
+    if (filters?.dueTo) params.append('dueTo', filters.dueTo);
+    const queryString = params.toString();
+    return api.get(`/issues/project/${projectId}/with-updates${queryString ? `?${queryString}` : ''}`);
+  },
   getByAssignee: (assigneeId: string) => api.get(`/issues/assignee/${assigneeId}`),
   getRootByProject: (projectId: string) => api.get(`/issues/project/${projectId}/root`),
   getChildren: (parentId: string) => api.get(`/issues/${parentId}/children`),

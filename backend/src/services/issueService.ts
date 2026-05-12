@@ -570,8 +570,11 @@ export class IssueService {
   /**
    * Получить issues проекта с их дневными обновлениями
    */
-  async getIssuesByProjectWithUpdates(projectId: string): Promise<any[]> {
-    const issueProjects = await this.issueProjectRepository
+  async getIssuesByProjectWithUpdates(
+    projectId: string,
+    filters?: { createdFrom?: string; createdTo?: string; dueFrom?: string; dueTo?: string }
+  ): Promise<any[]> {
+    const queryBuilder = this.issueProjectRepository
       .createQueryBuilder('ip')
       .leftJoinAndSelect('ip.issue', 'issue')
       .leftJoinAndSelect('issue.responsibles', 'issueResponsibles')
@@ -581,7 +584,23 @@ export class IssueService {
       .leftJoinAndSelect('responsibles.user', 'user')
       .where('ip.project_id = :project_id', { project_id: projectId })
       .andWhere('issue.deleted_at IS NULL') // Фильтруем удалённые вопросы
-      .andWhere('issue.completed_in_sprint = false') // Фильтруем завершённые в спринте
+      .andWhere('issue.completed_in_sprint = false'); // Фильтруем завершённые в спринте
+
+    // Apply date filters
+    if (filters?.createdFrom) {
+      queryBuilder.andWhere('issue.created_at >= :createdFrom', { createdFrom: filters.createdFrom });
+    }
+    if (filters?.createdTo) {
+      queryBuilder.andWhere('issue.created_at <= :createdTo', { createdTo: `${filters.createdTo} 23:59:59` });
+    }
+    if (filters?.dueFrom) {
+      queryBuilder.andWhere('issue.due_date >= :dueFrom', { dueFrom: filters.dueFrom });
+    }
+    if (filters?.dueTo) {
+      queryBuilder.andWhere('issue.due_date <= :dueTo', { dueTo: filters.dueTo });
+    }
+
+    const issueProjects = await queryBuilder
       .orderBy('ip.rank', 'ASC')  // Используем rank вместо display_order
       .addOrderBy('updates.created_at', 'ASC')
       .getMany();
@@ -595,6 +614,11 @@ export class IssueService {
     });
 
     const issues = issueProjects.map((ip) => ip.issue);
+
+    // Early return if no issues found (prevents empty IN clause error)
+    if (issues.length === 0) {
+      return [];
+    }
 
     // Загрузить ВСЕ projectLinks для каждой задачи (для отображения эскалаций)
     const issueIds = issues.map((issue) => issue.id);

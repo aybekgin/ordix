@@ -112,11 +112,21 @@ router.get('/:parentId/children', async (req: Request, res: Response) => {
 /**
  * GET /api/issues/project/:projectId/with-updates
  * Получить issues проекта с их дневными обновлениями
+ * Query params: createdFrom, createdTo, dueFrom, dueTo (YYYY-MM-DD format)
  */
 router.get('/project/:projectId/with-updates', async (req: Request, res: Response) => {
   try {
     const { projectId } = req.params as any;
-    const issues = await issueService.getIssuesByProjectWithUpdates(projectId);
+    const { createdFrom, createdTo, dueFrom, dueTo } = req.query;
+
+    const filters = {
+      createdFrom: createdFrom as string | undefined,
+      createdTo: createdTo as string | undefined,
+      dueFrom: dueFrom as string | undefined,
+      dueTo: dueTo as string | undefined,
+    };
+
+    const issues = await issueService.getIssuesByProjectWithUpdates(projectId, filters);
     res.json(issues);
   } catch (error: any) {
     res.status(500).json({ error: error.message || 'Failed to fetch issues' });

@@ -30,7 +30,7 @@ interface UseProjectDataReturn {
   setIssues: (issues: Issue[] | ((prev: Issue[]) => Issue[])) => void;
   setProjectColumns: (columns: ProjectColumn[]) => void;
   setHiddenColumns: (columns: Set<string>) => void;
-  refreshProject: () => Promise<void>;
+  refreshProject: (filters?: { createdFrom?: string | null; createdTo?: string | null; dueFrom?: string | null; dueTo?: string | null }) => Promise<void>;
 }
 
 const MOCK_DATA: Issue[] = [
@@ -218,13 +218,19 @@ export const useProjectData = (projectCodeParam: string | undefined): UseProject
     loadData();
   }, [projectCodeParam, user]);
 
-  const refreshProject = async () => {
-    if (!projectCodeParam) return;
+  const refreshProject = async (filters?: { createdFrom?: string | null; createdTo?: string | null; dueFrom?: string | null; dueTo?: string | null }) => {
+    if (!projectCodeParam || !projectId) return;
 
     try {
+      // Refresh project metadata
       const projectResponse = await projectAPI.getByCode(projectCodeParam);
       setProjectSprintName(projectResponse.data.sprint_name || null);
       setProjectSprintGoal(projectResponse.data.sprint_goal || null);
+
+      // Reload issues with filters
+      const issuesResponse = await issueAPI.getByProjectWithUpdates(projectId, filters);
+      const transformedIssues = transformIssuesData(issuesResponse.data);
+      setIssues(transformedIssues);
     } catch (error) {
       console.error('Failed to refresh project:', error);
     }
