@@ -111,6 +111,7 @@ interface IssueTableRowProps {
   canEditComment: boolean;
   userPermission: ProjectPermission | null;
   currentUserId: string | null;
+  readOnly?: boolean;
 }
 
 /**
@@ -198,6 +199,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
   canEditComment,
   userPermission,
   currentUserId,
+  readOnly = false,
 }) => {
   // Track blur timeout to prevent it from interfering with opening new cells
   const blurTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -964,7 +966,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
             })()}
 
             {/* Sprint badge */}
-            {!hiddenColumns.has('sprint') && (
+            {!hiddenColumns.has('sprint') && !readOnly && (
               <div
                 onClick={(e) => {
                   e.stopPropagation();
@@ -1355,9 +1357,14 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                   width: '100%',
                 }}>
                   {cellValue}
-                  {header.date !== 'today' && (
+                  {header.date !== 'today' && header.date !== 'snapshot' && (
                     <span style={{ color: '#999', fontSize: '12px', marginLeft: '4px' }}>
                       ({header.date === 'last' ? getDisplayDate(getPreviousComment(issue, todayStr)) : header.date})
+                    </span>
+                  )}
+                  {header.date === 'snapshot' && cellValue.trim() && (
+                    <span style={{ color: '#999', fontSize: '12px', marginLeft: '4px' }}>
+                      ({getDisplayDate(issue.updates[0] || null)})
                     </span>
                   )}
                   {header.date === 'today' && cellValue.trim() && (
@@ -1495,6 +1502,8 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                   // Get the actual update for this cell
                   const update = header.date === 'last'
                     ? getPreviousComment(issue, todayStr)
+                    : header.date === 'snapshot'
+                    ? issue.updates[0]
                     : getUpdateForColumn(issue, header.date, todayStr);
                   const updateId = update?.id;
 
@@ -1760,6 +1769,8 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                 const cellKey = `${issue.id}-${header.date}`;
                 const update = header.date === 'last'
                   ? getPreviousComment(issue, todayStr)
+                  : header.date === 'snapshot'
+                  ? issue.updates[0]
                   : getUpdateForColumn(issue, header.date, todayStr);
                 const updateId = update?.id;
 

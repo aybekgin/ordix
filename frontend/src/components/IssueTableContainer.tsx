@@ -233,10 +233,12 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
   const [delegatingIssueId, setDelegatingIssueId] = useState<string | null>(null);
   const [childProjects, setChildProjects] = useState<Array<{ id: string; name: string; code: string }>>([]);
 
-  // Настройка sensors для drag and drop
+  // Настройка sensors для drag and drop (отключено в readOnly режиме)
   const sensors = useSensors(
     useSensor(PointerSensor, {
-      distance: 8, // Минимум 8 пикселей перемещения для начала dragging
+      activationConstraint: {
+        distance: readOnly ? 999999 : 8, // Отключаем DnD в readOnly
+      },
     })
   );
 
@@ -262,6 +264,14 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
 
   // Генерируем заголовки столбцов на основе projectColumns и данных
   const generateColumnHeaders = (): ColumnHeader[] => {
+    // For sprint releases (readOnly mode), show snapshot column instead of last/today
+    if (readOnly) {
+      return [
+        { date: null, label: 'Вопрос' },
+        { date: 'snapshot', label: 'Статус на момент релиза' },
+      ];
+    }
+
     const headers: ColumnHeader[] = [
       { date: null, label: 'Вопрос' },
       { date: 'last', label: 'Предыдущие комментарии' },
@@ -1669,7 +1679,7 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
                 >
                   <span>Вопрос {projectName && `${projectName}`}</span>
                   <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                    {projectId && <ColumnVisibilityMenu projectId={projectId} columns={projectColumns} hiddenColumns={hiddenColumns} onToggleVisibility={handleToggleColumnVisibility} />}
+                    {projectId && !readOnly && <ColumnVisibilityMenu projectId={projectId} columns={projectColumns} hiddenColumns={hiddenColumns} onToggleVisibility={handleToggleColumnVisibility} />}
                   </div>
                 </div>
                   );
@@ -2253,6 +2263,7 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
                 canEditComment={canEditComment}
                 userPermission={userPermission}
                 currentUserId={currentUser?.id || null}
+                readOnly={readOnly}
               />
                 );
               });

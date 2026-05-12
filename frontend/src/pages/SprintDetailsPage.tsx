@@ -6,41 +6,47 @@ import { SprintRelease, SprintIssue, Issue } from '../types';
 import { IssueTableContainer } from '../components';
 
 /**
- * Transform SprintIssue data to Issue format with DailyUpdate[]
+ * Transform SprintIssue data to Issue format with snapshot update
+ * Show only the lastUpdate from sprint snapshot (release moment)
  */
 const transformSprintIssues = (sprintIssues: SprintIssue[]): Issue[] => {
-  const today = new Date();
-  const todayStr = `${String(today.getDate()).padStart(2, '0')}.${String(today.getMonth() + 1).padStart(2, '0')}.${today.getFullYear()}`;
-
   return sprintIssues.map((si) => {
     const issue = si.issue!;
+    const lastUpdate = si.lastUpdate;
+
+    // Build single update from snapshot (if exists)
+    const updates = lastUpdate
+      ? [
+          {
+            id: lastUpdate.id,
+            date: new Date(lastUpdate.created_at).toLocaleDateString('ru-RU'),
+            comment: lastUpdate.comment,
+            statusType: lastUpdate.status_type,
+            originalComment: lastUpdate.comment,
+            createdAt: lastUpdate.created_at,
+            responsibles:
+              lastUpdate.responsibles?.map((r) => ({
+                id: r.user.id,
+                name: r.user.name,
+                account: r.user.account,
+              })) || [],
+            due_date: lastUpdate.due_date || null,
+            author: lastUpdate.author,
+          },
+        ]
+      : [];
+
     return {
       id: issue.id,
       number: issue.number,
       question: issue.name || '',
       due_date: issue.due_date,
       parent_id: issue.parent_id,
-      is_in_sprint: issue.is_in_sprint,
-      isInSprint: issue.is_in_sprint,
+      is_in_sprint: false, // Don't show sprint badge in release view
+      isInSprint: false,
       responsibles: issue.responsibles || [],
       projectLinks: issue.projectLinks || [],
-      updates: (issue.updates || []).map((update: any) => {
-        // Extract date from created_at timestamp
-        const dateObj = new Date(update.created_at);
-        const displayDate = `${String(dateObj.getDate()).padStart(2, '0')}.${String(dateObj.getMonth() + 1).padStart(2, '0')}.${dateObj.getFullYear()}`;
-        const isTodayDate = displayDate === todayStr;
-
-        return {
-          id: update.id,
-          date: isTodayDate ? 'today' : displayDate,
-          comment: update.comment,
-          statusType: update.status_type,
-          originalComment: update.comment,
-          createdAt: update.created_at,
-          responsibles: update.responsibles || [],
-          due_date: update.due_date || null,
-        };
-      }),
+      updates,
     };
   });
 };

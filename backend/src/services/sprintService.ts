@@ -66,12 +66,13 @@ export class SprintService {
 
       const statusAtPack = latestUpdate?.status_type || StatusType.BACKLOG;
 
-      // Create sprint_issue record
+      // Create sprint_issue record with last_update_id snapshot
       const sprintIssue = this.sprintIssueRepository.create({
         sprint_release_id: savedSprint.id,
         issue_id: issue.id,
         status_at_pack: statusAtPack,
         company_id: project.company_id,
+        last_update_id: latestUpdate?.id || null,
       });
 
       await this.sprintIssueRepository.save(sprintIssue);
@@ -109,14 +110,15 @@ export class SprintService {
     const sprintIssues = await this.sprintIssueRepository
       .createQueryBuilder('si')
       .leftJoinAndSelect('si.issue', 'issue')
-      .leftJoinAndSelect('issue.updates', 'updates')
-      .leftJoinAndSelect('updates.author', 'author')
+      .leftJoinAndSelect('si.lastUpdate', 'lastUpdate')
+      .leftJoinAndSelect('lastUpdate.author', 'updateAuthor')
+      .leftJoinAndSelect('lastUpdate.responsibles', 'updateResponsibles')
+      .leftJoinAndSelect('updateResponsibles.user', 'updateResponsibleUser')
       .leftJoinAndSelect('issue.responsibles', 'responsibles')
       .leftJoinAndSelect('responsibles.user', 'user')
       .leftJoinAndSelect('issue.projectLinks', 'projectLinks')
       .leftJoinAndSelect('projectLinks.project', 'project')
       .where('si.sprint_release_id = :sprint_release_id', { sprint_release_id: sprintReleaseId })
-      .orderBy('updates.created_at', 'ASC')
       .getMany();
 
     return sprintIssues;

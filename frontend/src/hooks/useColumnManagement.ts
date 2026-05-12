@@ -53,13 +53,14 @@ export const useColumnManagement = (
 
   /**
    * Get column width based on column date
-   * Returns undefined for 'last' and 'today' to allow flex: 1 expansion
+   * Returns undefined for 'last', 'today', and 'snapshot' to allow flex: 1 expansion
    */
   const getColumnWidth = (date: string | null): number | undefined => {
     if (date === null) return COLUMN_WIDTHS['null'];
     if (date === 'deadline') return COLUMN_WIDTHS['deadline'];
     if (date === 'today') return undefined; // Allow flex expansion
     if (date === 'last') return undefined;  // Allow flex expansion
+    if (date === 'snapshot') return undefined; // Allow flex expansion (sprint release)
     // For specific dates, use fixed width
     return 150;
   };

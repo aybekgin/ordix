@@ -118,6 +118,12 @@ export const getCellText = (
     return previousComment?.comment || '';
   }
 
+  // For snapshot column (sprint release) - show first update
+  if (columnDate === 'snapshot') {
+    const firstUpdate = issue.updates[0];
+    return firstUpdate?.comment || '';
+  }
+
   // Для остальных колонок: сначала проверяем текущее содержимое textarea
   // (это важно для мгновенного отображения при редактировании)
   const cellKey = `${issue.id}-${columnDate}`;
@@ -142,6 +148,10 @@ export const getCellHighlight = (
 ): string | undefined => {
   if (columnDate === null) return undefined;
 
+  if (columnDate === 'snapshot') {
+    return issue.updates[0]?.highlight;
+  }
+
   const update = columnDate === 'last'
     ? getPreviousComment(issue, todayStr)
     : getUpdateForColumn(issue, columnDate, todayStr);
@@ -160,6 +170,10 @@ export const getCellStatusType = (
 ): StatusType | null | undefined => {
   if (columnDate === null) return undefined;
 
+  if (columnDate === 'snapshot') {
+    return issue.updates[0]?.statusType;
+  }
+
   const update = columnDate === 'last'
     ? getPreviousComment(issue, todayStr)
     : getUpdateForColumn(issue, columnDate, todayStr);
@@ -177,6 +191,10 @@ export const getCellResponsibles = (
   todayStr: string
 ): { id: string; name: string; account: string }[] => {
   if (columnDate === null) return [];
+
+  if (columnDate === 'snapshot') {
+    return issue.updates[0]?.responsibles || [];
+  }
 
   const update = columnDate === 'last'
     ? getPreviousComment(issue, todayStr)
