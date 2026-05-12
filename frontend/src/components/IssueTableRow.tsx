@@ -57,8 +57,8 @@ interface IssueTableRowProps {
   selectedIssueResponsibleIndex: number;
 
   // Refs
-  textareaRefs: React.MutableRefObject<Record<string, HTMLTextAreaElement | null>>;
-  dragListeners: Record<string, any>;
+  textareaRefs?: React.MutableRefObject<Record<string, HTMLTextAreaElement | null>>;
+  dragListeners?: Record<string, any>;
 
   // Handlers
   onCellChange: (issueId: string, date: string | null, value: string, updateId?: string) => void;
@@ -723,8 +723,8 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
               textAlign: 'center',
               cursor: canDrag ? 'grab' : 'default',
             }}
-            {...(canDrag ? (dragListeners[issue.id]?.listeners || {}) : {})}
-            {...(canDrag ? (dragListeners[issue.id]?.attributes || {}) : {})}
+            {...(canDrag && dragListeners ? (dragListeners[issue.id]?.listeners || {}) : {})}
+            {...(canDrag && dragListeners ? (dragListeners[issue.id]?.attributes || {}) : {})}
           >
           {/* Иконка типа связи + Номер задачи */}
           {(() => {

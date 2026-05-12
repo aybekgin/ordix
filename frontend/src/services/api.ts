@@ -315,6 +315,14 @@ export const projectMemberAPI = {
     api.delete(`/projects/${projectId}/members/${userId}`),
 };
 
+// Sprint Release API
+export const sprintAPI = {
+  getByProject: (projectId: string) => api.get(`/sprint-releases/project/${projectId}`),
+  getById: (id: string) => api.get(`/sprint-releases/${id}`),
+  getIssues: (id: string) => api.get(`/sprint-releases/${id}/issues`),
+  unpack: (id: string) => api.delete(`/sprint-releases/${id}`),
+};
+
 // Aliases for backward compatibility and convenience
 export const users = userAPI;
 export const projects = projectAPI;

@@ -100,6 +100,27 @@ export interface Project {
   updated_at: Date;
 }
 
+export interface SprintRelease {
+  id: string;
+  project_id: string;
+  company_id: string;
+  name: string | null;
+  goal: string | null;
+  release_date: Date;
+  project?: Project;
+}
+
+export interface SprintIssue {
+  id: string;
+  sprint_release_id: string;
+  issue_id: string;
+  status_at_pack: StatusType;
+  company_id: string;
+  created_at: Date;
+  issue?: Issue;
+  sprintRelease?: SprintRelease;
+}
+
 export interface ProjectColumn {
   id: string;
   project_id: string;

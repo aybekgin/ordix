@@ -99,6 +99,14 @@ export default function ProjectDetailsPage() {
           )}
         </div>
 
+        {/* Sprint releases button */}
+        <Button
+          size="middle"
+          onClick={() => navigate(`/projects/${loadedProjectId}/sprints`)}
+        >
+          Релизы
+        </Button>
+
         {/* Pack sprint button */}
         <Button
           type="primary"
@@ -116,7 +124,7 @@ export default function ProjectDetailsPage() {
 
     // Cleanup on unmount
     return () => setHeaderActions(null);
-  }, [setHeaderActions, projectSprintName, userPermission, sprintLabelHovered, handlePackSprint]);
+  }, [setHeaderActions, projectSprintName, userPermission, sprintLabelHovered, handlePackSprint, loadedProjectId, navigate]);
 
   if (loading) {
     return (

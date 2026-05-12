@@ -67,6 +67,7 @@ interface IssueTableContainerProps {
   userPermission: ProjectPermission | null;
   setHiddenColumns: (columns: Set<string>) => void;
   setIssues: (issues: Issue[] | ((prev: Issue[]) => Issue[])) => void;
+  readOnly?: boolean;
 }
 
 export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
@@ -82,6 +83,7 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
   userPermission,
   setHiddenColumns,
   setIssues,
+  readOnly = false,
 }) => {
   const { message } = AntApp.useApp();
   const navigate = useNavigate();

@@ -40,5 +40,5 @@ export class SprintRelease {
   sprintIssues?: SprintIssue[];
 
   @CreateDateColumn()
-  created_at!: Date;
+  release_date!: Date;
 }

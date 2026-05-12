@@ -14,6 +14,7 @@ import projectMembersRouter from './routes/projectMembers';
 import issuesRouter from './routes/issues';
 import issueResponsiblesRouter from './routes/issueResponsibles';
 import issueUpdatesRouter from './routes/issueUpdates';
+import sprintReleasesRouter from './routes/sprintReleases';
 import { errorHandler, notFound } from './middleware/errorHandler';
 import { keycloakAuthMiddleware, requireOrdixUser } from './middleware/keycloakAuthMiddleware';
 
@@ -45,6 +46,7 @@ app.use('/api/projects/:projectId/members', keycloakAuthMiddleware, requireOrdix
 app.use('/api/issues', keycloakAuthMiddleware, requireOrdixUser, issuesRouter);
 app.use('/api/issues', keycloakAuthMiddleware, requireOrdixUser, issueResponsiblesRouter);
 app.use('/api/updates', keycloakAuthMiddleware, requireOrdixUser, issueUpdatesRouter);
+app.use('/api/sprint-releases', keycloakAuthMiddleware, requireOrdixUser, sprintReleasesRouter);
 
 // Error handling
 app.use(notFound);

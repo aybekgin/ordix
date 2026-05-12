@@ -92,22 +92,84 @@ export class SprintService {
   }
 
   /**
-   * Get sprint releases for a project
+   * Get sprint releases for a project with project relation
    */
   async getSprintsByProject(projectId: string): Promise<SprintRelease[]> {
     return this.sprintReleaseRepository.find({
       where: { project_id: projectId },
-      order: { created_at: 'DESC' },
+      relations: ['project'],
+      order: { release_date: 'DESC' },
     });
   }
 
   /**
-   * Get sprint issues for a sprint release
+   * Get sprint issues for a sprint release with full issue data
    */
   async getSprintIssues(sprintReleaseId: string): Promise<SprintIssue[]> {
-    return this.sprintIssueRepository.find({
+    const sprintIssues = await this.sprintIssueRepository
+      .createQueryBuilder('si')
+      .leftJoinAndSelect('si.issue', 'issue')
+      .leftJoinAndSelect('issue.updates', 'updates')
+      .leftJoinAndSelect('updates.author', 'author')
+      .leftJoinAndSelect('issue.responsibles', 'responsibles')
+      .leftJoinAndSelect('responsibles.user', 'user')
+      .leftJoinAndSelect('issue.projectLinks', 'projectLinks')
+      .leftJoinAndSelect('projectLinks.project', 'project')
+      .where('si.sprint_release_id = :sprint_release_id', { sprint_release_id: sprintReleaseId })
+      .orderBy('updates.created_at', 'ASC')
+      .getMany();
+
+    return sprintIssues;
+  }
+
+  /**
+   * Unpack sprint - restore completed issues and delete sprint release
+   */
+  async unpackSprint(sprintReleaseId: string, userId: string): Promise<void> {
+    // Get sprint release
+    const sprintRelease = await this.sprintReleaseRepository.findOne({
+      where: { id: sprintReleaseId },
+    });
+
+    if (!sprintRelease) {
+      throw new Error('Sprint release not found');
+    }
+
+    // Get all sprint issues
+    const sprintIssues = await this.sprintIssueRepository.find({
       where: { sprint_release_id: sprintReleaseId },
       relations: ['issue'],
+    });
+
+    // Restore completed_in_sprint flag for completed issues
+    for (const sprintIssue of sprintIssues) {
+      if (sprintIssue.status_at_pack === StatusType.DONE ||
+          sprintIssue.status_at_pack === StatusType.CLOSED) {
+        const issue = await this.issueRepository.findOne({
+          where: { id: sprintIssue.issue_id },
+        });
+
+        if (issue && issue.completed_in_sprint) {
+          issue.completed_in_sprint = false;
+          await this.issueRepository.save(issue);
+        }
+      }
+    }
+
+    // Delete sprint_issues records (CASCADE will handle this, but explicit for clarity)
+    await this.sprintIssueRepository.delete({ sprint_release_id: sprintReleaseId });
+
+    // Delete sprint_release
+    await this.sprintReleaseRepository.delete({ id: sprintReleaseId });
+  }
+
+  /**
+   * Get sprint release by ID with project info
+   */
+  async getSprintById(sprintReleaseId: string): Promise<SprintRelease | null> {
+    return this.sprintReleaseRepository.findOne({
+      where: { id: sprintReleaseId },
+      relations: ['project'],
     });
   }
 }

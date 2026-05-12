@@ -306,13 +306,13 @@ export class IssueService {
       .leftJoinAndSelect('si.sprintRelease', 'sprint')
       .leftJoinAndSelect('sprint.project', 'project')
       .where('si.issue_id = :issueId', { issueId })
-      .orderBy('sprint.created_at', 'DESC')
+      .orderBy('sprint.release_date', 'DESC')
       .getMany();
 
     const sprintHistory = sprintIssues.map((si) => ({
       sprint_id: si.sprint_release_id,
       sprint_name: si.sprintRelease.name,
-      sprint_created_at: si.sprintRelease.created_at,
+      sprint_release_date: si.sprintRelease.release_date,
       status_at_pack: si.status_at_pack,
       project_name: si.sprintRelease.project.name,
     }));
