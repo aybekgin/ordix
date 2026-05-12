@@ -118,19 +118,21 @@ export interface SprintIssue {
   status_at_pack: StatusType;
   company_id: string;
   created_at: Date;
-  last_update_id?: string | null;
+  // Snapshot fields (immutable copy of update at pack time)
+  snapshot_comment?: string | null;
+  snapshot_status_type?: string | null;
+  snapshot_created_at?: string | null;
+  snapshot_due_date?: string | null;
+  snapshot_author_id?: string | null;
+  snapshot_author_name?: string | null;
+  snapshotResponsibles?: {
+    id: string;
+    user_id: string;
+    name: string;
+    account: string;
+  }[];
   issue?: Issue;
   sprintRelease?: SprintRelease;
-  lastUpdate?: {
-    id: string;
-    issue_id: string;
-    comment: string;
-    status_type: StatusType | null;
-    created_at: string;
-    due_date: string | null;
-    author?: { id: string; name: string };
-    responsibles?: { id: string; user: { id: string; name: string; account: string } }[];
-  } | null;
 }
 
 export interface ProjectColumn {

@@ -7,34 +7,38 @@ import { IssueTableContainer } from '../components';
 
 /**
  * Transform SprintIssue data to Issue format with snapshot update
- * Show only the lastUpdate from sprint snapshot (release moment)
+ * Show only the snapshot from sprint (immutable, release moment)
  */
 const transformSprintIssues = (sprintIssues: SprintIssue[]): Issue[] => {
   return sprintIssues.map((si) => {
     const issue = si.issue!;
-    const lastUpdate = si.lastUpdate;
 
-    // Build single update from snapshot (if exists)
-    const updates = lastUpdate
-      ? [
-          {
-            id: lastUpdate.id,
-            date: new Date(lastUpdate.created_at).toLocaleDateString('ru-RU'),
-            comment: lastUpdate.comment,
-            statusType: lastUpdate.status_type,
-            originalComment: lastUpdate.comment,
-            createdAt: lastUpdate.created_at,
-            responsibles:
-              lastUpdate.responsibles?.map((r) => ({
-                id: r.user.id,
-                name: r.user.name,
-                account: r.user.account,
-              })) || [],
-            due_date: lastUpdate.due_date || null,
-            author: lastUpdate.author,
-          },
-        ]
-      : [];
+    // Build single update from snapshot fields (if exists)
+    const updates =
+      si.snapshot_comment || si.snapshot_status_type
+        ? [
+            {
+              id: si.id, // Use sprint_issue id as update id
+              date: si.snapshot_created_at
+                ? new Date(si.snapshot_created_at).toLocaleDateString('ru-RU')
+                : '',
+              comment: si.snapshot_comment || '',
+              statusType: si.snapshot_status_type || null,
+              originalComment: si.snapshot_comment || '',
+              createdAt: si.snapshot_created_at || '',
+              responsibles:
+                si.snapshotResponsibles?.map((r) => ({
+                  id: r.user_id,
+                  name: r.name,
+                  account: r.account,
+                })) || [],
+              due_date: si.snapshot_due_date || null,
+              author: si.snapshot_author_name
+                ? { id: si.snapshot_author_id || '', name: si.snapshot_author_name }
+                : undefined,
+            },
+          ]
+        : [];
 
     return {
       id: issue.id,

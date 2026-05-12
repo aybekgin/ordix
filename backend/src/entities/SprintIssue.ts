@@ -4,12 +4,14 @@ import {
   Column,
   CreateDateColumn,
   ManyToOne,
+  OneToMany,
   JoinColumn,
 } from 'typeorm';
 import { SprintRelease } from './SprintRelease';
 import { Issue } from './Issue';
 import { Company } from './Company';
-import { StatusType, IssueUpdate } from './IssueUpdate';
+import { StatusType } from './IssueUpdate';
+import { SprintIssueSnapshotResponsible } from './SprintIssueSnapshotResponsible';
 
 @Entity('sprint_issues')
 export class SprintIssue {
@@ -28,8 +30,24 @@ export class SprintIssue {
   @Column({ type: 'uuid' })
   company_id!: string;
 
+  // Snapshot fields (immutable copy of last update at pack time)
+  @Column({ type: 'text', nullable: true })
+  snapshot_comment?: string | null;
+
+  @Column({ type: 'varchar', nullable: true })
+  snapshot_status_type?: string | null;
+
+  @Column({ type: 'timestamp', nullable: true })
+  snapshot_created_at?: Date | null;
+
+  @Column({ type: 'timestamp', nullable: true })
+  snapshot_due_date?: Date | null;
+
   @Column({ type: 'uuid', nullable: true })
-  last_update_id?: string | null;
+  snapshot_author_id?: string | null;
+
+  @Column({ type: 'varchar', length: 255, nullable: true })
+  snapshot_author_name?: string | null;
 
   @ManyToOne(() => SprintRelease, (sprintRelease) => sprintRelease.sprintIssues)
   @JoinColumn({ name: 'sprint_release_id' })
@@ -43,9 +61,8 @@ export class SprintIssue {
   @JoinColumn({ name: 'company_id' })
   company!: Company;
 
-  @ManyToOne(() => IssueUpdate, { nullable: true })
-  @JoinColumn({ name: 'last_update_id' })
-  lastUpdate?: IssueUpdate | null;
+  @OneToMany(() => SprintIssueSnapshotResponsible, (responsible) => responsible.sprintIssue)
+  snapshotResponsibles!: SprintIssueSnapshotResponsible[];
 
   @CreateDateColumn()
   created_at!: Date;

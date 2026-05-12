@@ -1,6 +1,7 @@
 import { AppDataSource } from '../config/database';
 import { SprintRelease } from '../entities/SprintRelease';
 import { SprintIssue } from '../entities/SprintIssue';
+import { SprintIssueSnapshotResponsible } from '../entities/SprintIssueSnapshotResponsible';
 import { Issue } from '../entities/Issue';
 import { Project } from '../entities/Project';
 import { IssueUpdate, StatusType } from '../entities/IssueUpdate';
@@ -8,6 +9,7 @@ import { IssueUpdate, StatusType } from '../entities/IssueUpdate';
 export class SprintService {
   private sprintReleaseRepository = AppDataSource.getRepository(SprintRelease);
   private sprintIssueRepository = AppDataSource.getRepository(SprintIssue);
+  private snapshotResponsibleRepository = AppDataSource.getRepository(SprintIssueSnapshotResponsible);
   private issueRepository = AppDataSource.getRepository(Issue);
   private projectRepository = AppDataSource.getRepository(Project);
   private issueUpdateRepository = AppDataSource.getRepository(IssueUpdate);
@@ -59,10 +61,11 @@ export class SprintService {
     let totalCount = 0;
 
     for (const issue of projectIssues) {
-      // Get latest update for this issue
+      // Get latest update for this issue with author and responsibles
       const latestUpdate = await this.issueUpdateRepository.findOne({
         where: { issue_id: issue.id },
         order: { created_at: 'DESC' },
+        relations: ['author', 'responsibles', 'responsibles.user'],
       });
 
       const statusAtPack = latestUpdate?.status_type || StatusType.BACKLOG;
@@ -73,16 +76,35 @@ export class SprintService {
         completedCount++;
       }
 
-      // Create sprint_issue record with last_update_id snapshot
+      // Create sprint_issue record with snapshot data
       const sprintIssue = this.sprintIssueRepository.create({
         sprint_release_id: savedSprint.id,
         issue_id: issue.id,
         status_at_pack: statusAtPack,
         company_id: project.company_id,
-        last_update_id: latestUpdate?.id || null,
+        // Snapshot fields (immutable copy)
+        snapshot_comment: latestUpdate?.comment || null,
+        snapshot_status_type: latestUpdate?.status_type || null,
+        snapshot_created_at: latestUpdate?.created_at || null,
+        snapshot_due_date: latestUpdate?.due_date || null,
+        snapshot_author_id: latestUpdate?.author_id || null,
+        snapshot_author_name: latestUpdate?.author?.name || null,
       });
 
-      await this.sprintIssueRepository.save(sprintIssue);
+      const savedSprintIssue = await this.sprintIssueRepository.save(sprintIssue);
+
+      // Save snapshot responsibles
+      if (latestUpdate?.responsibles && latestUpdate.responsibles.length > 0) {
+        for (const responsible of latestUpdate.responsibles) {
+          const snapshotResponsible = this.snapshotResponsibleRepository.create({
+            sprint_issue_id: savedSprintIssue.id,
+            user_id: responsible.user_id,
+            name: responsible.user.name,
+            account: responsible.user.account,
+          });
+          await this.snapshotResponsibleRepository.save(snapshotResponsible);
+        }
+      }
 
       // If status is DONE or CLOSED AND link type is ORIGIN, mark issue as completed_in_sprint
       const hasOriginLink = issue.projectLinks.some(
@@ -122,16 +144,13 @@ export class SprintService {
   }
 
   /**
-   * Get sprint issues for a sprint release with full issue data
+   * Get sprint issues for a sprint release with full issue data and snapshot responsibles
    */
   async getSprintIssues(sprintReleaseId: string): Promise<SprintIssue[]> {
     const sprintIssues = await this.sprintIssueRepository
       .createQueryBuilder('si')
       .leftJoinAndSelect('si.issue', 'issue')
-      .leftJoinAndSelect('si.lastUpdate', 'lastUpdate')
-      .leftJoinAndSelect('lastUpdate.author', 'updateAuthor')
-      .leftJoinAndSelect('lastUpdate.responsibles', 'updateResponsibles')
-      .leftJoinAndSelect('updateResponsibles.user', 'updateResponsibleUser')
+      .leftJoinAndSelect('si.snapshotResponsibles', 'snapshotResponsibles')
       .leftJoinAndSelect('issue.responsibles', 'responsibles')
       .leftJoinAndSelect('responsibles.user', 'user')
       .leftJoinAndSelect('issue.projectLinks', 'projectLinks')

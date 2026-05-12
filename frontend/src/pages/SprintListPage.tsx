@@ -110,9 +110,9 @@ export default function SprintListPage() {
             <div
               style={{
                 flex: 1,
-                height: '20px',
+                height: '10px',
                 display: 'flex',
-                borderRadius: '4px',
+                borderRadius: '15px',
                 overflow: 'hidden',
                 border: '1px solid #d9d9d9',
               }}
