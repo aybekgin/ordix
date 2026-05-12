@@ -55,6 +55,9 @@ export class SprintService {
     const savedSprint = await this.sprintReleaseRepository.save(sprintRelease);
 
     // For each issue, get latest status and create sprint_issue record
+    let completedCount = 0;
+    let totalCount = 0;
+
     for (const issue of projectIssues) {
       // Get latest update for this issue
       const latestUpdate = await this.issueUpdateRepository.findOne({
@@ -63,6 +66,12 @@ export class SprintService {
       });
 
       const statusAtPack = latestUpdate?.status_type || StatusType.BACKLOG;
+
+      // Count statistics based on last update status
+      totalCount++;
+      if (statusAtPack === StatusType.DONE || statusAtPack === StatusType.CLOSED) {
+        completedCount++;
+      }
 
       // Create sprint_issue record with last_update_id snapshot
       const sprintIssue = this.sprintIssueRepository.create({
@@ -88,6 +97,10 @@ export class SprintService {
         await this.issueRepository.save(issue);
       }
     }
+
+    // Save statistics to sprint release
+    savedSprint.statistics = `${completedCount}.${totalCount}`;
+    await this.sprintReleaseRepository.save(savedSprint);
 
     // Clear project sprint name and goal
     project.sprint_name = null;

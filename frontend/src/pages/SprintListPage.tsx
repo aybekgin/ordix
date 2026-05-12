@@ -90,6 +90,58 @@ export default function SprintListPage() {
       width: 180,
     },
     {
+      title: 'Статистика',
+      dataIndex: 'statistics',
+      key: 'statistics',
+      width: 200,
+      render: (statistics: string | null) => {
+        if (!statistics) return <span style={{ color: '#999' }}>Нет данных</span>;
+
+        const [completed, total] = statistics.split('.').map(Number);
+        if (isNaN(completed) || isNaN(total) || total === 0) {
+          return <span style={{ color: '#999' }}>Нет данных</span>;
+        }
+
+        const completedPercent = (completed / total) * 100;
+        const remainingPercent = 100 - completedPercent;
+
+        return (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <div
+              style={{
+                flex: 1,
+                height: '20px',
+                display: 'flex',
+                borderRadius: '4px',
+                overflow: 'hidden',
+                border: '1px solid #d9d9d9',
+              }}
+            >
+              {completedPercent > 0 && (
+                <div
+                  style={{
+                    width: `${completedPercent}%`,
+                    backgroundColor: '#52c41a',
+                  }}
+                />
+              )}
+              {remainingPercent > 0 && (
+                <div
+                  style={{
+                    width: `${remainingPercent}%`,
+                    backgroundColor: '#1890ff',
+                  }}
+                />
+              )}
+            </div>
+            <span style={{ fontSize: '12px', color: '#595959', minWidth: '60px' }}>
+              {completed}/{total}
+            </span>
+          </div>
+        );
+      },
+    },
+    {
       title: 'Действия',
       key: 'actions',
       width: 100,

@@ -39,6 +39,9 @@ export class SprintRelease {
   @OneToMany(() => SprintIssue, (sprintIssue) => sprintIssue.sprintRelease)
   sprintIssues?: SprintIssue[];
 
+  @Column({ type: 'text', nullable: true })
+  statistics!: string | null; // Format: "completed.total" (e.g., "5.10")
+
   @CreateDateColumn()
   release_date!: Date;
 }

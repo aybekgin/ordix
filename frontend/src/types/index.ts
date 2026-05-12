@@ -107,6 +107,7 @@ export interface SprintRelease {
   name: string | null;
   goal: string | null;
   release_date: Date;
+  statistics?: string | null; // Format: "completed.total" (e.g., "5.10")
   project?: Project;
 }
 
