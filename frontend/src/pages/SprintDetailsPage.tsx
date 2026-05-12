@@ -118,9 +118,13 @@ export default function SprintDetailsPage() {
             ← Вернуться к списку спринтов
           </Button>
         </div>
-        <h1 style={{ margin: 0 }}>{sprint.name || 'Релиз спринта'}</h1>
+        <p style={{ color: '#595959', fontSize: '14px', marginTop: '0', marginBottom: '8px' }}>
+          <strong>Название:</strong> {sprint.name || 'Релиз спринта'}
+        </p>
         {sprint.goal && (
-          <p style={{ color: '#8c8c8c', marginTop: '8px', marginBottom: 0 }}>{sprint.goal}</p>
+          <p style={{ color: '#595959', fontSize: '14px', marginTop: '0', marginBottom: '8px' }}>
+            <strong>Цель:</strong> {sprint.goal}
+          </p>
         )}
         <p style={{ color: '#595959', fontSize: '13px', marginTop: '8px', marginBottom: 0 }}>
           Дата релиза: {new Date(sprint.release_date).toLocaleString('ru-RU')}

@@ -63,7 +63,7 @@ export default function SprintListPage() {
 
   const columns: ColumnsType<SprintRelease> = [
     {
-      title: 'Название',
+      title: 'Название релизов',
       dataIndex: 'name',
       key: 'name',
       render: (name: string | null, record) => (
@@ -117,7 +117,6 @@ export default function SprintListPage() {
   return (
     <div style={{ width: '100%', display: 'flex', flexDirection: 'column', height: '100%', padding: '24px' }}>
       <div style={{ marginBottom: '24px' }}>
-        <h1>Релизы спринтов</h1>
         {projectCode && (
           <Button onClick={() => navigate(`/projects/${projectCode}`)}>
             Вернуться к проекту
