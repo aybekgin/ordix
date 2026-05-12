@@ -92,6 +92,8 @@ export interface Project {
   company_id: string;  // Required for multi-tenancy isolation
   owner_id: string | null;  // ID of project owner (from ProjectMember with OWNER permission)
   owner_name: string | null;  // Name of project owner
+  sprint_name?: string | null;
+  sprint_goal?: string | null;
   children?: Project[];
   level?: number;
   created_at: Date;
@@ -144,6 +146,7 @@ export interface Issue {
   due_date?: string;
   parent_id?: string | null;
   is_in_sprint?: boolean;
+  isInSprint?: boolean; // Alias for is_in_sprint
   responsibles?: { id: string; name: string; account: string }[];
   projectLinks?: IssueProject[];  // Связи с проектами
   isTemporary?: boolean;

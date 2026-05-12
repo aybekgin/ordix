@@ -248,6 +248,35 @@ router.delete('/:id', requireProjectAccess, async (req: Request, res: Response) 
 });
 
 /**
+ * POST /api/projects/:id/pack-sprint
+ * Упаковать спринт - создать sprint_release и связать вопросы
+ * Requires EDITOR or higher
+ */
+router.post('/:id/pack-sprint', requireProjectAccess, requireProjectEdit, async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params as any;
+    const userId = req.userId;
+
+    if (!userId) {
+      res.status(401).json({ error: 'User not authenticated' });
+      return;
+    }
+
+    const { SprintService } = await import('../services/sprintService');
+    const sprintService = new SprintService();
+
+    const sprintRelease = await sprintService.packSprint(id, userId);
+
+    res.status(201).json({
+      message: 'Sprint packed successfully',
+      sprint: sprintRelease,
+    });
+  } catch (error: any) {
+    res.status(400).json({ error: error.message || 'Failed to pack sprint' });
+  }
+});
+
+/**
  * GET /api/projects/tree/all?companyIds=id1,id2,id3
  * Получить полное дерево проектов с опциональной фильтрацией по компаниям
  * Returns projects with user permissions for each project

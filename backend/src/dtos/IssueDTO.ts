@@ -57,6 +57,13 @@ export class IssueResponseDTO {
       account: string;
     }>;
   }>;
+  sprintHistory?: Array<{
+    sprint_id: string;
+    sprint_name: string | null;
+    sprint_created_at: Date;
+    status_at_pack: string;
+    project_name: string;
+  }>;
 
   constructor(data: any) {
     this.id = data.id;
@@ -136,6 +143,17 @@ export class IssueResponseDTO {
           responsibles: responsibles.length > 0 ? responsibles : undefined,
         };
       }).filter((update: any) => update.author !== undefined); // удаляем записи без author
+    }
+
+    // Обрабатываем историю спринтов
+    if (data.sprintHistory && Array.isArray(data.sprintHistory)) {
+      this.sprintHistory = data.sprintHistory.map((sh: any) => ({
+        sprint_id: sh.sprint_id,
+        sprint_name: sh.sprint_name || null,
+        sprint_created_at: sh.sprint_created_at,
+        status_at_pack: sh.status_at_pack,
+        project_name: sh.project_name,
+      }));
     }
   }
 }

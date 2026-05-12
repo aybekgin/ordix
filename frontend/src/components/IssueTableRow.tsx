@@ -1272,7 +1272,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
         const statusType = getCellStatusTypeUtil(issue, header.date, todayStr);
         const backgroundColor = getStatusColor(statusType);
         const borderColor = getStatusBorderColor(statusType);
-        const isQuestionEmpty = !issue.question.trim();
+        const isQuestionEmpty = !issue.question?.trim();
 
         // Для колонки "Последний комментарий" получаем дату последнего комментария
         const lastCommentDate = header.date === 'last' ? getPreviousComment(issue, todayStr)?.date : null;

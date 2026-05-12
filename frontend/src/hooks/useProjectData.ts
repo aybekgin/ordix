@@ -20,6 +20,8 @@ interface UseProjectDataReturn {
   projectId: string | null;
   projectParentId: string | null;
   projectCompanyId: string | null;
+  projectSprintName: string | null;
+  projectSprintGoal: string | null;
   projectPath: ProjectPathItem[];
   projectColumns: ProjectColumn[];
   hiddenColumns: Set<string>;
@@ -28,6 +30,7 @@ interface UseProjectDataReturn {
   setIssues: (issues: Issue[] | ((prev: Issue[]) => Issue[])) => void;
   setProjectColumns: (columns: ProjectColumn[]) => void;
   setHiddenColumns: (columns: Set<string>) => void;
+  refreshProject: () => Promise<void>;
 }
 
 const MOCK_DATA: Issue[] = [
@@ -53,10 +56,11 @@ const transformIssuesData = (data: any[]): Issue[] => {
   return data.map((issue: any) => ({
     id: issue.id,
     number: issue.number,
-    question: issue.question,
+    question: issue.name || issue.question, // API returns 'name', fallback to 'question'
     due_date: issue.due_date,
     parent_id: issue.parent_id,
     is_in_sprint: issue.is_in_sprint,
+    isInSprint: issue.is_in_sprint, // Alias for consistency
     responsibles: issue.responsibles || [],
     projectLinks: issue.projectLinks || [],
     updates: issue.updates.map((update: any) => {
@@ -127,6 +131,8 @@ export const useProjectData = (projectCodeParam: string | undefined): UseProject
   const [projectId, setProjectId] = useState<string | null>(null);
   const [projectParentId, setProjectParentId] = useState<string | null>(null);
   const [projectCompanyId, setProjectCompanyId] = useState<string | null>(null);
+  const [projectSprintName, setProjectSprintName] = useState<string | null>(null);
+  const [projectSprintGoal, setProjectSprintGoal] = useState<string | null>(null);
   const [projectPath, setProjectPath] = useState<ProjectPathItem[]>([]);
   const [projectColumns, setProjectColumns] = useState<ProjectColumn[]>([]);
   const [hiddenColumns, setHiddenColumns] = useState<Set<string>>(new Set());
@@ -151,12 +157,16 @@ export const useProjectData = (projectCodeParam: string | undefined): UseProject
         const code = projectResponse.data.code || '';
         const parentId = projectResponse.data.parent_id || null;
         const companyId = projectResponse.data.company_id || null;
+        const sprintName = projectResponse.data.sprint_name || null;
+        const sprintGoal = projectResponse.data.sprint_goal || null;
 
         setProjectId(id);
         setProjectName(name);
         setProjectCode(code);
         setProjectParentId(parentId);
         setProjectCompanyId(companyId);
+        setProjectSprintName(sprintName);
+        setProjectSprintGoal(sprintGoal);
 
         // Fetch and set project path
         const path = await fetchProjectPath(id, name);
@@ -208,6 +218,18 @@ export const useProjectData = (projectCodeParam: string | undefined): UseProject
     loadData();
   }, [projectCodeParam, user]);
 
+  const refreshProject = async () => {
+    if (!projectCodeParam) return;
+
+    try {
+      const projectResponse = await projectAPI.getByCode(projectCodeParam);
+      setProjectSprintName(projectResponse.data.sprint_name || null);
+      setProjectSprintGoal(projectResponse.data.sprint_goal || null);
+    } catch (error) {
+      console.error('Failed to refresh project:', error);
+    }
+  };
+
   return {
     issues,
     projectName,
@@ -215,6 +237,8 @@ export const useProjectData = (projectCodeParam: string | undefined): UseProject
     projectId,
     projectParentId,
     projectCompanyId,
+    projectSprintName,
+    projectSprintGoal,
     projectPath,
     projectColumns,
     hiddenColumns,
@@ -223,5 +247,6 @@ export const useProjectData = (projectCodeParam: string | undefined): UseProject
     setIssues,
     setProjectColumns,
     setHiddenColumns,
+    refreshProject,
   };
 };

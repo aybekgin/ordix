@@ -32,6 +32,12 @@ export class Project {
   @Column({ type: 'uuid', nullable: false })
   company_id!: string;
 
+  @Column({ type: 'varchar', nullable: true })
+  sprint_name!: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  sprint_goal!: string | null;
+
   @ManyToOne(() => Company, (company) => company.projects, { nullable: false })
   @JoinColumn({ name: 'company_id' })
   company!: Company;

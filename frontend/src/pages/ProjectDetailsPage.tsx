@@ -1,9 +1,13 @@
 import { useParams, useNavigate } from 'react-router-dom';
 import { Spin, App as AntApp, Button } from 'antd';
-import { useEffect } from 'react';
+import { useEffect, useState, useCallback } from 'react';
+import { EditOutlined } from '@ant-design/icons';
 import { useProjectData } from '../hooks/useProjectData';
 import { IssueTableContainer } from '../components';
+import { SprintEditorModal } from '../components/SprintEditorModal';
+import { PackSprintModal } from '../components/PackSprintModal';
 import { useLayoutActions } from '../components/Layout';
+import { issueAPI } from '../services/api';
 
 /**
  * ProjectDetailsPage - Главная страница проекта с таблицей задач
@@ -20,6 +24,9 @@ export default function ProjectDetailsPage() {
   const { projectCode: projectCodeParam } = useParams<{ projectCode: string }>();
   const { message } = AntApp.useApp();
   const { setHeaderActions } = useLayoutActions();
+  const [sprintEditorVisible, setSprintEditorVisible] = useState(false);
+  const [packSprintVisible, setPackSprintVisible] = useState(false);
+  const [sprintLabelHovered, setSprintLabelHovered] = useState(false);
 
   // Load project data using custom hook
   const {
@@ -29,6 +36,8 @@ export default function ProjectDetailsPage() {
     projectId: loadedProjectId,
     projectParentId,
     projectCompanyId,
+    projectSprintName,
+    projectSprintGoal,
     projectPath,
     projectColumns,
     hiddenColumns,
@@ -36,30 +45,68 @@ export default function ProjectDetailsPage() {
     loading,
     setIssues,
     setHiddenColumns,
+    refreshProject,
   } = useProjectData(projectCodeParam);
 
-  // Set header actions when component mounts
+  const handlePackSprint = useCallback(() => {
+    if (!loadedProjectId) return;
+    setPackSprintVisible(true);
+  }, [loadedProjectId]);
+
+  const handlePackSprintSuccess = useCallback(async () => {
+    if (!loadedProjectId) return;
+
+    try {
+      // Reload entire page data to get fresh transformed issues
+      window.location.reload();
+    } catch (error: any) {
+      message.error('Ошибка при обновлении данных');
+    }
+  }, [loadedProjectId, message]);
+
   useEffect(() => {
+    const canEdit = userPermission === 'OWNER' || userPermission === 'EDITOR';
+
     setHeaderActions(
-      <Button
-        type="primary"
-        size="middle"
-        style={{
-          backgroundColor: '#52c41a',
-          borderColor: '#52c41a',
-        }}
-        onClick={() => {
-          // TODO: Implement sprint packaging logic
-          message.info('Упаковка спринта - в разработке');
-        }}
-      >
-        Упаковать спринт
-      </Button>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+        {/* Sprint label with edit icon */}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            cursor: canEdit ? 'pointer' : 'default',
+          }}
+          onMouseEnter={() => canEdit && setSprintLabelHovered(true)}
+          onMouseLeave={() => setSprintLabelHovered(false)}
+          onClick={() => canEdit && setSprintEditorVisible(true)}
+        >
+          <span style={{ fontSize: '14px', color: '#595959' }}>
+            Sprint: <strong>{projectSprintName || 'Без названия'}</strong>
+          </span>
+          {canEdit && sprintLabelHovered && (
+            <EditOutlined style={{ fontSize: '14px', color: '#1890ff' }} />
+          )}
+        </div>
+
+        {/* Pack sprint button */}
+        <Button
+          type="primary"
+          size="middle"
+          style={{
+            backgroundColor: '#52c41a',
+            borderColor: '#52c41a',
+          }}
+          onClick={handlePackSprint}
+        >
+          Упаковать спринт
+        </Button>
+      </div>
     );
 
     // Cleanup on unmount
     return () => setHeaderActions(null);
-  }, [setHeaderActions, message]);
+  }, [setHeaderActions, projectSprintName, userPermission, sprintLabelHovered, handlePackSprint]);
 
   if (loading) {
     return (
@@ -70,22 +117,47 @@ export default function ProjectDetailsPage() {
   }
 
   return (
-    <div style={{ display: 'flex', height: '100vh', backgroundColor: '#fff' }}>
-      {/* Main table container - all logic encapsulated here */}
-      <IssueTableContainer
-        issues={issues}
-        projectCode={projectCode}
+    <>
+      <div style={{ display: 'flex', height: '100vh', backgroundColor: '#fff' }}>
+        {/* Main table container - all logic encapsulated here */}
+        <IssueTableContainer
+          issues={issues}
+          projectCode={projectCode}
+          projectId={loadedProjectId || ''}
+          projectName={projectName}
+          projectParentId={projectParentId}
+          projectCompanyId={projectCompanyId}
+          projectPath={projectPath}
+          projectColumns={projectColumns}
+          hiddenColumns={hiddenColumns}
+          userPermission={userPermission}
+          setHiddenColumns={setHiddenColumns}
+          setIssues={setIssues}
+        />
+      </div>
+
+      {/* Sprint editor modal */}
+      <SprintEditorModal
+        visible={sprintEditorVisible}
         projectId={loadedProjectId || ''}
-        projectName={projectName}
-        projectParentId={projectParentId}
-        projectCompanyId={projectCompanyId}
-        projectPath={projectPath}
-        projectColumns={projectColumns}
-        hiddenColumns={hiddenColumns}
-        userPermission={userPermission}
-        setHiddenColumns={setHiddenColumns}
-        setIssues={setIssues}
+        initialName={projectSprintName}
+        initialGoal={projectSprintGoal}
+        onClose={() => setSprintEditorVisible(false)}
+        onSuccess={refreshProject}
       />
-    </div>
+
+      {/* Pack sprint modal */}
+      {packSprintVisible && (
+        <PackSprintModal
+          visible={packSprintVisible}
+          projectId={loadedProjectId || ''}
+          initialName={projectSprintName}
+          initialGoal={projectSprintGoal}
+          issuesCount={issues.filter(issue => issue.isInSprint).length}
+          onClose={() => setPackSprintVisible(false)}
+          onSuccess={handlePackSprintSuccess}
+        />
+      )}
+    </>
   );
 }

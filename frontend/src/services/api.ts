@@ -186,6 +186,7 @@ export const projectAPI = {
     api.post('/projects', data),
   update: (id: string, data: any) => api.put(`/projects/${id}`, data),
   delete: (id: string) => api.delete(`/projects/${id}`),
+  packSprint: (id: string) => api.post(`/projects/${id}/pack-sprint`),
 };
 
 // Task API

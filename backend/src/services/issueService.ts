@@ -297,6 +297,26 @@ export class IssueService {
       }
     }
 
+    // Загрузить историю спринтов для этой задачи
+    const { SprintIssue } = await import('../entities/SprintIssue');
+    const sprintIssueRepo = AppDataSource.getRepository(SprintIssue);
+
+    const sprintIssues = await sprintIssueRepo
+      .createQueryBuilder('si')
+      .leftJoinAndSelect('si.sprintRelease', 'sprint')
+      .leftJoinAndSelect('sprint.project', 'project')
+      .where('si.issue_id = :issueId', { issueId })
+      .orderBy('sprint.created_at', 'DESC')
+      .getMany();
+
+    const sprintHistory = sprintIssues.map((si) => ({
+      sprint_id: si.sprint_release_id,
+      sprint_name: si.sprintRelease.name,
+      sprint_created_at: si.sprintRelease.created_at,
+      status_at_pack: si.status_at_pack,
+      project_name: si.sprintRelease.project.name,
+    }));
+
     const issueData = {
       ...issue,
       projectLinks: filteredProjectLinks.map((link) => ({
@@ -307,6 +327,7 @@ export class IssueService {
         project_code: link.project?.code || null,
         project_name: link.project?.name || null,
       })),
+      sprintHistory,
     };
 
     return new IssueResponseDTO(issueData);
@@ -560,6 +581,7 @@ export class IssueService {
       .leftJoinAndSelect('responsibles.user', 'user')
       .where('ip.project_id = :project_id', { project_id: projectId })
       .andWhere('issue.deleted_at IS NULL') // Фильтруем удалённые вопросы
+      .andWhere('issue.completed_in_sprint = false') // Фильтруем завершённые в спринте
       .orderBy('ip.rank', 'ASC')  // Используем rank вместо display_order
       .addOrderBy('updates.created_at', 'ASC')
       .getMany();

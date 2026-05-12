@@ -173,6 +173,12 @@ export class ProjectService {
       // Only allow changing company_id for root projects
       project.company_id = dto.company_id;
     }
+    if (dto.sprint_name !== undefined) {
+      project.sprint_name = dto.sprint_name || null;
+    }
+    if (dto.sprint_goal !== undefined) {
+      project.sprint_goal = dto.sprint_goal || null;
+    }
 
     const updatedProject = await this.projectRepository.save(project);
     return new ProjectResponseDTO(updatedProject);

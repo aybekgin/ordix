@@ -69,4 +69,7 @@ export class Issue {
 
   @Column({ type: 'boolean', default: false })
   is_in_sprint!: boolean;
+
+  @Column({ type: 'boolean', default: false })
+  completed_in_sprint!: boolean;
 }

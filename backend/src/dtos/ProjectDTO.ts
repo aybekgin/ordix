@@ -12,6 +12,8 @@ export class UpdateProjectDTO {
   description?: string | null;
   parent_id?: string | null;
   company_id?: string;
+  sprint_name?: string | null;
+  sprint_goal?: string | null;
 }
 
 export class ProjectResponseDTO {
@@ -21,6 +23,8 @@ export class ProjectResponseDTO {
   description!: string | null;
   parent_id!: string | null;
   company_id!: string | null;
+  sprint_name!: string | null;
+  sprint_goal!: string | null;
   created_at!: Date;
   updated_at!: Date;
 
@@ -31,6 +35,8 @@ export class ProjectResponseDTO {
     this.description = data.description || null;
     this.parent_id = data.parent_id || null;
     this.company_id = data.company_id || null;
+    this.sprint_name = data.sprint_name || null;
+    this.sprint_goal = data.sprint_goal || null;
     this.created_at = data.created_at;
     this.updated_at = data.updated_at;
   }
