@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { getStatusInfo } from '../utils/cellRenderers';
-import type { StatusType } from '../types';
+import type { StatusType, Issue } from '../types';
 
 /**
  * Интерфейс для пропсов компонента StatusMenu
@@ -10,6 +10,8 @@ interface StatusMenuProps {
   isOpen: boolean;
   onStatusChange: (status: StatusType) => void;
   onClose: () => void;
+  issue?: Issue;
+  projectId?: string;
 }
 
 /**
@@ -41,11 +43,31 @@ export const StatusMenu: React.FC<StatusMenuProps> = ({
   isOpen,
   onStatusChange,
   onClose,
+  issue,
+  projectId,
 }) => {
   // Не рендерим меню если оно закрыто
   if (!isOpen) {
     return null;
   }
+
+  // Определяем, является ли текущий проект ORIGIN для этой задачи
+  const isOriginProject = useMemo(() => {
+    if (!issue || !projectId || !issue.projectLinks) {
+      return true; // По умолчанию показываем все статусы
+    }
+
+    const currentLink = issue.projectLinks.find(link => link.project_id === projectId);
+    return currentLink?.link_type === 'ORIGIN';
+  }, [issue, projectId]);
+
+  // Фильтруем статусы: для не-ORIGIN проектов убираем DONE и CLOSED
+  const availableStatuses = useMemo(() => {
+    if (isOriginProject) {
+      return AVAILABLE_STATUSES;
+    }
+    return AVAILABLE_STATUSES.filter(status => status !== 'DONE' && status !== 'CLOSED');
+  }, [isOriginProject]);
 
   return (
     <div
@@ -66,7 +88,7 @@ export const StatusMenu: React.FC<StatusMenuProps> = ({
       }}
       onClick={(e) => e.stopPropagation()}
     >
-      {AVAILABLE_STATUSES.map((status) => {
+      {availableStatuses.map((status) => {
         const statusInfo = getStatusInfo(status);
         const IconComponent = statusInfo.icon;
         const isSelected = currentStatus === status;

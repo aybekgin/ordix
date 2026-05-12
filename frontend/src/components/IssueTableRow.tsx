@@ -1807,6 +1807,13 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
               }
               const updateId = update?.id;
 
+              // Определяем доступные статусы: для не-ORIGIN проектов убираем DONE и CLOSED
+              const currentProjectLink = issue.projectLinks?.find(link => link.project_id === projectId);
+              const isOriginProject = currentProjectLink?.link_type === 'ORIGIN';
+              const availableStatuses = isOriginProject
+                ? (['BACKLOG', 'PROGRESS', 'FROZEN', 'REVIEW', 'TEST', 'DONE', 'CLOSED'] as const)
+                : (['BACKLOG', 'PROGRESS', 'FROZEN', 'REVIEW', 'TEST'] as const);
+
               // Показываем меню только если есть текст в ячейке
               return statusMenuCellKey === cellKey && cellValue.trim() && (
                 <div
@@ -1832,7 +1839,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                     e.preventDefault();
                   }}
                 >
-                  {(['BACKLOG', 'PROGRESS', 'FROZEN', 'REVIEW', 'TEST', 'DONE', 'CLOSED'] as const).map((st) => {
+                  {availableStatuses.map((st) => {
                     const stInfo = getStatusInfo(st as StatusType);
                     const StIcon = stInfo.icon;
                     return (
