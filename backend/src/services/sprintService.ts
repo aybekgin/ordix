@@ -34,12 +34,10 @@ export class SprintService {
       relations: ['projectLinks'],
     });
 
-    // Filter issues that belong to this project with ORIGIN link type
+    // Filter issues that belong to this project (any link type)
     const { IssueLinkType } = await import('../entities/IssueProject');
     const projectIssues = issues.filter((issue) =>
-      issue.projectLinks.some(
-        (link) => link.project_id === projectId && link.link_type === IssueLinkType.ORIGIN
-      )
+      issue.projectLinks.some((link) => link.project_id === projectId)
     );
 
     if (projectIssues.length === 0) {
@@ -77,8 +75,15 @@ export class SprintService {
 
       await this.sprintIssueRepository.save(sprintIssue);
 
-      // If status is DONE or CLOSED, mark issue as completed_in_sprint
-      if (statusAtPack === StatusType.DONE || statusAtPack === StatusType.CLOSED) {
+      // If status is DONE or CLOSED AND link type is ORIGIN, mark issue as completed_in_sprint
+      const hasOriginLink = issue.projectLinks.some(
+        (link) => link.project_id === projectId && link.link_type === IssueLinkType.ORIGIN
+      );
+
+      if (
+        hasOriginLink &&
+        (statusAtPack === StatusType.DONE || statusAtPack === StatusType.CLOSED)
+      ) {
         issue.completed_in_sprint = true;
         await this.issueRepository.save(issue);
       }
