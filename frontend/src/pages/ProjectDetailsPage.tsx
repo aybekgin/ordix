@@ -5,6 +5,7 @@ import { EditOutlined } from '@ant-design/icons';
 import { useProjectData } from '../hooks/useProjectData';
 import { IssueTableContainer } from '../components';
 import { SprintEditorModal } from '../components/SprintEditorModal';
+import { SprintViewModal } from '../components/SprintViewModal';
 import { PackSprintModal } from '../components/PackSprintModal';
 import { useLayoutActions } from '../components/Layout';
 import { issueAPI } from '../services/api';
@@ -24,6 +25,7 @@ export default function ProjectDetailsPage() {
   const { projectCode: projectCodeParam } = useParams<{ projectCode: string }>();
   const { message } = AntApp.useApp();
   const { setHeaderActions } = useLayoutActions();
+  const [sprintViewVisible, setSprintViewVisible] = useState(false);
   const [sprintEditorVisible, setSprintEditorVisible] = useState(false);
   const [packSprintVisible, setPackSprintVisible] = useState(false);
   const [sprintLabelHovered, setSprintLabelHovered] = useState(false);
@@ -75,17 +77,25 @@ export default function ProjectDetailsPage() {
             display: 'flex',
             alignItems: 'center',
             gap: '8px',
-            cursor: canEdit ? 'pointer' : 'default',
+            cursor: 'pointer',
           }}
           onMouseEnter={() => canEdit && setSprintLabelHovered(true)}
           onMouseLeave={() => setSprintLabelHovered(false)}
-          onClick={() => canEdit && setSprintEditorVisible(true)}
         >
-          <span style={{ fontSize: '14px', color: '#595959' }}>
+          <span
+            style={{ fontSize: '14px', color: '#595959' }}
+            onClick={() => setSprintViewVisible(true)}
+          >
             Sprint: <strong>{projectSprintName || 'Без названия'}</strong>
           </span>
           {canEdit && sprintLabelHovered && (
-            <EditOutlined style={{ fontSize: '14px', color: '#1890ff' }} />
+            <EditOutlined
+              style={{ fontSize: '14px', color: '#1890ff' }}
+              onClick={(e) => {
+                e.stopPropagation();
+                setSprintEditorVisible(true);
+              }}
+            />
           )}
         </div>
 
@@ -135,6 +145,14 @@ export default function ProjectDetailsPage() {
           setIssues={setIssues}
         />
       </div>
+
+      {/* Sprint view modal (read-only) */}
+      <SprintViewModal
+        visible={sprintViewVisible}
+        sprintName={projectSprintName}
+        sprintGoal={projectSprintGoal}
+        onClose={() => setSprintViewVisible(false)}
+      />
 
       {/* Sprint editor modal */}
       <SprintEditorModal

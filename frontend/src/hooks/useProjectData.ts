@@ -194,7 +194,7 @@ export const useProjectData = (projectCodeParam: string | undefined): UseProject
           try {
             const membersResponse = await projectMemberAPI.getMembers(id);
             const currentUserMember = membersResponse.data.find(
-              (member: any) => member.user_id === user.id
+              (member: any) => member.user.id === user.id
             );
             if (currentUserMember) {
               setUserPermission(currentUserMember.permission as ProjectPermission);
