@@ -79,6 +79,16 @@ router.post('/', canAddCommentToIssue, async (req: Request, res: Response) => {
     });
   } catch (error: any) {
     console.error('[IssueUpdate POST] Error:', error);
+
+    // Handle routine issue without responsibles error
+    if (error.message === 'ROUTINE_NO_RESPONSIBLES') {
+      res.status(400).json({
+        code: 'ROUTINE_NO_RESPONSIBLES',
+        error: 'Routine issue must have responsibles assigned before creating updates',
+      });
+      return;
+    }
+
     res.status(500).json({ error: error.message || 'Failed to create issue update' });
   }
 });

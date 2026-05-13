@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowUpOutlined, ArrowDownOutlined, BorderHorizontalOutlined, PlusOutlined, DisconnectOutlined, DeleteOutlined } from '@ant-design/icons';
+import { ArrowUpOutlined, ArrowDownOutlined, BorderHorizontalOutlined, PlusOutlined, DisconnectOutlined, DeleteOutlined, BugOutlined, ReloadOutlined } from '@ant-design/icons';
 
 /**
  * Интерфейс для пропсов компонента QuestionActionsMenu
@@ -13,13 +13,16 @@ interface QuestionActionsMenuProps {
   onAdopt?: () => void;
   onUnlink?: () => void;
   onDelete?: () => void;
+  onMarkAsBug?: () => void;
+  onMarkAsRoutine?: () => void;
   isOriginIssue?: boolean; // true если задача создана в текущем проекте (ORIGIN)
+  issueType?: 'REGULAR' | 'BUG' | 'ROUTINE';
 }
 
 /**
  * Тип действия над вопросом
  */
-type ActionType = 'escalate' | 'delegate' | 'share' | 'adopt' | 'unlink' | 'delete';
+type ActionType = 'escalate' | 'delegate' | 'share' | 'adopt' | 'unlink' | 'delete' | 'bug' | 'routine';
 
 /**
  * Информация о действии
@@ -36,6 +39,20 @@ interface ActionInfo {
  * Список всех доступных действий для ORIGIN задач
  */
 const ORIGIN_ACTIONS: ActionInfo[] = [
+  {
+    key: 'bug',
+    label: 'Баг',
+    icon: BugOutlined,
+    color: '#fa8c16',
+    bgColor: '#fff7e6',
+  },
+  {
+    key: 'routine',
+    label: 'Рутина',
+    icon: ReloadOutlined,
+    color: '#13c2c2',
+    bgColor: '#e6fffb',
+  },
   {
     key: 'escalate',
     label: 'Эскалировать',
@@ -105,7 +122,10 @@ export const QuestionActionsMenu: React.FC<QuestionActionsMenuProps> = ({
   onAdopt,
   onUnlink,
   onDelete,
+  onMarkAsBug,
+  onMarkAsRoutine,
   isOriginIssue = true, // По умолчанию считаем ORIGIN
+  issueType = 'REGULAR',
 }) => {
   // Не рендерим меню если оно закрыто
   if (!isOpen) {
@@ -113,10 +133,35 @@ export const QuestionActionsMenu: React.FC<QuestionActionsMenuProps> = ({
   }
 
   // Выбираем список действий в зависимости от типа задачи
-  const availableActions = isOriginIssue ? ORIGIN_ACTIONS : NON_ORIGIN_ACTIONS;
+  let availableActions = isOriginIssue ? ORIGIN_ACTIONS : NON_ORIGIN_ACTIONS;
+
+  // Update bug/routine labels based on current issueType
+  if (isOriginIssue) {
+    availableActions = availableActions.map((action) => {
+      if (action.key === 'bug') {
+        return {
+          ...action,
+          label: issueType === 'BUG' ? 'Обычный' : 'Баг',
+        };
+      }
+      if (action.key === 'routine') {
+        return {
+          ...action,
+          label: issueType === 'ROUTINE' ? 'Обычный' : 'Рутина',
+        };
+      }
+      return action;
+    });
+  }
 
   const handleActionClick = (actionKey: ActionType) => {
     switch (actionKey) {
+      case 'bug':
+        onMarkAsBug?.();
+        break;
+      case 'routine':
+        onMarkAsRoutine?.();
+        break;
       case 'escalate':
         onEscalate?.();
         break;

@@ -703,6 +703,7 @@ export class IssueService {
           parent_id: issue.parent_id,
           due_date: issue.due_date,
           is_in_sprint: issue.is_in_sprint,
+          issue_type: issue.issue_type,
           responsibles: issueResponsibles,
           projectLinks: projectLinksByIssueId.get(issue.id) || [],
           updates: [],
@@ -764,6 +765,7 @@ export class IssueService {
         parent_id: issue.parent_id,
         due_date: issue.due_date,
         is_in_sprint: issue.is_in_sprint,
+        issue_type: issue.issue_type,
         responsibles: issueResponsibles,
         projectLinks: projectLinksByIssueId.get(issue.id) || [],
         updates,
@@ -1409,5 +1411,30 @@ export class IssueService {
 
     // 6. Удалить связь
     await this.issueProjectRepository.remove(link);
+  }
+
+  /**
+   * Set issue type (REGULAR, BUG, ROUTINE)
+   */
+  async setIssueType(issueId: string, issueType: 'REGULAR' | 'BUG' | 'ROUTINE'): Promise<IssueResponseDTO> {
+    const issue = await this.issueRepository.findOne({
+      where: { id: issueId },
+      relations: ['responsibles', 'responsibles.user', 'projectLinks', 'projectLinks.project'],
+    });
+
+    if (!issue) {
+      throw new Error('Issue not found');
+    }
+
+    // Toggle logic: if already same type, set to REGULAR
+    if (issue.issue_type === issueType && issueType !== 'REGULAR') {
+      issue.issue_type = 'REGULAR';
+    } else {
+      issue.issue_type = issueType;
+    }
+
+    await this.issueRepository.save(issue);
+
+    return new IssueResponseDTO(issue);
   }
 }

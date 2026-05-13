@@ -1,7 +1,7 @@
 import React, { useMemo, useRef, useEffect, useState } from 'react';
 import dayjs from 'dayjs';
 import { Button, Input, DatePicker, Modal, message, Tag, Tooltip } from 'antd';
-import { SearchOutlined, CalendarOutlined, UserAddOutlined, PlusOutlined, ArrowUpOutlined, ArrowDownOutlined, BorderHorizontalOutlined, DeleteOutlined } from '@ant-design/icons';
+import { SearchOutlined, CalendarOutlined, UserAddOutlined, PlusOutlined, ArrowUpOutlined, ArrowDownOutlined, BorderHorizontalOutlined, DeleteOutlined, BugOutlined, ReloadOutlined } from '@ant-design/icons';
 import DraggableIssueRow from './DraggableIssueRow';
 import IssueDetailsPanel from './IssueDetailsPanel';
 import IssueChartPanel from './IssueChartPanel';
@@ -92,6 +92,8 @@ interface IssueTableRowProps {
   onEscalate: (issueId: string) => void;
   onDelegate: (issueId: string) => void;
   onShare: (issueId: string) => void;
+  onMarkAsBug: (issueId: string) => void;
+  onMarkAsRoutine: (issueId: string) => void;
   onRemoveIssue?: (issueId: string) => void; // Handler для удаления issue из списка
   onMouseEnter: () => void;
   onMouseLeave: () => void;
@@ -184,6 +186,8 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
   onEscalate,
   onDelegate,
   onShare,
+  onMarkAsBug,
+  onMarkAsRoutine,
   onRemoveIssue,
   onMouseEnter,
   onMouseLeave,
@@ -935,6 +939,42 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
 
           {/* Ответственные за issue */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginTop: '4px', position: 'relative', zIndex: 100 }}>
+            {/* Bug/Routine type indicator */}
+            {issue.issue_type && issue.issue_type !== 'REGULAR' && (
+              <>
+                {issue.issue_type === 'BUG' && (
+                  <Tooltip title="Баг">
+                    <span style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      width: '18px',
+                      height: '18px',
+                      borderRadius: '50%',
+                      border: '1px solid #fa8c16',
+                    }}>
+                      <BugOutlined style={{ fontSize: '10px', color: '#fa8c16' }} />
+                    </span>
+                  </Tooltip>
+                )}
+                {issue.issue_type === 'ROUTINE' && (
+                  <Tooltip title="Рутина">
+                    <span style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      width: '18px',
+                      height: '18px',
+                      borderRadius: '50%',
+                      border: '1px solid #13c2c2',
+                    }}>
+                      <ReloadOutlined style={{ fontSize: '10px', color: '#13c2c2' }} />
+                    </span>
+                  </Tooltip>
+                )}
+              </>
+            )}
+
             {/* Бадж со статусом из последнего комментария */}
             {(() => {
               // Получаем последний комментарий (последний элемент в updates)
@@ -1238,6 +1278,8 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
               onEscalate={() => onEscalate(issue.id)}
               onDelegate={() => onDelegate(issue.id)}
               onShare={() => onShare(issue.id)}
+              onMarkAsBug={() => onMarkAsBug(issue.id)}
+              onMarkAsRoutine={() => onMarkAsRoutine(issue.id)}
               onUnlink={() => {
                 // Вызываем onRemoveIssue для отвязки задачи от проекта
                 if (onRemoveIssue) {
@@ -1251,6 +1293,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                 }
               }}
               isOriginIssue={isOriginIssue}
+              issueType={issue.issue_type}
             />
           );
         })()}
@@ -1296,8 +1339,13 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
         const hasOriginalContent = update?.originalComment !== undefined;
         const isPreviousCommentsEmpty = header.date === 'last' && !cellValue.trim() && !hasOriginalContent;
 
-        // Проверяем если ячейка дизейбленая (пустая тема или нет предыдущих комментариев)
-        const isCellDisabled = isQuestionEmpty || isPreviousCommentsEmpty;
+        // Проверяем для рутинных вопросов: если нет ответственных, блокируем новые апдейты
+        const isRoutineWithoutResponsibles = issue.issue_type === 'ROUTINE' &&
+          (!issue.responsibles || issue.responsibles.length === 0) &&
+          !update; // Блокируем только создание новых апдейтов, не редактирование существующих
+
+        // Проверяем если ячейка дизейбленая (пустая тема или нет предыдущих комментариев или рутина без ответственных)
+        const isCellDisabled = isQuestionEmpty || isPreviousCommentsEmpty || isRoutineWithoutResponsibles;
 
         // Проверяем, может ли пользователь редактировать этот конкретный комментарий
         const canEditThisCell = canEditThisComment(update?.author_id);

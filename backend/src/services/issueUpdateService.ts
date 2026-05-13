@@ -10,6 +10,8 @@ import { IssueProject } from '../entities/IssueProject';
 import { CompanyUser, CompanyRole } from '../entities/CompanyUser';
 import { ProjectMember } from '../entities/ProjectMember';
 import { Project } from '../entities/Project';
+import { Issue } from '../entities/Issue';
+import { IssueResponsible } from '../entities/IssueResponsible';
 
 export class IssueUpdateService {
   private updateRepository = AppDataSource.getRepository(IssueUpdate);
@@ -18,6 +20,8 @@ export class IssueUpdateService {
   private companyUserRepository = AppDataSource.getRepository(CompanyUser);
   private projectMemberRepository = AppDataSource.getRepository(ProjectMember);
   private projectRepository = AppDataSource.getRepository(Project);
+  private issueRepository = AppDataSource.getRepository(Issue);
+  private issueResponsibleRepository = AppDataSource.getRepository(IssueResponsible);
 
   /**
    * Проверяет, имеет ли пользователь доступ к проекту issue
@@ -135,8 +139,37 @@ export class IssueUpdateService {
 
     const update = this.updateRepository.create(updateData);
 
-    const savedUpdate = await this.updateRepository.save(update);
-    const response = new IssueUpdateResponseDTO(savedUpdate);
+    const savedUpdate = await this.updateRepository.save(update) as unknown as IssueUpdate;
+
+    // For ROUTINE issues: auto-add responsibles from issue to update
+    const issue = await this.issueRepository.findOne({
+      where: { id: dto.issue_id },
+    });
+
+    if (issue && issue.issue_type === 'ROUTINE') {
+      const issueResponsibles = await this.issueResponsibleRepository.find({
+        where: { issue_id: dto.issue_id },
+      });
+
+      if (issueResponsibles.length === 0) {
+        throw new Error('ROUTINE_NO_RESPONSIBLES');
+      }
+
+      for (const responsible of issueResponsibles) {
+        await this.responsibleRepository.save({
+          issue_update_id: savedUpdate.id,
+          user_id: responsible.user_id,
+        });
+      }
+    }
+
+    // Reload update with responsibles
+    const updatedWithResponsibles = await this.updateRepository.findOne({
+      where: { id: savedUpdate.id },
+      relations: ['responsibles', 'responsibles.user'],
+    });
+
+    const response = new IssueUpdateResponseDTO(updatedWithResponsibles || savedUpdate);
     return response;
   }
 

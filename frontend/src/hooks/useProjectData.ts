@@ -61,6 +61,7 @@ const transformIssuesData = (data: any[]): Issue[] => {
     parent_id: issue.parent_id,
     is_in_sprint: issue.is_in_sprint,
     isInSprint: issue.is_in_sprint, // Alias for consistency
+    issue_type: issue.issue_type,
     responsibles: issue.responsibles || [],
     projectLinks: issue.projectLinks || [],
     updates: issue.updates.map((update: any) => {

@@ -26,6 +26,7 @@ export class IssueResponseDTO {
   parent_id?: string | null;
   number?: number | null;
   is_in_sprint?: boolean;
+  issue_type?: 'REGULAR' | 'BUG' | 'ROUTINE';
   created_at!: Date;
   updated_at!: Date;
   responsibles?: Array<{
@@ -73,6 +74,7 @@ export class IssueResponseDTO {
     this.parent_id = data.parent_id;
     this.number = data.number;
     this.is_in_sprint = data.is_in_sprint;
+    this.issue_type = data.issue_type;
     this.created_at = data.created_at;
     this.updated_at = data.updated_at;
 

@@ -262,6 +262,12 @@ export const issueAPI = {
   // Toggle sprint status
   toggleSprint: (id: string, isInSprint: boolean) =>
     api.put(`/issues/${id}`, { is_in_sprint: isInSprint }),
+  // Mark issue as bug (toggle)
+  markAsBug: (issueId: string) => api.post(`/issues/${issueId}/mark-as-bug`),
+  // Mark issue as routine (toggle)
+  markAsRoutine: (issueId: string) => api.post(`/issues/${issueId}/mark-as-routine`),
+  // Mark issue as regular (remove bug/routine)
+  markAsRegular: (issueId: string) => api.post(`/issues/${issueId}/mark-as-regular`),
 };
 
 // Issue Update API

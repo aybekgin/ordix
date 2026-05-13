@@ -855,6 +855,56 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
     }
   };
 
+  const handleMarkAsBug = async (issueId: string) => {
+    try {
+      const response = await issueAPI.markAsBug(issueId);
+      const updatedIssue = response.data.issue;
+
+      // Update local state with new issue_type
+      setIssues((prevIssues) =>
+        prevIssues.map((issue) =>
+          issue.id === issueId
+            ? { ...issue, issue_type: updatedIssue.issue_type }
+            : issue
+        )
+      );
+
+      message.success(
+        updatedIssue.issue_type === 'BUG'
+          ? 'Задача отмечена как баг'
+          : 'Задача отмечена как обычная'
+      );
+    } catch (error: any) {
+      message.error(error.response?.data?.error || 'Не удалось изменить тип задачи');
+      throw error;
+    }
+  };
+
+  const handleMarkAsRoutine = async (issueId: string) => {
+    try {
+      const response = await issueAPI.markAsRoutine(issueId);
+      const updatedIssue = response.data.issue;
+
+      // Update local state with new issue_type
+      setIssues((prevIssues) =>
+        prevIssues.map((issue) =>
+          issue.id === issueId
+            ? { ...issue, issue_type: updatedIssue.issue_type }
+            : issue
+        )
+      );
+
+      message.success(
+        updatedIssue.issue_type === 'ROUTINE'
+          ? 'Задача отмечена как рутина'
+          : 'Задача отмечена как обычная'
+      );
+    } catch (error: any) {
+      message.error(error.response?.data?.error || 'Не удалось изменить тип задачи');
+      throw error;
+    }
+  };
+
   const handleCellBlurByKey = async (cellKey: string) => {
     // Извлекаем issueId и columnDate из cellKey
     // cellKey format: `${issue.id}-${header.date}`
@@ -1439,6 +1489,7 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
       const finalStatusTypeFromBackend = savedStatus?.status_type || statusToSend;
       const finalId = savedStatus?.id;
       const finalCreatedAt = savedStatus?.created_at;
+      const finalResponsibles = savedStatus?.responsibles || [];
 
       // Конвертируем created_at в формат date (DD.MM.YYYY)
       let finalDate = columnDate;
@@ -1469,6 +1520,7 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
                       comment: finalComment,
                       originalComment: finalComment,
                       statusType: finalStatusTypeFromBackend,
+                      responsibles: finalResponsibles,
                     }
                   : u;
               }),
@@ -1498,6 +1550,7 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
                       comment: finalComment,
                       originalComment: finalComment,
                       statusType: finalStatusTypeFromBackend,
+                      responsibles: finalResponsibles,
                     }
                   : u;
               }),
@@ -2343,6 +2396,22 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
                   // Open share modal
                   setSharingIssueId(issueId);
                   setShareModalOpen(true);
+                }}
+                onMarkAsBug={async (issueId) => {
+                  // Сбрасываем editingCellKey чтобы меню не переоткрылось
+                  stopEditing();
+
+                  // Call handleMarkAsBug with issueId
+                  // QuestionActionsMenu will handle closing itself
+                  await handleMarkAsBug(issueId);
+                }}
+                onMarkAsRoutine={async (issueId) => {
+                  // Сбрасываем editingCellKey чтобы меню не переоткрылось
+                  stopEditing();
+
+                  // Call handleMarkAsRoutine with issueId
+                  // QuestionActionsMenu will handle closing itself
+                  await handleMarkAsRoutine(issueId);
                 }}
                 onRemoveIssue={handleRemoveIssue}
                 onIssueUpdate={handleIssueUpdate}

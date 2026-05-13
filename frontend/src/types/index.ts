@@ -182,6 +182,7 @@ export interface Issue {
   parent_id?: string | null;
   is_in_sprint?: boolean;
   isInSprint?: boolean; // Alias for is_in_sprint
+  issue_type?: 'REGULAR' | 'BUG' | 'ROUTINE';
   responsibles?: { id: string; name: string; account: string }[];
   projectLinks?: IssueProject[];  // Связи с проектами
   isTemporary?: boolean;

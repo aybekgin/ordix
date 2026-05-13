@@ -5,6 +5,9 @@ import { SprintIssueSnapshotResponsible } from '../entities/SprintIssueSnapshotR
 import { Issue } from '../entities/Issue';
 import { Project } from '../entities/Project';
 import { IssueUpdate, StatusType } from '../entities/IssueUpdate';
+import { IssueProject, IssueLinkType } from '../entities/IssueProject';
+import { IssueResponsible } from '../entities/IssueResponsible';
+import { RoutineIssueLink } from '../entities/RoutineIssueLink';
 
 export class SprintService {
   private sprintReleaseRepository = AppDataSource.getRepository(SprintRelease);
@@ -13,6 +16,9 @@ export class SprintService {
   private issueRepository = AppDataSource.getRepository(Issue);
   private projectRepository = AppDataSource.getRepository(Project);
   private issueUpdateRepository = AppDataSource.getRepository(IssueUpdate);
+  private issueProjectRepository = AppDataSource.getRepository(IssueProject);
+  private issueResponsibleRepository = AppDataSource.getRepository(IssueResponsible);
+  private routineIssueLinkRepository = AppDataSource.getRepository(RoutineIssueLink);
 
   /**
    * Pack sprint - create sprint_release and link issues
@@ -117,6 +123,11 @@ export class SprintService {
       ) {
         issue.completed_in_sprint = true;
         await this.issueRepository.save(issue);
+
+        // If issue is ROUTINE type, clone it for next sprint
+        if (issue.issue_type === 'ROUTINE') {
+          await this.cloneRoutineIssue(issue, projectId, project.company_id);
+        }
       }
     }
 
@@ -210,5 +221,56 @@ export class SprintService {
       where: { id: sprintReleaseId },
       relations: ['project'],
     });
+  }
+
+  /**
+   * Clone routine issue for next sprint
+   * Creates identical copy with ORIGIN link to project where routine was finished
+   */
+  private async cloneRoutineIssue(
+    originIssue: Issue,
+    projectId: string,
+    companyId: string
+  ): Promise<void> {
+    // Create clone issue
+    const cloneIssue = this.issueRepository.create({
+      name: originIssue.name,
+      due_date: originIssue.due_date,
+      assignee_id: originIssue.assignee_id,
+      parent_id: originIssue.parent_id,
+      issue_type: 'ROUTINE', // Clone stays routine
+      is_in_sprint: true, // Clone starts in sprint
+      completed_in_sprint: false,
+    });
+
+    const savedClone = await this.issueRepository.save(cloneIssue);
+
+    // Create ORIGIN project link for clone
+    const projectLink = this.issueProjectRepository.create({
+      issue_id: savedClone.id,
+      project_id: projectId,
+      link_type: IssueLinkType.ORIGIN,
+    });
+    await this.issueProjectRepository.save(projectLink);
+
+    // Copy responsibles from origin to clone
+    const originResponsibles = await this.issueResponsibleRepository.find({
+      where: { issue_id: originIssue.id },
+    });
+
+    for (const responsible of originResponsibles) {
+      const cloneResponsible = this.issueResponsibleRepository.create({
+        issue_id: savedClone.id,
+        user_id: responsible.user_id,
+      });
+      await this.issueResponsibleRepository.save(cloneResponsible);
+    }
+
+    // Create routine link between origin and clone
+    const routineLink = this.routineIssueLinkRepository.create({
+      origin_id: originIssue.id,
+      clone_id: savedClone.id,
+    });
+    await this.routineIssueLinkRepository.save(routineLink);
   }
 }

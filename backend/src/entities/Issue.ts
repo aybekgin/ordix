@@ -72,4 +72,7 @@ export class Issue {
 
   @Column({ type: 'boolean', default: false })
   completed_in_sprint!: boolean;
+
+  @Column({ type: 'enum', enum: ['REGULAR', 'BUG', 'ROUTINE'], default: 'REGULAR' })
+  issue_type!: 'REGULAR' | 'BUG' | 'ROUTINE';
 }

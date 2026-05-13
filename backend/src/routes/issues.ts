@@ -439,4 +439,61 @@ router.delete('/:id/projects/:projectId', canEditIssue, async (req: Request, res
   }
 });
 
+/**
+ * POST /api/issues/:id/mark-as-bug
+ * Toggle issue as bug
+ */
+router.post('/:id/mark-as-bug', canEditIssue, async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params as { id: string };
+
+    const issue = await issueService.setIssueType(id, 'BUG');
+
+    res.status(200).json({
+      message: 'Issue marked as bug',
+      issue,
+    });
+  } catch (error: any) {
+    res.status(400).json({ error: error.message || 'Failed to mark issue as bug' });
+  }
+});
+
+/**
+ * POST /api/issues/:id/mark-as-routine
+ * Toggle issue as routine
+ */
+router.post('/:id/mark-as-routine', canEditIssue, async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params as { id: string };
+
+    const issue = await issueService.setIssueType(id, 'ROUTINE');
+
+    res.status(200).json({
+      message: 'Issue marked as routine',
+      issue,
+    });
+  } catch (error: any) {
+    res.status(400).json({ error: error.message || 'Failed to mark issue as routine' });
+  }
+});
+
+/**
+ * POST /api/issues/:id/mark-as-regular
+ * Set issue back to regular (toggle off bug/routine)
+ */
+router.post('/:id/mark-as-regular', canEditIssue, async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params as { id: string };
+
+    const issue = await issueService.setIssueType(id, 'REGULAR');
+
+    res.status(200).json({
+      message: 'Issue marked as regular',
+      issue,
+    });
+  } catch (error: any) {
+    res.status(400).json({ error: error.message || 'Failed to mark issue as regular' });
+  }
+});
+
 export default router;
