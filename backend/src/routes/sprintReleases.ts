@@ -95,7 +95,7 @@ router.get('/:id/issues', authMiddleware, async (req: Request, res: Response) =>
 
 /**
  * DELETE /api/sprint-releases/:id
- * Unpack sprint - restore completed issues and delete sprint release
+ * Cancel release - restore completed issues and delete sprint release
  * Requires: ProjectPermission.OWNER or ProjectPermission.EDITOR
  */
 router.delete('/:id', authMiddleware, async (req: Request, res: Response) => {
@@ -131,14 +131,14 @@ router.delete('/:id', authMiddleware, async (req: Request, res: Response) => {
       });
     });
 
-    await sprintService.unpackSprint(id as string, req.userId);
+    await sprintService.cancelRelease(id as string, req.userId);
 
     res.json({
-      message: 'Sprint unpacked successfully',
+      message: 'Sprint release cancelled successfully',
     });
   } catch (error: any) {
     if (!res.headersSent) {
-      res.status(400).json({ error: error.message || 'Failed to unpack sprint' });
+      res.status(400).json({ error: error.message || 'Failed to cancel release' });
     }
   }
 });

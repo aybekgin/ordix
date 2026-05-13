@@ -248,11 +248,11 @@ router.delete('/:id', requireProjectAccess, async (req: Request, res: Response) 
 });
 
 /**
- * POST /api/projects/:id/pack-sprint
- * Упаковать спринт - создать sprint_release и связать вопросы
+ * POST /api/projects/:id/release-sprint
+ * Выпустить релиз - создать sprint_release и связать вопросы
  * Requires EDITOR or higher
  */
-router.post('/:id/pack-sprint', requireProjectAccess, requireProjectEdit, async (req: Request, res: Response) => {
+router.post('/:id/release-sprint', requireProjectAccess, requireProjectEdit, async (req: Request, res: Response) => {
   try {
     const { id } = req.params as any;
     const userId = req.userId;
@@ -265,14 +265,14 @@ router.post('/:id/pack-sprint', requireProjectAccess, requireProjectEdit, async 
     const { SprintService } = await import('../services/sprintService');
     const sprintService = new SprintService();
 
-    const sprintRelease = await sprintService.packSprint(id, userId);
+    const sprintRelease = await sprintService.releaseSprint(id, userId);
 
     res.status(201).json({
-      message: 'Sprint packed successfully',
+      message: 'Sprint released successfully',
       sprint: sprintRelease,
     });
   } catch (error: any) {
-    res.status(400).json({ error: error.message || 'Failed to pack sprint' });
+    res.status(400).json({ error: error.message || 'Failed to release sprint' });
   }
 });
 

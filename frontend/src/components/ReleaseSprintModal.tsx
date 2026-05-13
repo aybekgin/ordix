@@ -2,7 +2,7 @@ import { Modal, Form, Input, App, Alert } from 'antd';
 import { useEffect, useState } from 'react';
 import { projectAPI } from '../services/api';
 
-interface PackSprintModalProps {
+interface ReleaseSprintModalProps {
   visible: boolean;
   projectId: string;
   initialName: string | null;
@@ -12,7 +12,7 @@ interface PackSprintModalProps {
   onSuccess: () => void;
 }
 
-export const PackSprintModal = ({
+export const ReleaseSprintModal = ({
   visible,
   projectId,
   initialName,
@@ -20,7 +20,7 @@ export const PackSprintModal = ({
   issuesCount,
   onClose,
   onSuccess,
-}: PackSprintModalProps) => {
+}: ReleaseSprintModalProps) => {
   const [form] = Form.useForm();
   const { message } = App.useApp();
   const [error, setError] = useState<string | null>(null);
@@ -48,10 +48,10 @@ export const PackSprintModal = ({
         });
       }
 
-      // Pack sprint
-      await projectAPI.packSprint(projectId);
+      // Release sprint
+      await projectAPI.releaseSprint(projectId);
 
-      message.success('Спринт упакован');
+      message.success('Релиз выпущен');
       onSuccess();
       onClose();
     } catch (error: any) {
@@ -59,18 +59,18 @@ export const PackSprintModal = ({
         // Form validation error
         return;
       }
-      const errorMessage = error.response?.data?.error || 'Ошибка при упаковке спринта';
+      const errorMessage = error.response?.data?.error || 'Ошибка при выпуске релиза';
       setError(errorMessage);
     }
   };
 
   return (
     <Modal
-      title="Упаковать спринт"
+      title="Выпустить релиз"
       open={visible}
       onOk={handleSubmit}
       onCancel={onClose}
-      okText="Упаковать"
+      okText="Выпустить"
       cancelText="Отмена"
       width={500}
     >

@@ -11,7 +11,7 @@ export default function SprintListPage() {
   const { projectId } = useParams<{ projectId: string }>();
   const [sprints, setSprints] = useState<SprintRelease[]>([]);
   const [loading, setLoading] = useState(false);
-  const [unpackModalOpen, setUnpackModalOpen] = useState(false);
+  const [cancelReleaseModalOpen, setCancelReleaseModalOpen] = useState(false);
   const [selectedSprint, setSelectedSprint] = useState<SprintRelease | null>(null);
   const [projectCode, setProjectCode] = useState<string | null>(null);
 
@@ -42,22 +42,22 @@ export default function SprintListPage() {
     }
   };
 
-  const showUnpackModal = (sprint: SprintRelease) => {
+  const showCancelReleaseModal = (sprint: SprintRelease) => {
     setSelectedSprint(sprint);
-    setUnpackModalOpen(true);
+    setCancelReleaseModalOpen(true);
   };
 
-  const handleUnpack = async () => {
+  const handleCancelRelease = async () => {
     if (!selectedSprint) return;
 
     try {
-      await sprintAPI.unpack(selectedSprint.id);
-      message.success('Спринт успешно отменён');
-      setUnpackModalOpen(false);
+      await sprintAPI.cancelRelease(selectedSprint.id);
+      message.success('Релиз успешно отменён');
+      setCancelReleaseModalOpen(false);
       setSelectedSprint(null);
       fetchSprints();
     } catch (error: any) {
-      message.error(error.response?.data?.error || 'Не удалось отменить спринт');
+      message.error(error.response?.data?.error || 'Не удалось отменить релиз');
     }
   };
 
@@ -158,8 +158,8 @@ export default function SprintListPage() {
             danger
             shape="circle"
             icon={<StopOutlined />}
-            onClick={() => showUnpackModal(record)}
-            title="Отменить упаковку"
+            onClick={() => showCancelReleaseModal(record)}
+            title="Отменить релиз"
           />
         </Space>
       ),
@@ -189,19 +189,19 @@ export default function SprintListPage() {
       </Spin>
 
       <Modal
-        title="Отменить упаковку спринта"
-        open={unpackModalOpen}
-        onOk={handleUnpack}
+        title="Отменить релиз спринта"
+        open={cancelReleaseModalOpen}
+        onOk={handleCancelRelease}
         onCancel={() => {
-          setUnpackModalOpen(false);
+          setCancelReleaseModalOpen(false);
           setSelectedSprint(null);
         }}
-        okText="Отменить упаковку"
+        okText="Отменить релиз"
         cancelText="Закрыть"
         okButtonProps={{ danger: true }}
       >
         <p>
-          Вы действительно хотите отменить упаковку спринта <strong>«{selectedSprint?.name || 'Без названия'}»</strong>?
+          Вы действительно хотите отменить выпуск релиза <strong>«{selectedSprint?.name || 'Без названия'}»</strong>?
         </p>
         <p style={{ marginTop: '16px', color: '#8c8c8c' }}>
           Все завершённые задачи в спринте будут возвращены в список вопросов проекта, а релиз спринта будет удалён.

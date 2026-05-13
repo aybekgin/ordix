@@ -6,7 +6,7 @@ import { useProjectData } from '../hooks/useProjectData';
 import { IssueTableContainer } from '../components';
 import { SprintEditorModal } from '../components/SprintEditorModal';
 import { SprintViewModal } from '../components/SprintViewModal';
-import { PackSprintModal } from '../components/PackSprintModal';
+import { ReleaseSprintModal } from '../components/ReleaseSprintModal';
 import { useLayoutActions } from '../components/Layout';
 import { issueAPI } from '../services/api';
 
@@ -27,7 +27,7 @@ export default function ProjectDetailsPage() {
   const { setHeaderActions } = useLayoutActions();
   const [sprintViewVisible, setSprintViewVisible] = useState(false);
   const [sprintEditorVisible, setSprintEditorVisible] = useState(false);
-  const [packSprintVisible, setPackSprintVisible] = useState(false);
+  const [releaseSprintVisible, setReleaseSprintVisible] = useState(false);
   const [sprintLabelHovered, setSprintLabelHovered] = useState(false);
 
   // Load project data using custom hook
@@ -50,12 +50,12 @@ export default function ProjectDetailsPage() {
     refreshProject,
   } = useProjectData(projectCodeParam);
 
-  const handlePackSprint = useCallback(() => {
+  const handleReleaseSprint = useCallback(() => {
     if (!loadedProjectId) return;
-    setPackSprintVisible(true);
+    setReleaseSprintVisible(true);
   }, [loadedProjectId]);
 
-  const handlePackSprintSuccess = useCallback(async () => {
+  const handleReleaseSprintSuccess = useCallback(async () => {
     if (!loadedProjectId) return;
 
     try {
@@ -107,7 +107,7 @@ export default function ProjectDetailsPage() {
           Релизы
         </Button>
 
-        {/* Pack sprint button */}
+        {/* Release sprint button */}
         <Button
           type="primary"
           size="middle"
@@ -115,16 +115,16 @@ export default function ProjectDetailsPage() {
             backgroundColor: '#52c41a',
             borderColor: '#52c41a',
           }}
-          onClick={handlePackSprint}
+          onClick={handleReleaseSprint}
         >
-          Упаковать спринт
+          Выпустить релиз
         </Button>
       </div>
     );
 
     // Cleanup on unmount
     return () => setHeaderActions(null);
-  }, [setHeaderActions, projectSprintName, userPermission, sprintLabelHovered, handlePackSprint, loadedProjectId, navigate]);
+  }, [setHeaderActions, projectSprintName, userPermission, sprintLabelHovered, handleReleaseSprint, loadedProjectId, navigate]);
 
   if (loading) {
     return (
@@ -173,16 +173,16 @@ export default function ProjectDetailsPage() {
         onSuccess={refreshProject}
       />
 
-      {/* Pack sprint modal */}
-      {packSprintVisible && (
-        <PackSprintModal
-          visible={packSprintVisible}
+      {/* Release sprint modal */}
+      {releaseSprintVisible && (
+        <ReleaseSprintModal
+          visible={releaseSprintVisible}
           projectId={loadedProjectId || ''}
           initialName={projectSprintName}
           initialGoal={projectSprintGoal}
           issuesCount={issues.filter(issue => issue.isInSprint).length}
-          onClose={() => setPackSprintVisible(false)}
-          onSuccess={handlePackSprintSuccess}
+          onClose={() => setReleaseSprintVisible(false)}
+          onSuccess={handleReleaseSprintSuccess}
         />
       )}
     </>

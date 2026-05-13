@@ -21,9 +21,9 @@ export class SprintService {
   private routineIssueLinkRepository = AppDataSource.getRepository(RoutineIssueLink);
 
   /**
-   * Pack sprint - create sprint_release and link issues
+   * Release sprint - create sprint_release and link issues
    */
-  async packSprint(projectId: string, userId: string): Promise<SprintRelease> {
+  async releaseSprint(projectId: string, userId: string): Promise<SprintRelease> {
     // Get project with sprint name/goal
     const project = await this.projectRepository.findOne({
       where: { id: projectId },
@@ -173,9 +173,9 @@ export class SprintService {
   }
 
   /**
-   * Unpack sprint - restore completed issues and delete sprint release
+   * Cancel release - restore completed issues and delete sprint release
    */
-  async unpackSprint(sprintReleaseId: string, userId: string): Promise<void> {
+  async cancelRelease(sprintReleaseId: string, userId: string): Promise<void> {
     // Get sprint release
     const sprintRelease = await this.sprintReleaseRepository.findOne({
       where: { id: sprintReleaseId },
