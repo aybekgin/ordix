@@ -39,12 +39,14 @@ export class IssueUpdateResponseDTO {
   created_at!: Date;
   updated_at!: Date;
   responsibles?: { id: string; name: string; account: string }[];
+  issue_is_in_sprint?: boolean; // Текущее значение is_in_sprint у issue (после возможного авто-добавления)
 
   constructor(data: any) {
     this.id = data.id;
     this.issue_id = data.issue_id;
     this.author_id = data.author_id;
     this.project_id = data.project_id || null;
+    this.issue_is_in_sprint = data.issue_is_in_sprint;
 
     // Добавляем информацию о проекте если есть
     if (data.project) {

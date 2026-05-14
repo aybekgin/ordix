@@ -7,10 +7,7 @@ import {
   ManyToOne,
   OneToMany,
   JoinColumn,
-  ManyToMany,
-  JoinTable,
 } from 'typeorm';
-import { User } from './User';
 import { IssueUpdate } from './IssueUpdate';
 import { IssueResponsible } from './IssueResponsible';
 import { IssueProject } from './IssueProject';
@@ -27,17 +24,10 @@ export class Issue {
   due_date!: string | null;
 
   @Column({ type: 'uuid', nullable: true })
-  assignee_id!: string | null;
-
-  @Column({ type: 'uuid', nullable: true })
   parent_id!: string | null;
 
   @Column({ type: 'int', nullable: true })
   number!: number | null;
-
-  @ManyToOne(() => User, { eager: false })
-  @JoinColumn({ name: 'assignee_id' })
-  assignee!: User | null;
 
   @ManyToOne(() => Issue, (issue) => issue.children, {
     eager: false,

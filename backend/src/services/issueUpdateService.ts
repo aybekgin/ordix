@@ -163,13 +163,22 @@ export class IssueUpdateService {
       }
     }
 
+    // Auto-add issue to sprint on any new update (unless already shipped in past sprint)
+    if (issue && !issue.is_in_sprint && !issue.completed_in_sprint) {
+      issue.is_in_sprint = true;
+      await this.issueRepository.save(issue);
+    }
+
     // Reload update with responsibles
     const updatedWithResponsibles = await this.updateRepository.findOne({
       where: { id: savedUpdate.id },
       relations: ['responsibles', 'responsibles.user'],
     });
 
-    const response = new IssueUpdateResponseDTO(updatedWithResponsibles || savedUpdate);
+    const response = new IssueUpdateResponseDTO({
+      ...(updatedWithResponsibles || savedUpdate),
+      issue_is_in_sprint: issue?.is_in_sprint ?? undefined,
+    });
     return response;
   }
 

@@ -29,7 +29,6 @@ export class IssueService {
     const issue = this.issueRepository.create({
       name: dto.name,
       due_date: dto.due_date || null,
-      assignee_id: dto.assignee_id || null,
       parent_id: dto.parent_id || null,
       // number будет установлен триггером БД, не передаём его
     });
@@ -346,17 +345,6 @@ export class IssueService {
   }
 
   /**
-   * Получить issues исполнителя
-   */
-  async getIssuesByAssignee(assigneeId: string): Promise<IssueResponseDTO[]> {
-    const issues = await this.issueRepository.find({
-      where: { assignee_id: assigneeId },
-    });
-
-    return issues.map((i) => new IssueResponseDTO(i));
-  }
-
-  /**
    * Обновить issue
    */
   async updateIssue(issueId: string, dto: UpdateIssueDTO): Promise<IssueResponseDTO | null> {
@@ -375,9 +363,6 @@ export class IssueService {
     }
     if (dto.due_date !== undefined) {
       issue.due_date = dto.due_date;
-    }
-    if (dto.assignee_id !== undefined) {
-      issue.assignee_id = dto.assignee_id;
     }
     if (dto.parent_id !== undefined) {
       // Валидация parent_id: нельзя установить себя или своего потомка как родителя

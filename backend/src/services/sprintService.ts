@@ -236,7 +236,6 @@ export class SprintService {
     const cloneIssue = this.issueRepository.create({
       name: originIssue.name,
       due_date: originIssue.due_date,
-      assignee_id: originIssue.assignee_id,
       parent_id: originIssue.parent_id,
       issue_type: 'ROUTINE', // Clone stays routine
       is_in_sprint: true, // Clone starts in sprint

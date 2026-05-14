@@ -215,7 +215,6 @@ export const issueAPI = {
     const queryString = params.toString();
     return api.get(`/issues/project/${projectId}/with-updates${queryString ? `?${queryString}` : ''}`);
   },
-  getByAssignee: (assigneeId: string) => api.get(`/issues/assignee/${assigneeId}`),
   getRootByProject: (projectId: string) => api.get(`/issues/project/${projectId}/root`),
   getChildren: (parentId: string) => api.get(`/issues/${parentId}/children`),
   getWithHierarchy: (id: string) => api.get(`/issues/${id}/hierarchy`),
@@ -335,6 +334,16 @@ export const sprintAPI = {
   getById: (id: string) => api.get(`/sprint-releases/${id}`),
   getIssues: (id: string) => api.get(`/sprint-releases/${id}/issues`),
   cancelRelease: (id: string) => api.delete(`/sprint-releases/${id}`),
+};
+
+// Reports API (statistics dashboard)
+export const reportAPI = {
+  daily: (projectId: string, date: string) =>
+    api.get(`/reports/projects/${projectId}/daily`, {
+      params: { date },
+    }),
+  sprint: (projectId: string) =>
+    api.get(`/reports/projects/${projectId}/sprint`),
 };
 
 // Aliases for backward compatibility and convenience

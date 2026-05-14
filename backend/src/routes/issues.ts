@@ -17,7 +17,7 @@ router.use(authMiddleware);
  */
 router.post('/', canCreateIssue, async (req: Request, res: Response) => {
   try {
-    const { project_id, name, due_date, assignee_id, parent_id, insert_after_id, insert_before_id } = req.body;
+    const { project_id, name, due_date, parent_id, insert_after_id, insert_before_id } = req.body;
 
     if (!project_id || !name) {
       res.status(400).json({
@@ -30,7 +30,6 @@ router.post('/', canCreateIssue, async (req: Request, res: Response) => {
       project_id,
       name,
       due_date,
-      assignee_id,
       parent_id,
       insert_after_id,
       insert_before_id,
@@ -141,20 +140,6 @@ router.get('/project/:projectId', async (req: Request, res: Response) => {
   try {
     const { projectId } = req.params as any;
     const issues = await issueService.getIssuesByProject(projectId);
-    res.json(issues);
-  } catch (error: any) {
-    res.status(500).json({ error: error.message || 'Failed to fetch issues' });
-  }
-});
-
-/**
- * GET /api/issues/assignee/:assigneeId
- * Получить issues исполнителя
- */
-router.get('/assignee/:assigneeId', async (req: Request, res: Response) => {
-  try {
-    const { assigneeId } = req.params as any;
-    const issues = await issueService.getIssuesByAssignee(assigneeId);
     res.json(issues);
   } catch (error: any) {
     res.status(500).json({ error: error.message || 'Failed to fetch issues' });

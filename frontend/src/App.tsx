@@ -27,6 +27,7 @@ import CompanyMembersPage from './pages/CompanyMembersPage';
 import AccessDeniedPage from './pages/AccessDeniedPage';
 import SprintListPage from './pages/SprintListPage';
 import SprintDetailsPage from './pages/SprintDetailsPage';
+import StatisticsDashboard from './pages/StatisticsDashboard';
 
 // Components
 import ProtectedRoute from './components/ProtectedRoute';
@@ -116,6 +117,7 @@ function App() {
                 <Route path="/projects/:projectCode" element={<ProjectDetailsPage />} />
                 <Route path="/projects/:projectCode/members" element={<ProjectMembersPage />} />
                 <Route path="/projects/:projectId/sprints" element={<SprintListPage />} />
+                <Route path="/projects/:projectId/statistics" element={<StatisticsDashboard />} />
                 <Route path="/sprints/:sprintId" element={<SprintDetailsPage />} />
               </Route>
 

@@ -86,7 +86,7 @@ export default function ProjectDetailsPage() {
             style={{ fontSize: '14px', color: '#595959' }}
             onClick={() => setSprintViewVisible(true)}
           >
-            Sprint: <strong>{projectSprintName || 'Без названия'}</strong>
+            Sprint: <strong>{projectSprintName || 'Без спринта'}</strong>
           </span>
           {canEdit && sprintLabelHovered && (
             <EditOutlined
@@ -105,6 +105,14 @@ export default function ProjectDetailsPage() {
           onClick={() => navigate(`/projects/${loadedProjectId}/sprints`)}
         >
           Релизы
+        </Button>
+
+        {/* Statistics dashboard button */}
+        <Button
+          size="middle"
+          onClick={() => navigate(`/projects/${loadedProjectId}/statistics`)}
+        >
+          Статистика
         </Button>
 
         {/* Release sprint button */}

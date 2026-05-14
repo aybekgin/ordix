@@ -1490,6 +1490,18 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
       const finalId = savedStatus?.id;
       const finalCreatedAt = savedStatus?.created_at;
       const finalResponsibles = savedStatus?.responsibles || [];
+      const issueIsInSprintFromBackend = savedStatus?.issue_is_in_sprint;
+
+      // Auto-sync sprint badge: backend may have flipped issue.is_in_sprint to true
+      if (!isEditing && issueIsInSprintFromBackend === true) {
+        setIssues((prevIssues) =>
+          prevIssues.map((i) =>
+            i.id === issueId && !i.is_in_sprint
+              ? { ...i, is_in_sprint: true, isInSprint: true }
+              : i
+          )
+        );
+      }
 
       // Конвертируем created_at в формат date (DD.MM.YYYY)
       let finalDate = columnDate;
