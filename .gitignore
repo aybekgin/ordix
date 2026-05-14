@@ -63,7 +63,7 @@ Thumbs.db
 .pnp.*
 
 # Docker
-.dockerignore
+# (intentionally do NOT ignore .dockerignore — it must ship with the repo)
 
 # Wiki - Persistent Knowledge System
 # wiki/raw/ - committed (immutable sources)
