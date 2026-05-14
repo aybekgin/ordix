@@ -6,6 +6,35 @@ Entry types: `ingest`, `query`, `lint`, `sync`, `refactor`, `init`
 
 ---
 
+## [2026-05-15] sync | Statistics Dashboard feature + remove assignee_id
+
+**Action**: Implemented project statistics page with red-flags, sprint/daily comparison, PDF export. Removed deprecated `Issue.assignee_id`.
+
+**Commit**: `18a607e` Добавить страницу статистики проекта с редфлагами и PDF-экспортом
+
+**New files**:
+- `backend/src/services/reportService.ts` — report computation logic
+- `backend/src/routes/reports.ts` — `/api/reports/projects/:id/daily|sprint`
+- `backend/src/migrations/1778620000000-RemoveAssigneeFromIssues.ts`
+- `frontend/src/pages/StatisticsDashboard.tsx` — main page (`/projects/:id/statistics`)
+- `frontend/src/utils/StatisticsPdfDocument.tsx` — PDF via @react-pdf/renderer
+
+**Modified**:
+- `Issue` entity — removed `assignee_id`, `assignee`
+- DTOs, services, routes — cleaned assignee_id references
+- `issueUpdateService.createUpdate` — auto-sets `is_in_sprint=true` on new update
+- `sprintService.cloneRoutineIssue` — no longer copies assignee_id
+
+**New pages**:
+- [[Features/Statistics-Dashboard]] — feature documentation
+
+**Decisions**:
+- Removed `assignee_id` from `issues` table (legacy, replaced by `IssueResponsible` junction)
+- PDF format: Roboto from jsDelivr CDN (Apache 2.0), single column, no emojis
+- Auto-add to sprint logic: triggers on new IssueUpdate, skips if `completed_in_sprint=true`
+
+---
+
 ## [2026-04-29] init | Wiki system initialized
 
 **Action**: Created LLM Wiki infrastructure for Ordix project

@@ -1,7 +1,7 @@
 # Ordix Wiki Index
 
-**Last updated**: 2026-04-29
-**Total pages**: 11
+**Last updated**: 2026-05-15
+**Total pages**: 12
 **Status**: Core knowledge base established
 
 ---
@@ -52,7 +52,7 @@ This index catalogs all pages in the Ordix wiki. Automatically maintained by Cla
 
 *User-facing features and functionality*
 
-(No pages yet - high-value features to document: Issue Management, RBAC, Project Hierarchies)
+- [[Features/Statistics-Dashboard]] — Daily/sprint stats with red-flags + PDF export
 
 ---
 
@@ -78,11 +78,11 @@ This index catalogs all pages in the Ordix wiki. Automatically maintained by Cla
 - **Entities**: 6 (User, Company, Project, Issue, IssueUpdate, IssueProject)
 - **Concepts**: 2 (Authentication, Permissions)
 - **Architecture**: 2 (Project-Overview, Domain-Model)
-- **Features**: 0
+- **Features**: 1 (Statistics-Dashboard)
 - **Comparisons**: 0
 - **Decisions**: 2 (002-Switch-to-Keycloak, 003-Company-Deletion-Behavior)
 
-**Total**: 12 pages
+**Total**: 13 pages
 
 ---
 
