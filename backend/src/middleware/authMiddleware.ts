@@ -3,6 +3,7 @@ import { verifyAccessToken, JWTPayload } from '../utils/jwtUtils';
 import { verifyKeycloakToken } from '../utils/keycloakTokenVerifier';
 import { AppDataSource } from '../config/database';
 import { User } from '../entities/User';
+import { resolveOrProvisionUser } from '../utils/userAutoProvision';
 
 /**
  * Hybrid authentication middleware
@@ -44,22 +45,16 @@ export const authMiddleware = async (req: Request, res: Response, next: NextFunc
         raw: keycloakPayload,
       };
 
-      // Try to load user from ordix_db by keycloak_id
+      // Resolve (or auto-provision) the matching Ordix user.
       try {
         const userRepository = AppDataSource.getRepository(User);
-        const user = await userRepository.findOne({
-          where: { keycloak_id: keycloakPayload.sub },
-        });
-
+        const user = await resolveOrProvisionUser(userRepository, keycloakPayload);
         if (user) {
           req.ordixUser = user;
-          // For backward compatibility with legacy code
-          req.userId = user.id;
-        } else {
-          console.warn(`User with keycloak_id ${keycloakPayload.sub} not found in ordix_db`);
+          req.userId = user.id; // legacy req.userId support
         }
       } catch (dbError: any) {
-        console.error('Failed to load user from ordix_db:', dbError.message);
+        console.error('Failed to load/provision user from ordix_db:', dbError.message);
       }
 
       next();
@@ -122,16 +117,12 @@ export const optionalAuthMiddleware = async (req: Request, res: Response, next: 
           raw: keycloakPayload,
         };
 
-        // Try to load user from ordix_db by keycloak_id
+        // Resolve (or auto-provision) the matching Ordix user (optional path).
         try {
           const userRepository = AppDataSource.getRepository(User);
-          const user = await userRepository.findOne({
-            where: { keycloak_id: keycloakPayload.sub },
-          });
-
+          const user = await resolveOrProvisionUser(userRepository, keycloakPayload);
           if (user) {
             req.ordixUser = user;
-            // For backward compatibility with legacy code
             req.userId = user.id;
           }
         } catch (dbError: any) {

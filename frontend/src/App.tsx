@@ -28,6 +28,7 @@ import AccessDeniedPage from './pages/AccessDeniedPage';
 import SprintListPage from './pages/SprintListPage';
 import SprintDetailsPage from './pages/SprintDetailsPage';
 import StatisticsDashboard from './pages/StatisticsDashboard';
+import OnboardingPage from './pages/OnboardingPage';
 
 // Components
 import ProtectedRoute from './components/ProtectedRoute';
@@ -99,6 +100,16 @@ function App() {
               <Routes>
               {/* Public Routes */}
               <Route path="/access-denied" element={<AccessDeniedPage />} />
+
+              {/* Onboarding — authenticated but no company yet */}
+              <Route
+                path="/onboarding"
+                element={
+                  <ProtectedRoute requireCompany={false}>
+                    <OnboardingPage />
+                  </ProtectedRoute>
+                }
+              />
 
               {/* Protected Routes */}
               <Route

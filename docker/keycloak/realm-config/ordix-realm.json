@@ -3,6 +3,7 @@
   "enabled": true,
   "displayName": "Ordix",
   "displayNameHtml": "<div class=\"kc-logo-text\"><span>Ordix</span></div>",
+  "loginTheme": "ordix",
   "sslRequired": "external",
   "registrationAllowed": true,
   "registrationEmailAsUsername": false,

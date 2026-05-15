@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import { verifyKeycloakToken, KeycloakTokenPayload } from '../utils/keycloakTokenVerifier';
 import { AppDataSource } from '../config/database';
 import { User } from '../entities/User';
+import { resolveOrProvisionUser } from '../utils/userAutoProvision';
 
 /**
  * Extend Express Request to include user information from Keycloak token
@@ -74,23 +75,17 @@ export async function keycloakAuthMiddleware(
       raw: payload,
     };
 
-    // Try to load user from ordix_db by keycloak_id
-    // This links Keycloak authentication with our business logic (companies, projects, roles)
+    // Resolve (or auto-provision) the matching Ordix user from the Keycloak JWT.
     try {
       const userRepository = AppDataSource.getRepository(User);
-      const user = await userRepository.findOne({
-        where: { keycloak_id: payload.sub },
-      });
-
+      const user = await resolveOrProvisionUser(userRepository, payload);
       if (user) {
         req.ordixUser = user;
-      } else {
-        console.warn(`User with keycloak_id ${payload.sub} not found in ordix_db. This may indicate the user has not been migrated yet.`);
       }
     } catch (dbError: any) {
-      // Don't fail authentication if database lookup fails
-      // This allows Keycloak auth to work even if ordix_db is temporarily unavailable
-      console.error('Failed to load user from ordix_db:', dbError.message);
+      // Don't fail authentication if database lookup fails — keep Keycloak auth working
+      // even when ordix_db is temporarily unavailable. requireOrdixUser will gate downstream.
+      console.error('Failed to load/provision user from ordix_db:', dbError.message);
     }
 
     next();
