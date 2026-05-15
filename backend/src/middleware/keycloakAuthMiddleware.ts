@@ -80,7 +80,6 @@ export async function keycloakAuthMiddleware(
       const userRepository = AppDataSource.getRepository(User);
       const user = await userRepository.findOne({
         where: { keycloak_id: payload.sub },
-        relations: ['primaryCompany'],
       });
 
       if (user) {

@@ -49,7 +49,6 @@ export const authMiddleware = async (req: Request, res: Response, next: NextFunc
         const userRepository = AppDataSource.getRepository(User);
         const user = await userRepository.findOne({
           where: { keycloak_id: keycloakPayload.sub },
-          relations: ['primaryCompany'],
         });
 
         if (user) {
@@ -128,7 +127,6 @@ export const optionalAuthMiddleware = async (req: Request, res: Response, next: 
           const userRepository = AppDataSource.getRepository(User);
           const user = await userRepository.findOne({
             where: { keycloak_id: keycloakPayload.sub },
-            relations: ['primaryCompany'],
           });
 
           if (user) {

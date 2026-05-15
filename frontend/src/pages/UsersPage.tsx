@@ -10,9 +10,6 @@ interface User {
   name: string;
   email: string;
   account: string;
-  primary_company_id?: string | null;
-  primaryCompany?: { id: string; name: string } | null;
-  primary_company_role?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -45,7 +42,6 @@ export default function UsersPage() {
   // User memberships
   const [userCompanies, setUserCompanies] = useState<UserCompanyMembership[]>([]);
   const [userProjects, setUserProjects] = useState<UserProjectMembership[]>([]);
-  const [primaryCompanyId, setPrimaryCompanyId] = useState<string | undefined>();
 
   useEffect(() => {
     fetchUsers();
@@ -87,7 +83,6 @@ export default function UsersPage() {
     if (user) {
       setEditingUser(user);
       form.setFieldsValue(user);
-      setPrimaryCompanyId(user.primary_company_id || undefined);
 
       // Load user's company and project memberships from API
       try {
@@ -119,17 +114,13 @@ export default function UsersPage() {
       form.resetFields();
       setUserCompanies([]);
       setUserProjects([]);
-      setPrimaryCompanyId(undefined);
     }
     setIsModalOpen(true);
   };
 
   const handleSubmit = async (values: any) => {
     try {
-      const submitData = {
-        ...values,
-        primary_company_id: primaryCompanyId,
-      };
+      const submitData = { ...values };
 
       let userId: string;
 
@@ -223,25 +214,6 @@ export default function UsersPage() {
       width: 150,
     },
     {
-      title: 'Primary Company',
-      key: 'primary_company',
-      width: 200,
-      render: (_: any, record: User) => record.primaryCompany?.name || '-',
-    },
-    {
-      title: 'Role',
-      key: 'role',
-      width: 120,
-      render: (_: any, record: User) =>
-        record.primary_company_role ? (
-          <Tag color={getRoleColor(record.primary_company_role)}>
-            {getRoleText(record.primary_company_role)}
-          </Tag>
-        ) : (
-          '-'
-        ),
-    },
-    {
       title: 'Actions',
       key: 'actions',
       width: 100,
@@ -328,21 +300,6 @@ export default function UsersPage() {
                     rules={[{ required: true, message: 'Please enter account name' }]}
                   >
                     <Input placeholder="Account name" />
-                  </Form.Item>
-
-                  <Form.Item label="Primary Company">
-                    <Select
-                      placeholder="Select primary company"
-                      value={primaryCompanyId}
-                      onChange={setPrimaryCompanyId}
-                      allowClear
-                    >
-                      {companies.map((c) => (
-                        <Select.Option key={c.company.id} value={c.company.id}>
-                          {c.company.name}
-                        </Select.Option>
-                      ))}
-                    </Select>
                   </Form.Item>
                 </Form>
               ),

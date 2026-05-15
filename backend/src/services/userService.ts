@@ -1,6 +1,5 @@
 import { AppDataSource } from '../config/database';
 import { User } from '../entities/User';
-import { CompanyUser } from '../entities/CompanyUser';
 import { createKeycloakUser, disableKeycloakUser } from '../utils/keycloakAdminClient';
 
 const DEFAULT_TEMP_PASSWORD = process.env.KEYCLOAK_TEMP_PASSWORD || 'ChangeMe2024!';
@@ -9,49 +8,22 @@ interface CreateUserAdminDTO {
   name: string;
   email: string;
   account: string;
-  primary_company_id?: string;
 }
 
 interface UpdateUserAdminDTO {
   name?: string;
   email?: string;
   account?: string;
-  primary_company_id?: string;
 }
 
 export class UserService {
   private userRepository = AppDataSource.getRepository(User);
-  private companyUserRepository = AppDataSource.getRepository(CompanyUser);
 
-  async getAllUsers(): Promise<any[]> {
-    const users = await this.userRepository.find({
-      where: { deleted_at: null }, // Only non-deleted users
-      relations: ['primaryCompany'],
+  async getAllUsers(): Promise<User[]> {
+    return this.userRepository.find({
+      where: { deleted_at: null },
       order: { created_at: 'DESC' },
     });
-
-    // Get primary company role for each user
-    const usersWithRole = await Promise.all(
-      users.map(async (user) => {
-        let primaryCompanyRole = null;
-        if (user.primary_company_id) {
-          const companyUser = await this.companyUserRepository.findOne({
-            where: {
-              user_id: user.id,
-              company_id: user.primary_company_id,
-            },
-          });
-          primaryCompanyRole = companyUser?.role || null;
-        }
-
-        return {
-          ...user,
-          primary_company_role: primaryCompanyRole,
-        };
-      })
-    );
-
-    return usersWithRole;
   }
 
   async searchUsers(query: string): Promise<User[]> {
@@ -81,7 +53,6 @@ export class UserService {
       email: data.email,
       account: data.account,
       password: '', // Auth lives in Keycloak; this column is legacy.
-      primary_company_id: data.primary_company_id || null,
     });
     const savedUser = await this.userRepository.save(user);
 
@@ -115,9 +86,6 @@ export class UserService {
     if (data.name) user.name = data.name;
     if (data.email) user.email = data.email;
     if (data.account) user.account = data.account;
-    if (data.primary_company_id !== undefined) {
-      user.primary_company_id = data.primary_company_id || null;
-    }
 
     return this.userRepository.save(user);
   }
