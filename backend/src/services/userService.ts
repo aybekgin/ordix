@@ -1,6 +1,9 @@
 import { AppDataSource } from '../config/database';
 import { User } from '../entities/User';
 import { CompanyUser } from '../entities/CompanyUser';
+import { createKeycloakUser, disableKeycloakUser } from '../utils/keycloakAdminClient';
+
+const DEFAULT_TEMP_PASSWORD = process.env.KEYCLOAK_TEMP_PASSWORD || 'ChangeMe2024!';
 
 interface CreateUserAdminDTO {
   name: string;
@@ -72,14 +75,37 @@ export class UserService {
   }
 
   async createUser(data: CreateUserAdminDTO): Promise<User> {
+    // 1. Insert into Postgres first (so we have an Ordix user id to return on Keycloak failure logs).
     const user = this.userRepository.create({
       name: data.name,
       email: data.email,
       account: data.account,
-      password: '', // Admin-created users need to set password manually
+      password: '', // Auth lives in Keycloak; this column is legacy.
       primary_company_id: data.primary_company_id || null,
     });
-    return this.userRepository.save(user);
+    const savedUser = await this.userRepository.save(user);
+
+    // 2. Provision matching Keycloak user with shared temporary password.
+    //    Keycloak forces password change on first login via the UPDATE_PASSWORD required action.
+    try {
+      const [firstName, ...rest] = data.name.trim().split(/\s+/);
+      const lastName = rest.join(' ');
+
+      const keycloakId = await createKeycloakUser({
+        username: data.account,
+        email: data.email,
+        firstName: firstName || data.name,
+        lastName,
+        temporaryPassword: DEFAULT_TEMP_PASSWORD,
+      });
+
+      savedUser.keycloak_id = keycloakId;
+      return await this.userRepository.save(savedUser);
+    } catch (err) {
+      // Roll back Postgres insert — we don't want orphan Ordix users without a Keycloak counterpart.
+      await this.userRepository.delete(savedUser.id);
+      throw err;
+    }
   }
 
   async updateUser(id: string, data: UpdateUserAdminDTO): Promise<User | null> {
@@ -107,6 +133,17 @@ export class UserService {
 
     user.deleted_at = new Date();
     await this.userRepository.save(user);
+
+    // Disable Keycloak account so the soft-deleted user can no longer obtain a token.
+    if (user.keycloak_id) {
+      try {
+        await disableKeycloakUser(user.keycloak_id);
+      } catch (err) {
+        // Don't fail the soft-delete — Postgres state is the source of truth, log and continue.
+        console.error(`Failed to disable Keycloak user ${user.keycloak_id}:`, err);
+      }
+    }
+
     return true;
   }
 

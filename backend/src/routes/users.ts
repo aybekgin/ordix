@@ -4,6 +4,7 @@ import { authMiddleware } from '../middleware/authMiddleware';
 import { AppDataSource } from '../config/database';
 import { CompanyUser, CompanyRole } from '../entities/CompanyUser';
 import { ProjectMember } from '../entities/ProjectMember';
+import { KeycloakConflictError } from '../utils/keycloakAdminClient';
 
 const router = Router();
 
@@ -86,6 +87,11 @@ router.post('/', requireCompanyOwner, async (req: Request, res: Response) => {
       user,
     });
   } catch (error: any) {
+    if (error instanceof KeycloakConflictError) {
+      res.status(409).json({ error: 'User with this username or email already exists in Keycloak' });
+      return;
+    }
+    console.error('Failed to create user:', error);
     res.status(500).json({ error: error.message || 'Failed to create user' });
   }
 });

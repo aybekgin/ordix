@@ -99,6 +99,9 @@ Backend (рантайм):
 | `KEYCLOAK_REALM`          | `ordix`                               |
 | `KEYCLOAK_CLIENT_ID`      | `ordix-client`                        |
 | `KEYCLOAK_CLIENT_SECRET`  | секрет клиента (**secret**)           |
+| `KEYCLOAK_ADMIN_USERNAME` | master-realm админ (для admin REST)   |
+| `KEYCLOAK_ADMIN_PASSWORD` | пароль master-realm админа (**secret**) |
+| `KEYCLOAK_TEMP_PASSWORD`  | дефолтный временный пароль для новых юзеров (**secret**) |
 
 Frontend (билд-тайм, передаются через `--build-arg`):
 
@@ -124,6 +127,18 @@ Frontend (билд-тайм, передаются через `--build-arg`):
 - `pg_isready` — postgres (встроено)
 
 Compose уже завязан на эти проверки в `depends_on.condition: service_healthy`.
+
+---
+
+## Создание юзеров
+
+Бэкенд создаёт юзеров одновременно в Postgres и в Keycloak (через master admin REST API). Каждому новому юзеру выставляется одинаковый временный пароль `KEYCLOAK_TEMP_PASSWORD` с флагом `temporary: true` и required action `UPDATE_PASSWORD` — Keycloak форсирует смену пароля при первом входе.
+
+Админ передаёт юзеру логин (account) и общий временный пароль (например, в личке). После первого логина юзер задаёт свой пароль.
+
+Soft-delete юзера выставляет `enabled=false` в Keycloak — токены такого юзера перестают выдаваться.
+
+**Для prod рекомендуется** переключить admin REST с master-credentials на dedicated service-account client (`ordix-api` уже заведён в realm-config) с ролью `realm-management.manage-users`. В `keycloakAdminClient.ts` потребуется заменить grant_type=password на client_credentials.
 
 ---
 
