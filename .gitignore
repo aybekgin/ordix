@@ -7,6 +7,15 @@ node_modules/
 /coverage
 **/coverage/
 
+# Database dumps / backups (never commit — may contain PII)
+*.sql.backup
+*.sql.bak
+*.dump
+*_backup_*.sql
+*_dump_*.sql
+dumps/
+backups/
+
 # Production
 dist/
 build/
