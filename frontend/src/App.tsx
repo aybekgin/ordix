@@ -101,11 +101,11 @@ function App() {
               {/* Public Routes */}
               <Route path="/access-denied" element={<AccessDeniedPage />} />
 
-              {/* Onboarding — authenticated but no company yet */}
+              {/* Onboarding — optional company creation flow */}
               <Route
                 path="/onboarding"
                 element={
-                  <ProtectedRoute requireCompany={false}>
+                  <ProtectedRoute>
                     <OnboardingPage />
                   </ProtectedRoute>
                 }
