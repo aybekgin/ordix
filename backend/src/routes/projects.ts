@@ -127,6 +127,11 @@ router.get('/by-code/:code', authMiddleware, async (req: Request, res: Response)
       return;
     }
 
+    if (!project.company_id) {
+      res.status(403).json({ error: 'Project is not associated with any company' });
+      return;
+    }
+
     // Check if user has access to this project.
     // Hybrid model: CompanyRole OWNER/ADMIN auto-grants access on all company projects;
     // MEMBER/VIEWER need explicit ProjectMember row.
