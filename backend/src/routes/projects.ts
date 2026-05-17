@@ -127,21 +127,39 @@ router.get('/by-code/:code', authMiddleware, async (req: Request, res: Response)
       return;
     }
 
-    // Check if user has access to this project
-    const { ProjectMember } = await import('../entities/ProjectMember');
+    // Check if user has access to this project.
+    // Hybrid model: CompanyRole OWNER/ADMIN auto-grants access on all company projects;
+    // MEMBER/VIEWER need explicit ProjectMember row.
     const { AppDataSource } = await import('../config/database');
-    const projectMemberRepo = AppDataSource.getRepository(ProjectMember);
+    const { CompanyUser, CompanyRole } = await import('../entities/CompanyUser');
+    const { ProjectMember } = await import('../entities/ProjectMember');
 
-    const membership = await projectMemberRepo.findOne({
+    const companyUserRepo = AppDataSource.getRepository(CompanyUser);
+    const companyUser = await companyUserRepo.findOne({
       where: {
-        project_id: project.id,
+        company_id: project.company_id,
         user_id: req.userId,
       },
     });
 
-    if (!membership) {
+    if (!companyUser) {
       res.status(403).json({ error: 'Access denied to this project' });
       return;
+    }
+
+    if (companyUser.role !== CompanyRole.OWNER && companyUser.role !== CompanyRole.ADMIN) {
+      const projectMemberRepo = AppDataSource.getRepository(ProjectMember);
+      const membership = await projectMemberRepo.findOne({
+        where: {
+          project_id: project.id,
+          user_id: req.userId,
+        },
+      });
+
+      if (!membership) {
+        res.status(403).json({ error: 'Access denied to this project' });
+        return;
+      }
     }
 
     res.json(project);
