@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { Button, Spin, DatePicker, Tag, Avatar, Modal } from 'antd';
 import { PlusOutlined, DeleteOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
@@ -91,6 +92,7 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
 }) => {
   const { message } = AntApp.useApp();
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const currentUser = useAuthStore((state) => state.user);
 
   // Get today's date once for use everywhere
@@ -279,15 +281,15 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
     // For sprint releases (readOnly mode), show snapshot column instead of last/today
     if (readOnly) {
       return [
-        { date: null, label: 'Вопрос' },
-        { date: 'snapshot', label: 'Статус на момент релиза' },
+        { date: null, label: t('issueTable.question') },
+        { date: 'snapshot', label: t('table.snapshotStatus') },
       ];
     }
 
     const headers: ColumnHeader[] = [
-      { date: null, label: 'Вопрос' },
-      { date: 'last', label: 'Предыдущие комментарии' },
-      { date: 'today', label: 'Обновление на сегодня' },
+      { date: null, label: t('issueTable.question') },
+      { date: 'last', label: t('columnVisibility.previous') },
+      { date: 'today', label: t('table.todayUpdate') },
     ];
 
     return headers;
@@ -678,42 +680,42 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
     if (isOriginIssue) {
       // Для ORIGIN задач - показываем модалку удаления (soft delete)
       Modal.confirm({
-        title: 'Удалить вопрос?',
-        content: 'Вопрос будет удалён логически (помечен как удалённый). Это действие можно будет отменить.',
-        okText: 'Удалить',
-        cancelText: 'Отмена',
+        title: t('table.deleteIssueTitle'),
+        content: t('table.deleteIssueContent'),
+        okText: t('common.delete'),
+        cancelText: t('common.cancel'),
         okButtonProps: { danger: true },
         onOk: async () => {
           try {
             // Вызываем API для логического удаления issue
             await issueAPI.delete(issueId);
-            message.success('Вопрос удалён');
+            message.success(t('table.issueDeleted'));
 
             // Удаляем из локального state
             setIssues((prevIssues) => prevIssues.filter((issue) => issue.id !== issueId));
           } catch (error: any) {
-            message.error(error.response?.data?.error || 'Не удалось удалить вопрос');
+            message.error(error.response?.data?.error || t('table.deleteFailed'));
           }
         },
       });
     } else {
       // Для не-ORIGIN задач - показываем модалку отвязки
       Modal.confirm({
-        title: 'Отвязать вопрос?',
-        content: 'Вопрос будет удалён из этого проекта, но останется в других связанных проектах.',
-        okText: 'Отвязать',
-        cancelText: 'Отмена',
+        title: t('table.unlinkIssueTitle'),
+        content: t('table.unlinkIssueContent'),
+        okText: t('table.unlink'),
+        cancelText: t('common.cancel'),
         okButtonProps: { danger: true },
         onOk: async () => {
           try {
             // Вызываем API для удаления связи issue-project
             await issueAPI.removeProjectLink(issueId, projectId);
-            message.success('Вопрос отвязан от проекта');
+            message.success(t('table.issueUnlinked'));
 
             // Удаляем из локального state
             setIssues((prevIssues) => prevIssues.filter((issue) => issue.id !== issueId));
           } catch (error: any) {
-            message.error(error.response?.data?.error || 'Не удалось отвязать вопрос');
+            message.error(error.response?.data?.error || t('table.unlinkFailed'));
           }
         },
       });
@@ -741,24 +743,24 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
       const parentProject = projectPath[projectPath.length - 2]; // Parent is second-to-last
 
       Modal.confirm({
-        title: 'Эскалировать задачу?',
+        title: t('table.escalateConfirmTitle'),
         content: `Задача будет эскалирована в родительский проект "${parentProject.name}"`,
-        okText: 'Эскалировать',
-        cancelText: 'Отмена',
+        okText: t('actions.escalate'),
+        cancelText: t('common.cancel'),
         onOk: async () => {
           try {
             await issueAPI.escalate(issueId);
-            message.success('Задача успешно эскалирована');
+            message.success(t('table.escalateSuccess'));
             setEscalatingIssueId(null);
             // Reload issues to show the updated state
             // Note: Parent component should handle this via refetch
           } catch (error: any) {
             // Check for ALREADY_ESCALATED error code
             if (error.response?.data?.code === 'ALREADY_ESCALATED') {
-              message.warning('Задача уже эскалирована в родительский проект');
+              message.warning(t('table.alreadyEscalated'));
               return;
             }
-            message.error(error.response?.data?.error || error.message || 'Не удалось эскалировать задачу');
+            message.error(error.response?.data?.error || error.message || t('table.escalateFailed'));
           }
         }
       });
@@ -768,7 +770,7 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
     // No parent or creating new parent
     try {
       await issueAPI.escalate(issueId, parentProjectData);
-      message.success('Задача успешно эскалирована');
+      message.success(t('table.escalateSuccess'));
       // Close modal
       setEscalateModalOpen(false);
       setEscalatingIssueId(null);
@@ -789,10 +791,10 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
       }
       // Check for ALREADY_ESCALATED error code
       if (error.response?.data?.code === 'ALREADY_ESCALATED') {
-        message.warning('Задача уже эскалирована в родительский проект');
+        message.warning(t('table.alreadyEscalated'));
         return;
       }
-      message.error(error.response?.data?.error || error.message || 'Не удалось эскалировать задачу');
+      message.error(error.response?.data?.error || error.message || t('table.escalateFailed'));
       throw error;
     }
   };
@@ -804,7 +806,7 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
   ) => {
     try {
       await issueAPI.delegate(issueId, childProjectId, childProjectData);
-      message.success('Задача успешно делегирована');
+      message.success(t('table.delegateSuccess'));
       // Close modal
       setDelegateModalOpen(false);
       setDelegatingIssueId(null);
@@ -825,10 +827,10 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
       }
       // Check for ALREADY_DELEGATED error code
       if (error.response?.data?.code === 'ALREADY_DELEGATED') {
-        message.warning('Задача уже делегирована в этот дочерний проект');
+        message.warning(t('table.alreadyDelegated'));
         return;
       }
-      message.error(error.response?.data?.error || error.message || 'Не удалось делегировать задачу');
+      message.error(error.response?.data?.error || error.message || t('table.delegateFailed'));
       throw error;
     }
   };
@@ -844,7 +846,7 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
 
     try {
       await issueAPI.share(sharingIssueId, targetProjectId, targetProjectCode);
-      message.success('Вопрос успешно расширен');
+      message.success(t('table.shareSuccess'));
       // Close modal
       setShareModalOpen(false);
       setSharingIssueId(null);
@@ -872,11 +874,11 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
 
       message.success(
         updatedIssue.issue_type === 'BUG'
-          ? 'Задача отмечена как баг'
-          : 'Задача отмечена как обычная'
+          ? t('table.markedBug')
+          : t('table.markedRegular')
       );
     } catch (error: any) {
-      message.error(error.response?.data?.error || 'Не удалось изменить тип задачи');
+      message.error(error.response?.data?.error || t('table.typeChangeFailed'));
       throw error;
     }
   };
@@ -897,11 +899,11 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
 
       message.success(
         updatedIssue.issue_type === 'ROUTINE'
-          ? 'Задача отмечена как рутина'
-          : 'Задача отмечена как обычная'
+          ? t('table.markedRoutine')
+          : t('table.markedRegular')
       );
     } catch (error: any) {
-      message.error(error.response?.data?.error || 'Не удалось изменить тип задачи');
+      message.error(error.response?.data?.error || t('table.typeChangeFailed'));
       throw error;
     }
   };
@@ -1420,7 +1422,7 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
     try {
       const authorId = currentUser?.id;
       if (!authorId) {
-        message.error('Не удалось определить текущего пользователя');
+        message.error(t('table.userResolveFailed'));
         return;
       }
 
@@ -1627,39 +1629,39 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
                 type={filterAssignedToMe ? 'primary' : 'default'}
                 onClick={() => setFilterAssignedToMe(!filterAssignedToMe)}
               >
-                Назначено на меня
+                {t('table.assignedToMe')}
               </Button>
               <Button
                 type={filterInSprint ? 'primary' : 'default'}
                 onClick={() => setFilterInSprint(!filterInSprint)}
               >
-                В спринте
+                {t('table.inSprint')}
               </Button>
               <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                <span style={{ fontSize: '14px', color: '#595959' }}>Создан:</span>
+                <span style={{ fontSize: '14px', color: '#595959' }}>{t('table.created')}:</span>
                 <DatePicker
-                  placeholder="От"
+                  placeholder={t('table.from')}
                   value={filterCreatedDateFrom ? dayjs(filterCreatedDateFrom) : null}
                   onChange={(date) => setFilterCreatedDateFrom(date ? date.format('YYYY-MM-DD') : null)}
                   format="DD.MM.YYYY"
                 />
                 <DatePicker
-                  placeholder="До"
+                  placeholder={t('table.to')}
                   value={filterCreatedDateTo ? dayjs(filterCreatedDateTo) : null}
                   onChange={(date) => setFilterCreatedDateTo(date ? date.format('YYYY-MM-DD') : null)}
                   format="DD.MM.YYYY"
                 />
               </div>
               <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                <span style={{ fontSize: '14px', color: '#595959' }}>Срок:</span>
+                <span style={{ fontSize: '14px', color: '#595959' }}>{t('stats.dueDate')}:</span>
                 <DatePicker
-                  placeholder="От"
+                  placeholder={t('table.from')}
                   value={filterDueDateFrom ? dayjs(filterDueDateFrom) : null}
                   onChange={(date) => setFilterDueDateFrom(date ? date.format('YYYY-MM-DD') : null)}
                   format="DD.MM.YYYY"
                 />
                 <DatePicker
-                  placeholder="До"
+                  placeholder={t('table.to')}
                   value={filterDueDateTo ? dayjs(filterDueDateTo) : null}
                   onChange={(date) => setFilterDueDateTo(date ? date.format('YYYY-MM-DD') : null)}
                   format="DD.MM.YYYY"
@@ -1678,7 +1680,7 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
                   }
                 }}
               >
-                Поиск
+                {t('common.search')}
               </Button>
             </div>
           )}
@@ -1816,7 +1818,7 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
                     borderTopLeftRadius: (hiddenColumns.has('code') && !hasChildIssues) ? '8px' : '0px',
                   }}
                 >
-                  <span>Вопрос {projectName && `${projectName}`}</span>
+                  <span>{t('issueTable.question')} {projectName && `${projectName}`}</span>
                   <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                     {projectId && !readOnly && <ColumnVisibilityMenu projectId={projectId} columns={projectColumns} hiddenColumns={hiddenColumns} onToggleVisibility={handleToggleColumnVisibility} />}
                   </div>
@@ -1915,7 +1917,7 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
                       setShowAddIssueRowCompat(false);
                     }
                   }}
-                  title={showAddIssueRowUI ? 'Скрыть строку добавления' : 'Добавить новый вопрос'}
+                  title={showAddIssueRowUI ? t('issueTable.hideAddRow') : t('issueTable.addIssue')}
                   style={{
                     backgroundColor: 'rgb(38 151 255 / 77%)',
                     color: 'rgb(255 255 255)',
@@ -2080,10 +2082,10 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
                         issue.id === issueId ? { ...issue, due_date: dateStr ?? undefined } : issue
                       )
                     );
-                    message.success('Срок обновлен');
+                    message.success(t('issuePanel.dueUpdated'));
                   } catch (error) {
                     console.error('Failed to update deadline:', error);
-                    message.error('Ошибка при обновлении срока');
+                    message.error(t('issuePanel.dueUpdateFailed'));
                   } finally {
                     setEditingDeadlineIdCompat(null);
                   }
@@ -2232,13 +2234,13 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
                     }
 
                     if (parentId) {
-                      message.success('Задача стала дочерней');
+                      message.success(t('table.becameChild'));
                     } else {
-                      message.success('Задача стала корневой');
+                      message.success(t('table.becameRoot'));
                     }
                   } catch (error) {
                     console.error('Failed to update parent_id:', error);
-                    message.error('Не удалось обновить иерархию задачи');
+                    message.error(t('table.hierarchyUpdateFailed'));
                   }
                 }}
                 onCommentDeadlineChange={async (issueId, updateId, dateStr) => {
@@ -2258,10 +2260,10 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
                           : issue
                       )
                     );
-                    message.success('Срок комментария обновлен');
+                    message.success(t('table.commentDueUpdated'));
                   } catch (error) {
                     console.error('Failed to update comment deadline:', error);
-                    message.error('Ошибка при обновлении срока комментария');
+                    message.error(t('table.commentDueFailed'));
                   } finally {
                     setEditingCommentDeadlineCellKey(null);
                   }

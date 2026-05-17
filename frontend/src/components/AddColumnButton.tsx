@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Button, DatePicker, message } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import dayjs, { Dayjs } from 'dayjs';
+import { useTranslation } from 'react-i18next';
 import { projectColumnAPI } from '../services/api';
 
 interface AddColumnButtonProps {
@@ -12,6 +13,7 @@ interface AddColumnButtonProps {
 }
 
 export default function AddColumnButton({ projectId, onColumnAdded }: AddColumnButtonProps) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
 
   const handleDateSelect = async (date: Dayjs | null) => {
@@ -22,17 +24,17 @@ export default function AddColumnButton({ projectId, onColumnAdded }: AddColumnB
 
     // Проверяем, что дата не в будущем
     if (selectedDate > today) {
-      message.error('Можно добавить только прошедшие или сегодняшние даты');
+      message.error(t('addColumn.futureNotAllowed'));
       return;
     }
 
     try {
       await projectColumnAPI.create(projectId, { date: selectedDate });
-      message.success('Столбец добавлен');
+      message.success(t('addColumn.added'));
       onColumnAdded(selectedDate);
       setOpen(false);
     } catch (error: any) {
-      message.error(error.response?.data?.error || 'Ошибка при добавлении столбца');
+      message.error(error.response?.data?.error || t('addColumn.addFailed'));
     }
   };
 

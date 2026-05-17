@@ -9,7 +9,7 @@ interface DraggableIssueRowProps {
   children: React.ReactNode;
   isFirstRow?: boolean;
   isLastIssue?: boolean;
-  nextIssueIsSubtask?: boolean;
+  nextIssueIsSubIssue?: boolean;
   onMouseEnter?: () => void;
   onMouseLeave?: () => void;
   onDragListenersChange?: (listeners: any, attributes: any) => void;
@@ -20,7 +20,7 @@ export const DraggableIssueRow: React.FC<DraggableIssueRowProps> = ({
   children,
   isFirstRow = false,
   isLastIssue = false,
-  nextIssueIsSubtask = false,
+  nextIssueIsSubIssue = false,
   onMouseEnter,
   onMouseLeave,
   onDragListenersChange,
@@ -66,7 +66,7 @@ export const DraggableIssueRow: React.FC<DraggableIssueRowProps> = ({
       style={{
         display: 'flex',
         width: '100%',
-        borderBottom: isLastIssue || nextIssueIsSubtask ? 'none' : '1px solid #d9d9d9',
+        borderBottom: isLastIssue || nextIssueIsSubIssue ? 'none' : '1px solid #d9d9d9',
         position: 'relative',
         ...style,
       }}

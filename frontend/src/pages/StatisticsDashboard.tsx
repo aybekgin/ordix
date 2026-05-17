@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import {
   Card,
   Row,
@@ -170,6 +171,7 @@ type Mode = 'daily' | 'sprint';
 export default function StatisticsDashboard() {
   const { projectId } = useParams<{ projectId: string }>();
   const navigate = useNavigate();
+  const { t, i18n } = useTranslation();
 
   const [mode, setMode] = useState<Mode>('daily');
   const [date, setDate] = useState<Dayjs>(dayjs());
@@ -194,7 +196,7 @@ export default function StatisticsDashboard() {
         setDailyReport(null);
       }
     } catch (e: any) {
-      message.error(e?.response?.data?.error || 'Не удалось загрузить отчёт');
+      message.error(e?.response?.data?.error || t('stats.loadReportFailed'));
     } finally {
       setLoading(false);
     }
@@ -303,7 +305,7 @@ export default function StatisticsDashboard() {
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
     } catch (e: any) {
-      message.error('Не удалось сгенерировать PDF');
+      message.error(t('stats.pdfFailed'));
       console.error(e);
     } finally {
       setDownloadingPdf(false);
@@ -347,7 +349,7 @@ export default function StatisticsDashboard() {
               onClick={() => navigate(-1)}
             />
             <Title level={3} style={{ margin: 0, fontWeight: 600 }}>
-              Статистика{headerCode ? ' · ' : ''}
+              {t('stats.title')}{headerCode ? ' · ' : ''}
               {headerCode && <span style={{ color: '#667eea' }}>{headerCode}</span>}
             </Title>
           </Space>
@@ -359,7 +361,7 @@ export default function StatisticsDashboard() {
             disabled={!activeReport}
             style={{ borderRadius: 999 }}
           >
-            Скачать PDF
+            {t('stats.downloadPdf')}
           </Button>
         </Space>
 
@@ -374,8 +376,8 @@ export default function StatisticsDashboard() {
               size="large"
               className="stats-segmented"
               options={[
-                { label: 'За день', value: 'daily' },
-                { label: 'За спринт', value: 'sprint' },
+                { label: t('stats.daily'), value: 'daily' },
+                { label: t('stats.sprint'), value: 'sprint' },
               ]}
               value={mode}
               onChange={(v) => setMode(v as Mode)}
@@ -426,7 +428,7 @@ export default function StatisticsDashboard() {
               loading={loading}
               style={{ borderRadius: 999, height: 36 }}
             >
-              Обновить
+              {t('stats.refresh')}
             </Button>
           </Space>
         </Card>
@@ -437,13 +439,13 @@ export default function StatisticsDashboard() {
           </div>
         )}
 
-        {!loading && !activeReport && <Empty description="Нет данных" />}
+        {!loading && !activeReport && <Empty description={t('common.noData')} />}
 
         {!loading && mode === 'sprint' && sprintReport && !sprintReport.previous && (
           <Alert
             type="info"
             showIcon
-            message={`Первый спринт · период с ${sprintReport.periodFrom}`}
+            message={t('stats.firstSprint', { date: sprintReport.periodFrom })}
             style={{ borderRadius: 12 }}
           />
         )}
@@ -475,19 +477,19 @@ export default function StatisticsDashboard() {
                 )}
                 {mode === 'sprint' ? (
                   <SummaryStat
-                    label="Вопросов в спринте"
+                    label={t('stats.issuesInSprint')}
                     value={activeReport.totalIssues}
                     prev={sprintReport?.previous?.total}
                   />
                 ) : (
                   <>
                     <SummaryStat
-                      label="Вопросов в спринте"
+                      label={t('stats.issuesInSprint')}
                       value={activeReport.redFlags.sprintBurndown?.total ?? 0}
                       prev={dailyReport?.previous?.inSprintCount}
                     />
                     <SummaryStat
-                      label="Вопросов вне спринта"
+                      label={t('stats.issuesOutSprint')}
                       value={
                         activeReport.totalIssues -
                         (activeReport.redFlags.sprintBurndown?.total ?? 0)
@@ -540,7 +542,7 @@ export default function StatisticsDashboard() {
             <Row gutter={[16, 16]}>
               <Col xs={24} lg={12}>
                 <Title level={4} style={{ margin: '0 0 12px', fontWeight: 600 }}>
-                  Распределение задач
+                  {t('stats.distribution')}
                 </Title>
                 {activeReport.sprintBreakdown && (
                   activeReport.sprintBreakdown.active.length > 0 ||
@@ -554,19 +556,19 @@ export default function StatisticsDashboard() {
               </Col>
               <Col xs={24} lg={12}>
                 <Title level={4} style={{ margin: '0 0 12px', fontWeight: 600 }}>
-                  Требует внимания
+                  {t('stats.needsAttention')}
                 </Title>
                 <Row gutter={[12, 12]}>
               {activeReport.redFlags.staleIssues.length > 0 && (
                 <Col span={24}>
                   <FlagCard
                     icon={<ClockCircleOutlined />}
-                    title={`Застрявшие >${activeReport.thresholds.staleDays}д`}
+                    title={t('stats.staleIssues', { days: activeReport.thresholds.staleDays })}
                     count={activeReport.redFlags.staleIssues.length}
                     color="#fa8c16"
                     items={activeReport.redFlags.staleIssues.map((s) => ({
                       title: `[${s.ref}] ${s.name}`,
-                      description: `${s.executor || '—'} · ${s.daysSinceUpdate}д · ${s.status || '—'}`,
+                      description: `${s.executor || '—'} · ${s.daysSinceUpdate}${t('stats.daySuffix')} · ${s.status || '—'}`,
                       issueId: s.issueId,
                     }))}
                     onItemClick={setOpenIssueId}
@@ -577,7 +579,7 @@ export default function StatisticsDashboard() {
                 <Col span={24}>
                   <FlagCard
                     icon={<RetweetOutlined />}
-                    title="Переоткрытые вопросы"
+                    title={t('stats.reopens')}
                     count={activeReport.redFlags.reopens.length}
                     color="#722ed1"
                     items={activeReport.redFlags.reopens.map((r) => ({
@@ -593,7 +595,7 @@ export default function StatisticsDashboard() {
                 <Col span={24}>
                   <FlagCard
                     icon={<BugOutlined />}
-                    title="Новые баги"
+                    title={t('stats.newBugs')}
                     count={activeReport.redFlags.newBugs.length}
                     color="#cf1322"
                     items={activeReport.redFlags.newBugs.map((b) => ({
@@ -609,7 +611,7 @@ export default function StatisticsDashboard() {
                 <Col span={24}>
                   <FlagCard
                     icon={<ArrowUpOutlined />}
-                    title="Эскалации"
+                    title={t('stats.escalations')}
                     count={activeReport.redFlags.escalations.length}
                     color="#ff4d4f"
                     items={activeReport.redFlags.escalations.map((e) => ({
@@ -625,12 +627,12 @@ export default function StatisticsDashboard() {
                 <Col span={24}>
                   <FlagCard
                     icon={<WarningOutlined />}
-                    title={`Перегруз >${activeReport.thresholds.overload}`}
+                    title={t('stats.overload', { count: activeReport.thresholds.overload })}
                     count={activeReport.redFlags.overloadedUsers.length}
                     color="#fa541c"
                     items={activeReport.redFlags.overloadedUsers.map((u) => ({
                       title: u.name,
-                      description: `${u.activeCount} активных задач`,
+                      description: t('stats.activeTasks', { count: u.activeCount }),
                     }))}
                   />
                 </Col>
@@ -639,7 +641,7 @@ export default function StatisticsDashboard() {
                 <Col span={24}>
                   <FlagCard
                     icon={<PauseCircleOutlined />}
-                    title="Простой"
+                    title={t('stats.idle')}
                     count={activeReport.redFlags.idleUsers.length}
                     color="#8c8c8c"
                     items={activeReport.redFlags.idleUsers.map((u) => ({
@@ -653,12 +655,12 @@ export default function StatisticsDashboard() {
                 <Col span={24}>
                   <FlagCard
                     icon={<SnippetsOutlined />}
-                    title="Заморожено >3д"
+                    title={t('stats.frozen3d')}
                     count={activeReport.redFlags.frozenIssues.length}
                     color="#13c2c2"
                     items={activeReport.redFlags.frozenIssues.map((f) => ({
                       title: `[${f.ref}] ${f.name}`,
-                      description: `${f.executor || '—'} · ${f.daysFrozen}д в заморозке`,
+                      description: `${f.executor || '—'} · ${t('stats.daysFrozen', { count: f.daysFrozen })}`,
                       issueId: f.issueId,
                     }))}
                     onItemClick={setOpenIssueId}
@@ -669,12 +671,12 @@ export default function StatisticsDashboard() {
                 <Col span={24}>
                   <FlagCard
                     icon={<HistoryOutlined />}
-                    title={`Кочующие ≥${activeReport.thresholds.multiSprint} спринтов`}
+                    title={t('stats.multiSprint', { count: activeReport.thresholds.multiSprint })}
                     count={activeReport.redFlags.multiSprintIssues.length}
                     color="#eb2f96"
                     items={activeReport.redFlags.multiSprintIssues.map((m) => ({
                       title: `[${m.ref}] ${m.name}`,
-                      description: `${m.sprintCount} спринтов · ${m.status || '—'}`,
+                      description: `${t('stats.sprintsCount', { count: m.sprintCount })} · ${m.status || '—'}`,
                       issueId: m.issueId,
                     }))}
                     onItemClick={setOpenIssueId}
@@ -685,7 +687,7 @@ export default function StatisticsDashboard() {
                 <Col span={24}>
                   <FlagCard
                     icon={<StopOutlined />}
-                    title="Закрыто без исполнения"
+                    title={t('stats.closedNoDone')}
                     count={activeReport.redFlags.closedNoDone.length}
                     color="#595959"
                     items={activeReport.redFlags.closedNoDone.map((c) => ({
@@ -699,7 +701,7 @@ export default function StatisticsDashboard() {
               )}
               {totalFlags === 0 && (
                 <Col span={24}>
-                  <Alert type="success" message="Редфлагов не обнаружено" showIcon />
+                  <Alert type="success" message={t('stats.noRedFlags')} showIcon />
                 </Col>
               )}
                 </Row>
@@ -723,6 +725,7 @@ function IssueDetailsModal(props: {
   projectId: string | undefined;
   onClose: () => void;
 }) {
+  const { t, i18n } = useTranslation();
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(false);
 
@@ -768,7 +771,7 @@ function IssueDetailsModal(props: {
         };
         setData(transformed);
       })
-      .catch(() => message.error('Не удалось загрузить детали'))
+      .catch(() => message.error(t('stats.detailsLoadFailed')))
       .finally(() => setLoading(false));
   }, [props.issueId, props.projectId]);
 
@@ -792,18 +795,18 @@ function IssueDetailsModal(props: {
             setData(null);
           }}
         >
-          Закрыть
+          {t('common.close')}
         </Button>,
       ]}
       width={700}
-      title={data ? `Вопрос: ${data.question}` : 'Загрузка…'}
+      title={data ? `${t('stats.question')}: ${data.question}` : t('common.loading')}
     >
       {loading ? (
         <div style={{ textAlign: 'center', padding: '40px' }}>
           <Spin />
         </div>
       ) : !data ? (
-        <Empty description="Не найдено" />
+        <Empty description={t('stats.notFound')} />
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <div>
@@ -811,16 +814,16 @@ function IssueDetailsModal(props: {
               <strong>ID:</strong> {data.id}
             </div>
             <div style={{ marginBottom: '8px' }}>
-              <strong>Номер:</strong> #{data.number}
+              <strong>{t('stats.number')}:</strong> #{data.number}
             </div>
             {data.due_date && (
               <div style={{ marginBottom: '8px' }}>
-                <strong>Срок:</strong> {data.due_date}
+                <strong>{t('stats.dueDate')}:</strong> {data.due_date}
               </div>
             )}
             {data.parent_id && (
               <div style={{ marginBottom: '8px' }}>
-                <strong>Родительский вопрос:</strong> {data.parent_id}
+                <strong>{t('stats.parentIssue')}:</strong> {data.parent_id}
               </div>
             )}
 
@@ -847,12 +850,12 @@ function IssueDetailsModal(props: {
                   }}
                 >
                   <div style={{ fontWeight: 'bold', marginBottom: '8px' }}>
-                    Связи с проектами:
+                    {t('stats.projectLinks')}:
                   </div>
                   {escalated.length > 0 && (
                     <div style={{ marginBottom: '8px' }}>
                       <span style={{ color: '#ff4d4f', marginRight: '8px' }}>↑</span>
-                      <strong>Эскалирована в:</strong>
+                      <strong>{t('stats.escalatedTo')}:</strong>
                       <ul style={{ margin: '4px 0 0 24px', paddingLeft: 0, listStyle: 'none' }}>
                         {escalated.map((l: any) => (
                           <li key={l.id}>
@@ -870,7 +873,7 @@ function IssueDetailsModal(props: {
                   {delegated.length > 0 && (
                     <div style={{ marginBottom: '8px' }}>
                       <span style={{ color: '#1890ff', marginRight: '8px' }}>↓</span>
-                      <strong>Делегирована в:</strong>
+                      <strong>{t('stats.delegatedTo')}:</strong>
                       <ul style={{ margin: '4px 0 0 24px', paddingLeft: 0, listStyle: 'none' }}>
                         {delegated.map((l: any) => (
                           <li key={l.id}>
@@ -888,7 +891,7 @@ function IssueDetailsModal(props: {
                   {shared.length > 0 && (
                     <div style={{ marginBottom: '8px' }}>
                       <span style={{ color: '#52c41a', marginRight: '8px' }}>↔</span>
-                      <strong>Расширена в:</strong>
+                      <strong>{t('stats.sharedTo')}:</strong>
                       <ul style={{ margin: '4px 0 0 24px', paddingLeft: 0, listStyle: 'none' }}>
                         {shared.map((l: any) => (
                           <li key={l.id}>
@@ -915,16 +918,16 @@ function IssueDetailsModal(props: {
           </div>
 
           <div style={{ borderTop: '1px solid #f0f0f0', paddingTop: '16px' }}>
-            <h4 style={{ marginBottom: '12px', fontWeight: 600 }}>Динамика вопроса</h4>
+            <h4 style={{ marginBottom: '12px', fontWeight: 600 }}>{t('stats.dynamics')}</h4>
             <IssueChartPanel updates={data.updates ?? []} />
           </div>
 
           <div style={{ borderTop: '1px solid #f0f0f0', paddingTop: '16px' }}>
-            <h4 style={{ marginBottom: '12px', fontWeight: 600 }}>История комментариев</h4>
+            <h4 style={{ marginBottom: '12px', fontWeight: 600 }}>{t('stats.commentHistory')}</h4>
             <div style={{ maxHeight: '400px', overflowY: 'auto' }}>
               {!data.updates || data.updates.length === 0 ? (
                 <p style={{ color: '#999', textAlign: 'center', padding: '20px' }}>
-                  Нет комментариев
+                  {t('stats.noComments')}
                 </p>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -1019,12 +1022,12 @@ function IssueDetailsModal(props: {
                           </p>
                           {u.due_date && (
                             <div style={{ fontSize: '12px', color: '#666', marginBottom: '4px' }}>
-                              Срок: {new Date(u.due_date).toLocaleDateString('ru-RU')}
+                              {t('stats.dueDate')}: {new Date(u.due_date).toLocaleDateString(i18n.language === 'kk' ? 'kk-KZ' : 'ru-RU')}
                             </div>
                           )}
                           {u.responsibles && u.responsibles.length > 0 && (
                             <div style={{ fontSize: '12px', color: '#666' }}>
-                              Ответственные: {u.responsibles.map((r: any) => r.name).join(', ')}
+                              {t('stats.assignees')}: {u.responsibles.map((r: any) => r.name).join(', ')}
                             </div>
                           )}
                         </div>
@@ -1056,6 +1059,7 @@ function BreakdownSection(props: {
   breakdown: SprintBreakdown;
   onItemClick: (issueId: string) => void;
 }) {
+  const { t } = useTranslation();
   const { active, backlog, backlogTotal } = props.breakdown;
   return (
     <Space direction="vertical" size={16} style={{ width: '100%' }}>
@@ -1079,7 +1083,7 @@ function BreakdownSection(props: {
           style={{ borderRadius: 12 }}
           title={
             <Space>
-              <span style={{ fontSize: 15, fontWeight: 600 }}>📋 Бэклог спринта</span>
+              <span style={{ fontSize: 15, fontWeight: 600 }}>📋 {t('stats.sprintBacklog')}</span>
               <Tag
                 style={{
                   margin: 0,
@@ -1266,6 +1270,7 @@ function FlagCard(props: {
   items: Array<{ title: string; description: string; issueId?: string }>;
   onItemClick?: (issueId: string) => void;
 }) {
+  const { t } = useTranslation();
   return (
     <Card
       title={
@@ -1347,7 +1352,7 @@ function FlagCard(props: {
           footer={
             props.items.length > 8 ? (
               <Text type="secondary" style={{ fontSize: 12 }}>
-                … и ещё {props.items.length - 8}
+                {t('stats.andMore', { count: props.items.length - 8 })}
               </Text>
             ) : null
           }

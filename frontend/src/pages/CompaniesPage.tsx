@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { Table, Button, Modal, Form, Input, Space, message, Popconfirm, Spin, Tag, Descriptions } from 'antd';
 import { PlusOutlined, EditOutlined, DeleteOutlined, TeamOutlined, EyeOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { companyAPI } from '../services/api';
 import { Company, CompanyRole } from '../types';
 import type { ColumnsType } from 'antd/es/table';
@@ -15,6 +16,7 @@ interface CompanyWithRole {
 
 export default function CompaniesPage() {
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const [companies, setCompanies] = useState<CompanyWithRole[]>([]);
   const [loading, setLoading] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -33,7 +35,7 @@ export default function CompaniesPage() {
       const response = await companyAPI.getAll();
       setCompanies(response.data);
     } catch (error) {
-      message.error('Failed to fetch companies');
+      message.error(t('companies.fetchFailed'));
       setCompanies([]);
     } finally {
       setLoading(false);
@@ -66,10 +68,10 @@ export default function CompaniesPage() {
 
       if (editingCompany) {
         await companyAPI.update(editingCompany.id, values);
-        message.success('Company updated successfully');
+        message.success(t('companies.updated'));
       } else {
         await companyAPI.create(values);
-        message.success('Company created successfully');
+        message.success(t('companies.created'));
       }
 
       setIsModalOpen(false);
@@ -80,9 +82,9 @@ export default function CompaniesPage() {
       if (error.response?.data?.error) {
         message.error(error.response.data.error);
       } else if (error.errorFields) {
-        message.error('Please fill in all required fields');
+        message.error(t('companies.fillRequired'));
       } else {
-        message.error('Failed to save company');
+        message.error(t('companies.saveFailed'));
       }
     }
   };
@@ -90,10 +92,10 @@ export default function CompaniesPage() {
   const handleDelete = async (id: string) => {
     try {
       await companyAPI.delete(id);
-      message.success('Company deleted successfully');
+      message.success(t('companies.deleted'));
       fetchCompanies();
     } catch (error: any) {
-      message.error(error.response?.data?.error || 'Failed to delete company');
+      message.error(error.response?.data?.error || t('companies.deleteFailed'));
     }
   };
 
@@ -115,13 +117,13 @@ export default function CompaniesPage() {
   const getRoleText = (role: CompanyRole) => {
     switch (role) {
       case CompanyRole.OWNER:
-        return 'Owner';
+        return t('roles.owner');
       case CompanyRole.ADMIN:
-        return 'Admin';
+        return t('roles.admin');
       case CompanyRole.MEMBER:
-        return 'Member';
+        return t('roles.member');
       case CompanyRole.VIEWER:
-        return 'Viewer';
+        return t('roles.viewer');
       default:
         return role;
     }
@@ -147,7 +149,7 @@ export default function CompaniesPage() {
 
   const columns: ColumnsType<CompanyWithRole> = [
     {
-      title: 'Name',
+      title: t('common.name'),
       dataIndex: ['company', 'name'],
       key: 'name',
       render: (name: string, record) => (
@@ -155,12 +157,12 @@ export default function CompaniesPage() {
       ),
     },
     {
-      title: 'Slug',
+      title: t('companies.slug'),
       dataIndex: ['company', 'slug'],
       key: 'slug',
     },
     {
-      title: 'Your Role',
+      title: t('companies.yourRole'),
       dataIndex: 'role',
       key: 'role',
       render: (role: CompanyRole) => (
@@ -168,13 +170,13 @@ export default function CompaniesPage() {
       ),
     },
     {
-      title: 'Created',
+      title: t('common.createdAt'),
       dataIndex: ['company', 'created_at'],
       key: 'created_at',
       render: (date: Date) => new Date(date).toLocaleDateString(),
     },
     {
-      title: 'Actions',
+      title: t('common.actions'),
       key: 'actions',
       width: 150,
       render: (_, record) => (
@@ -183,14 +185,14 @@ export default function CompaniesPage() {
             shape="circle"
             icon={<EyeOutlined />}
             onClick={() => showDetailsModal(record)}
-            title="View Details"
+            title={t('companies.viewDetails')}
           />
           <Button
             shape="circle"
             icon={<TeamOutlined />}
             onClick={() => navigate(`/companies/${record.company.id}/members`)}
             disabled={!canEdit(record.role)}
-            title="Members"
+            title={t('companies.members')}
           />
           <Button
             type="primary"
@@ -198,14 +200,14 @@ export default function CompaniesPage() {
             icon={<EditOutlined />}
             onClick={() => showModal(record.company)}
             disabled={!canEdit(record.role)}
-            title="Edit"
+            title={t('common.edit')}
           />
           <Popconfirm
-            title="Delete company"
-            description="Are you sure you want to delete this company?"
+            title={t('companies.deleteConfirmTitle')}
+            description={t('companies.deleteConfirmDesc')}
             onConfirm={() => handleDelete(record.company.id)}
-            okText="Yes"
-            cancelText="No"
+            okText={t('common.yes')}
+            cancelText={t('common.no')}
             disabled={!canDelete(record.role)}
           >
             <Button
@@ -214,7 +216,7 @@ export default function CompaniesPage() {
               shape="circle"
               icon={<DeleteOutlined />}
               disabled={!canDelete(record.role)}
-              title="Delete"
+              title={t('common.delete')}
             />
           </Popconfirm>
         </Space>
@@ -226,7 +228,7 @@ export default function CompaniesPage() {
     <div style={{ width: '100%', display: 'flex', flexDirection: 'column', height: '100%', padding: '24px' }}>
       <div style={{ marginBottom: '24px' }}>
         <Button type="primary" icon={<PlusOutlined />} onClick={() => showModal()}>
-          Create Company
+          {t('companies.createCompany')}
         </Button>
       </div>
 
@@ -240,43 +242,43 @@ export default function CompaniesPage() {
       </Spin>
 
       <Modal
-        title={editingCompany ? 'Edit Company' : 'Create Company'}
+        title={editingCompany ? t('companies.editCompany') : t('companies.createCompany')}
         open={isModalOpen}
         onOk={handleSubmit}
         onCancel={handleCancel}
-        okText={editingCompany ? 'Update' : 'Create'}
+        okText={editingCompany ? t('companies.update') : t('common.create')}
+        cancelText={t('common.cancel')}
       >
         <Form form={form} layout="vertical">
           <Form.Item
             name="name"
-            label="Company Name"
-            rules={[{ required: true, message: 'Please enter company name' }]}
+            label={t('companies.companyName')}
+            rules={[{ required: true, message: t('companies.companyNameRequired') }]}
           >
-            <Input placeholder="My Company" />
+            <Input placeholder={t('companies.companyNamePlaceholder')} />
           </Form.Item>
 
           <Form.Item
             name="slug"
-            label="Slug (URL-friendly identifier)"
+            label={t('companies.slugLabel')}
             rules={[
-              { required: true, message: 'Please enter slug' },
-              { pattern: /^[a-z0-9-]+$/, message: 'Slug must be lowercase, numbers, and hyphens only' },
+              { required: true, message: t('companies.slugRequired') },
+              { pattern: /^[a-z0-9-]+$/, message: t('companies.slugPattern') },
             ]}
-            extra="Example: my-company"
+            extra={t('companies.slugExample')}
           >
             <Input placeholder="my-company" disabled={!!editingCompany} />
           </Form.Item>
         </Form>
       </Modal>
 
-      {/* Company Details Modal */}
       <Modal
         title={viewingCompany?.company.name}
         open={isDetailsModalOpen}
         onCancel={closeDetailsModal}
         footer={[
           <Button key="close" onClick={closeDetailsModal}>
-            Close
+            {t('common.close')}
           </Button>,
           canEdit(viewingCompany?.role || CompanyRole.VIEWER) && (
             <Button
@@ -287,7 +289,7 @@ export default function CompaniesPage() {
                 navigate(`/companies/${viewingCompany?.company.id}/members`);
               }}
             >
-              Manage Members
+              {t('companies.manageMembers')}
             </Button>
           ),
         ]}
@@ -295,24 +297,24 @@ export default function CompaniesPage() {
       >
         {viewingCompany && (
           <Descriptions column={1} bordered>
-            <Descriptions.Item label="Company ID">
+            <Descriptions.Item label={t('companies.companyId')}>
               {viewingCompany.company.id}
             </Descriptions.Item>
-            <Descriptions.Item label="Name">
+            <Descriptions.Item label={t('common.name')}>
               {viewingCompany.company.name}
             </Descriptions.Item>
-            <Descriptions.Item label="Slug">
+            <Descriptions.Item label={t('companies.slug')}>
               {viewingCompany.company.slug}
             </Descriptions.Item>
-            <Descriptions.Item label="Your Role">
+            <Descriptions.Item label={t('companies.yourRole')}>
               <Tag color={getRoleColor(viewingCompany.role)}>
                 {getRoleText(viewingCompany.role)}
               </Tag>
             </Descriptions.Item>
-            <Descriptions.Item label="Created">
+            <Descriptions.Item label={t('common.createdAt')}>
               {new Date(viewingCompany.company.created_at).toLocaleString()}
             </Descriptions.Item>
-            <Descriptions.Item label="Last Updated">
+            <Descriptions.Item label={t('companies.lastUpdated')}>
               {new Date(viewingCompany.company.updated_at).toLocaleString()}
             </Descriptions.Item>
           </Descriptions>

@@ -4,6 +4,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { Spin, App as AntApp, Button } from 'antd';
 import { useEffect, useState, useCallback } from 'react';
 import { EditOutlined } from '@ant-design/icons';
+import { useTranslation } from 'react-i18next';
 import { useProjectData } from '../hooks/useProjectData';
 import { IssueTableContainer } from '../components';
 import { SprintEditorModal } from '../components/SprintEditorModal';
@@ -26,6 +27,7 @@ export default function ProjectDetailsPage() {
   const navigate = useNavigate();
   const { projectCode: projectCodeParam } = useParams<{ projectCode: string }>();
   const { message } = AntApp.useApp();
+  const { t } = useTranslation();
   const { setHeaderActions } = useLayoutActions();
   const [sprintViewVisible, setSprintViewVisible] = useState(false);
   const [sprintEditorVisible, setSprintEditorVisible] = useState(false);
@@ -64,7 +66,7 @@ export default function ProjectDetailsPage() {
       // Reload entire page data to get fresh transformed issues
       window.location.reload();
     } catch (error: any) {
-      message.error('Ошибка при обновлении данных');
+      message.error(t('projectDetails.refreshError'));
     }
   }, [loadedProjectId, message]);
 
@@ -88,7 +90,7 @@ export default function ProjectDetailsPage() {
             style={{ fontSize: '14px', color: '#595959' }}
             onClick={() => setSprintViewVisible(true)}
           >
-            Sprint: <strong>{projectSprintName || 'Без спринта'}</strong>
+            {t('projectDetails.sprint')}: <strong>{projectSprintName || t('projectDetails.noSprint')}</strong>
           </span>
           {canEdit && sprintLabelHovered && (
             <EditOutlined
@@ -106,7 +108,7 @@ export default function ProjectDetailsPage() {
           size="middle"
           onClick={() => navigate(`/projects/${loadedProjectId}/sprints`)}
         >
-          Релизы
+          {t('projectDetails.releases')}
         </Button>
 
         {/* Statistics dashboard button */}
@@ -114,7 +116,7 @@ export default function ProjectDetailsPage() {
           size="middle"
           onClick={() => navigate(`/projects/${loadedProjectId}/statistics`)}
         >
-          Статистика
+          {t('projectDetails.statistics')}
         </Button>
 
         {/* Release sprint button */}
@@ -127,7 +129,7 @@ export default function ProjectDetailsPage() {
           }}
           onClick={handleReleaseSprint}
         >
-          Выпустить релиз
+          {t('projectDetails.releaseSprint')}
         </Button>
       </div>
     );

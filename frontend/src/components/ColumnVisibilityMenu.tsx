@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Dropdown, Checkbox, Button, Space } from 'antd';
 import { SettingOutlined } from '@ant-design/icons';
 import type { MenuProps } from 'antd';
+import { useTranslation } from 'react-i18next';
 import { projectColumnAPI } from '../services/api';
 
 interface ProjectColumn {
@@ -27,6 +28,7 @@ export default function ColumnVisibilityMenu({
   hiddenColumns,
   onToggleVisibility,
 }: ColumnVisibilityMenuProps) {
+  const { t } = useTranslation();
   const [loading, setLoading] = useState(false);
 
   const handleToggle = async (columnId: string, newVisibility: boolean) => {
@@ -58,7 +60,7 @@ export default function ColumnVisibilityMenu({
   const menuContent = (
     <div style={{ padding: '8px', minWidth: '200px' }}>
       <div style={{ marginBottom: '8px', fontSize: '12px', color: '#999' }}>
-        Видимость столбцов
+        {t('columnVisibility.title')}
       </div>
       <Space orientation="vertical" style={{ width: '100%' }}>
         <Checkbox
@@ -75,7 +77,7 @@ export default function ColumnVisibilityMenu({
           onChange={(e) => handleToggle('today', e.target.checked)}
           disabled={loading}
         >
-          Сегодня
+          {t('columnVisibility.today')}
         </Checkbox>
         <Checkbox
           key="last"
@@ -83,7 +85,7 @@ export default function ColumnVisibilityMenu({
           onChange={(e) => handleToggle('last', e.target.checked)}
           disabled={loading}
         >
-          Предыдущие комментарии
+          {t('columnVisibility.previous')}
         </Checkbox>
         <Checkbox
           key="sprint"
@@ -91,7 +93,7 @@ export default function ColumnVisibilityMenu({
           onChange={(e) => handleToggle('sprint', e.target.checked)}
           disabled={loading}
         >
-          Отношение к спринту
+          {t('columnVisibility.sprintRel')}
         </Checkbox>
       </Space>
     </div>

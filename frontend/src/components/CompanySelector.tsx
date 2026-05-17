@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { Select } from 'antd';
+import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../stores/authStore';
 import { CompanyRole } from '../types';
 
 export default function CompanySelector() {
+  const { t } = useTranslation();
   const companies = useAuthStore((state) => state.companies);
   const currentCompanyId = useAuthStore((state) => state.currentCompanyId);
   const setCurrentCompany = useAuthStore((state) => state.setCurrentCompany);
@@ -28,7 +30,7 @@ export default function CompanySelector() {
       value={currentCompanyId || companies[0]?.company.id}
       onChange={(value) => setCurrentCompany(value)}
       style={{ width: 200 }}
-      placeholder="Select company"
+      placeholder={t('members.selectCompany', 'Выберите компанию')}
     >
       {companies.map(({ company, role }) => (
         <Select.Option key={company.id} value={company.id}>

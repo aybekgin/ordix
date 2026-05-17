@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Card, Descriptions, Tag, Button, Space, Modal, Form, Input, message, Spin } from 'antd';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeftOutlined, KeyOutlined } from '@ant-design/icons';
+import { useTranslation } from 'react-i18next';
 import { userAPI, adminAPI } from '../services/api';
 import { User } from '../types';
 import { useAuthStore } from '../stores/authStore';
@@ -11,6 +12,7 @@ import { useAuthStore } from '../stores/authStore';
 export default function UserProfilePage() {
   const { userId } = useParams<{ userId: string }>();
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const currentUser = useAuthStore((state) => state.user);
   const companies = useAuthStore((state) => state.companies);
 
@@ -22,7 +24,6 @@ export default function UserProfilePage() {
   const [changingPassword, setChangingPassword] = useState(false);
   const [form] = Form.useForm();
 
-  // Check if current user is OWNER of any company
   const isCompanyOwner = companies.some(({ role }) => role === 'OWNER');
 
   useEffect(() => {
@@ -37,7 +38,6 @@ export default function UserProfilePage() {
       setCanManage(false);
       return;
     }
-
     try {
       const response = await adminAPI.canManageUser(userId);
       setCanManage(response.data.canManage);
@@ -56,7 +56,7 @@ export default function UserProfilePage() {
       const response = await userAPI.getById(userId);
       setUser(response.data);
     } catch (error: any) {
-      message.error(error.response?.data?.error || 'Failed to load user profile');
+      message.error(error.response?.data?.error || t('userProfile.loadFailed'));
       navigate('/');
     } finally {
       setLoading(false);
@@ -65,22 +65,18 @@ export default function UserProfilePage() {
 
   const handleChangePassword = async (values: { newPassword: string; confirmPassword: string }) => {
     if (!userId) return;
-
     if (values.newPassword !== values.confirmPassword) {
-      message.error('Passwords do not match');
+      message.error(t('userProfile.passwordsMismatch'));
       return;
     }
-
     try {
       setChangingPassword(true);
-
       await adminAPI.resetUserPassword(userId, values.newPassword);
-
-      message.success('Password changed successfully');
+      message.success(t('userProfile.passwordChanged'));
       setChangePasswordModalVisible(false);
       form.resetFields();
     } catch (error: any) {
-      message.error(error.response?.data?.error || 'Failed to change password');
+      message.error(error.response?.data?.error || t('userProfile.passwordChangeFailed'));
     } finally {
       setChangingPassword(false);
     }
@@ -98,14 +94,13 @@ export default function UserProfilePage() {
     return (
       <div style={{ padding: 24 }}>
         <Card>
-          <p>User not found</p>
-          <Button onClick={() => navigate(-1)}>Go Back</Button>
+          <p>{t('userProfile.notFound')}</p>
+          <Button onClick={() => navigate(-1)}>{t('common.back')}</Button>
         </Card>
       </div>
     );
   }
 
-  // Check if current user has permission to view this profile
   const isOwnProfile = currentUser?.id === userId;
   const canViewProfile = isOwnProfile || canManage;
 
@@ -113,8 +108,8 @@ export default function UserProfilePage() {
     return (
       <div style={{ padding: 24 }}>
         <Card>
-          <p>Access Denied. You can only view profiles of users in your companies.</p>
-          <Button onClick={() => navigate(-1)}>Go Back</Button>
+          <p>{t('userProfile.accessDenied')}</p>
+          <Button onClick={() => navigate(-1)}>{t('common.back')}</Button>
         </Card>
       </div>
     );
@@ -124,103 +119,87 @@ export default function UserProfilePage() {
     <div style={{ padding: 24, maxWidth: 1200, margin: '0 auto' }}>
       <Space style={{ marginBottom: 16 }}>
         <Button icon={<ArrowLeftOutlined />} onClick={() => navigate(-1)}>
-          Back
+          {t('common.back')}
         </Button>
       </Space>
 
       <Card
         title={
           <Space>
-            <span>{isOwnProfile ? 'My Profile' : 'User Profile'}</span>
-            {isOwnProfile && <Tag color="blue">You</Tag>}
+            <span>{isOwnProfile ? t('userProfile.myProfile') : t('userProfile.title')}</span>
+            {isOwnProfile && <Tag color="blue">{t('userProfile.you')}</Tag>}
           </Space>
         }
         extra={
           canManage && (
-            <Button
-              icon={<KeyOutlined />}
-              onClick={() => setChangePasswordModalVisible(true)}
-            >
-              Change Password
+            <Button icon={<KeyOutlined />} onClick={() => setChangePasswordModalVisible(true)}>
+              {t('userProfile.changePassword')}
             </Button>
           )
         }
       >
         <Descriptions bordered column={1}>
-          <Descriptions.Item label="Name">{user.name}</Descriptions.Item>
-          <Descriptions.Item label="Email">{user.email}</Descriptions.Item>
-          <Descriptions.Item label="Account">{user.account}</Descriptions.Item>
-          <Descriptions.Item label="User ID">
+          <Descriptions.Item label={t('profile.name')}>{user.name}</Descriptions.Item>
+          <Descriptions.Item label={t('profile.email')}>{user.email}</Descriptions.Item>
+          <Descriptions.Item label={t('profile.account')}>{user.account}</Descriptions.Item>
+          <Descriptions.Item label={t('profile.userId')}>
             <code>{user.id}</code>
           </Descriptions.Item>
           {user.created_at && (
-            <Descriptions.Item label="Created At">
+            <Descriptions.Item label={t('common.createdAt')}>
               {new Date(user.created_at).toLocaleString()}
             </Descriptions.Item>
           )}
           {user.updated_at && (
-            <Descriptions.Item label="Updated At">
+            <Descriptions.Item label={t('common.updatedAt')}>
               {new Date(user.updated_at).toLocaleString()}
             </Descriptions.Item>
           )}
         </Descriptions>
       </Card>
 
-      {/* Change Password Modal */}
       <Modal
-        title="Change Password"
+        title={t('userProfile.changePassword')}
         open={changePasswordModalVisible}
-        onCancel={() => {
-          setChangePasswordModalVisible(false);
-          form.resetFields();
-        }}
+        onCancel={() => { setChangePasswordModalVisible(false); form.resetFields(); }}
         footer={null}
       >
-        <Form
-          form={form}
-          layout="vertical"
-          onFinish={handleChangePassword}
-        >
+        <Form form={form} layout="vertical" onFinish={handleChangePassword}>
           <Form.Item
             name="newPassword"
-            label="New Password"
+            label={t('userProfile.newPassword')}
             rules={[
-              { required: true, message: 'Please enter new password' },
-              { min: 6, message: 'Password must be at least 6 characters' },
+              { required: true, message: t('userProfile.newPasswordRequired') },
+              { min: 6, message: t('userProfile.passwordMin') },
             ]}
           >
-            <Input.Password placeholder="Enter new password" />
+            <Input.Password placeholder={t('userProfile.newPasswordPlaceholder')} />
           </Form.Item>
 
           <Form.Item
             name="confirmPassword"
-            label="Confirm Password"
+            label={t('register.confirmPassword')}
             dependencies={['newPassword']}
             rules={[
-              { required: true, message: 'Please confirm password' },
+              { required: true, message: t('register.confirmPasswordRequired') },
               ({ getFieldValue }) => ({
                 validator(_, value) {
-                  if (!value || getFieldValue('newPassword') === value) {
-                    return Promise.resolve();
-                  }
-                  return Promise.reject(new Error('Passwords do not match'));
+                  if (!value || getFieldValue('newPassword') === value) return Promise.resolve();
+                  return Promise.reject(new Error(t('userProfile.passwordsMismatch')));
                 },
               }),
             ]}
           >
-            <Input.Password placeholder="Confirm new password" />
+            <Input.Password placeholder={t('userProfile.confirmNewPlaceholder')} />
           </Form.Item>
 
           <Form.Item>
             <Space>
               <Button type="primary" htmlType="submit" loading={changingPassword}>
-                Change Password
+                {t('userProfile.changePassword')}
               </Button>
-              <Button onClick={() => {
-                setChangePasswordModalVisible(false);
-                form.resetFields();
-              }}>
-                Cancel
+              <Button onClick={() => { setChangePasswordModalVisible(false); form.resetFields(); }}>
+                {t('common.cancel')}
               </Button>
             </Space>
           </Form.Item>

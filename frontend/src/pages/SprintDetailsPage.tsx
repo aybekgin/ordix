@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { message, Spin, Button } from 'antd';
 import { useNavigate, useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { sprintAPI } from '../services/api';
 import { SprintRelease, SprintIssue, Issue, ProjectPermission } from '../types';
 import { IssueTableContainer } from '../components';
@@ -59,6 +60,7 @@ const transformSprintIssues = (sprintIssues: SprintIssue[]): Issue[] => {
 
 export default function SprintDetailsPage() {
   const navigate = useNavigate();
+  const { t, i18n } = useTranslation();
   const { sprintId } = useParams<{ sprintId: string }>();
   const [loading, setLoading] = useState(false);
   const [sprint, setSprint] = useState<SprintRelease | null>(null);
@@ -88,7 +90,7 @@ export default function SprintDetailsPage() {
       const transformedIssues = transformSprintIssues(sprintIssues);
       setIssues(transformedIssues);
     } catch (error: any) {
-      message.error(error.response?.data?.error || 'Не удалось загрузить данные спринта');
+      message.error(error.response?.data?.error || t('sprintDetails.loadFailed'));
     } finally {
       setLoading(false);
     }
@@ -105,8 +107,8 @@ export default function SprintDetailsPage() {
   if (!sprint) {
     return (
       <div style={{ padding: '24px' }}>
-        <p>Спринт не найден</p>
-        <Button onClick={() => navigate(-1)}>Назад</Button>
+        <p>{t('sprintDetails.notFound')}</p>
+        <Button onClick={() => navigate(-1)}>{t('common.back')}</Button>
       </div>
     );
   }
@@ -121,19 +123,19 @@ export default function SprintDetailsPage() {
       <div style={{ padding: '24px', borderBottom: '1px solid #e8e8e8' }}>
         <div style={{ marginBottom: '16px' }}>
           <Button onClick={() => navigate(`/projects/${projectId}/sprints`)}>
-            ← Вернуться к списку спринтов
+            ← {t('sprintDetails.backToList')}
           </Button>
         </div>
         <p style={{ color: '#595959', fontSize: '14px', marginTop: '0', marginBottom: '8px' }}>
-          <strong>Название:</strong> {sprint.name || 'Релиз спринта'}
+          <strong>{t('sprintDetails.name')}:</strong> {sprint.name || t('sprintDetails.sprintRelease')}
         </p>
         {sprint.goal && (
           <p style={{ color: '#595959', fontSize: '14px', marginTop: '0', marginBottom: '8px' }}>
-            <strong>Цель:</strong> {sprint.goal}
+            <strong>{t('sprints.goal')}:</strong> {sprint.goal}
           </p>
         )}
         <p style={{ color: '#595959', fontSize: '13px', marginTop: '8px', marginBottom: 0 }}>
-          Дата релиза: {new Date(sprint.release_date).toLocaleString('ru-RU')}
+          {t('sprints.releaseDate')}: {new Date(sprint.release_date).toLocaleString(i18n.language === 'kk' ? 'kk-KZ' : 'ru-RU')}
         </p>
       </div>
 

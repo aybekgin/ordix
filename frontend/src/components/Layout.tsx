@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { Outlet, Link, useNavigate, useOutletContext } from 'react-router-dom';
-import { Layout as AntLayout, Menu, Avatar, Dropdown, Space } from 'antd';
-import { LogoutOutlined, UserOutlined } from '@ant-design/icons';
+import { Layout as AntLayout, Menu, Avatar, Dropdown, Space, Button } from 'antd';
+import { LogoutOutlined, UserOutlined, GlobalOutlined } from '@ant-design/icons';
 import { ReactNode, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import keycloak from '../auth/keycloak';
+import { useLangStore } from '../stores/langStore';
+import { LANGUAGE_LABELS, SUPPORTED_LANGUAGES, type SupportedLanguage } from '../i18n';
 
 const { Header, Content } = AntLayout;
 
@@ -14,14 +17,15 @@ interface LayoutContextType {
 
 export default function Layout() {
   const navigate = useNavigate();
+  const { t } = useTranslation();
+  const lang = useLangStore((s) => s.lang);
+  const setLang = useLangStore((s) => s.setLang);
   const [headerActions, setHeaderActions] = useState<ReactNode>(null);
 
-  // Get user info from Keycloak token
   const username = keycloak.tokenParsed?.preferred_username || 'User';
   const fullName = keycloak.tokenParsed?.name || username;
 
   const handleLogout = async () => {
-    // Logout from Keycloak (will redirect to Keycloak logout page, then back to root)
     await keycloak.logout({
       redirectUri: window.location.origin,
     });
@@ -39,7 +43,7 @@ export default function Layout() {
     items: [
       {
         key: 'profile',
-        label: 'Profile',
+        label: t('layout.profile'),
         icon: <UserOutlined />,
       },
       {
@@ -47,7 +51,7 @@ export default function Layout() {
       },
       {
         key: 'logout',
-        label: 'Logout',
+        label: t('layout.logout'),
         icon: <LogoutOutlined />,
         danger: true,
       },
@@ -58,13 +62,22 @@ export default function Layout() {
   const navigationMenu = [
     {
       key: 'companies',
-      label: <Link to="/companies">Companies</Link>,
+      label: <Link to="/companies">{t('layout.companies')}</Link>,
     },
     {
       key: 'projects',
-      label: <Link to="/projects">Projects</Link>,
+      label: <Link to="/projects">{t('layout.projects')}</Link>,
     },
   ];
+
+  const langMenu = {
+    items: SUPPORTED_LANGUAGES.map((code) => ({
+      key: code,
+      label: LANGUAGE_LABELS[code],
+    })),
+    onClick: ({ key }: { key: string }) => setLang(key as SupportedLanguage),
+    selectedKeys: [lang],
+  };
 
   return (
     <AntLayout style={{ minHeight: '100vh', width: '100vw', overflowX: 'hidden' }}>
@@ -82,6 +95,11 @@ export default function Layout() {
 
           <Space size="middle">
             {headerActions}
+            <Dropdown menu={langMenu} trigger={['click']}>
+              <Button type="text" icon={<GlobalOutlined />}>
+                {LANGUAGE_LABELS[lang]}
+              </Button>
+            </Dropdown>
             <Dropdown menu={userMenu} trigger={['click']}>
               <div style={{ cursor: 'pointer' }}>
                 <Avatar icon={<UserOutlined />} />
@@ -99,7 +117,6 @@ export default function Layout() {
   );
 }
 
-// Hook for child components to set header actions
 export function useLayoutActions() {
   return useOutletContext<LayoutContextType>();
 }

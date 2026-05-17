@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { Modal, Form, Input, Radio, Select, message } from 'antd';
+import { useTranslation } from 'react-i18next';
 import { projectAPI } from '../services/api';
 
 interface DelegateModalProps {
@@ -24,12 +25,6 @@ interface Project {
   code: string;
 }
 
-/**
- * Модалка для делегирования задачи в дочерний проект
- * Показывает:
- * - Список существующих дочерних проектов (если есть) - можно выбрать
- * - Форму создания нового дочернего проекта
- */
 export const DelegateModal: React.FC<DelegateModalProps> = ({
   isOpen,
   onClose,
@@ -37,25 +32,21 @@ export const DelegateModal: React.FC<DelegateModalProps> = ({
   projectInfo,
   childProjects: initialChildProjects,
 }) => {
+  const { t } = useTranslation();
   const [form] = Form.useForm();
   const [loading, setLoading] = useState(false);
   const [childProjects, setChildProjects] = useState<Project[]>(initialChildProjects || []);
-  const [mode, setMode] = useState<'select' | 'create'>('select'); // select existing or create new
+  const [mode, setMode] = useState<'select' | 'create'>('select');
 
-  // Load child projects when modal opens
   useEffect(() => {
     if (isOpen && projectInfo?.id) {
       loadChildProjects();
     }
   }, [isOpen, projectInfo?.id]);
 
-  // Set initial mode based on whether child projects exist
   useEffect(() => {
-    if (childProjects.length === 0) {
-      setMode('create');
-    } else {
-      setMode('select');
-    }
+    if (childProjects.length === 0) setMode('create');
+    else setMode('select');
   }, [childProjects]);
 
   const loadChildProjects = async () => {
@@ -73,26 +64,21 @@ export const DelegateModal: React.FC<DelegateModalProps> = ({
     try {
       const values = await form.validateFields();
       setLoading(true);
-
       if (mode === 'select') {
-        // Delegate to existing child project
         await onDelegate(values.child_project_id);
-        message.success('Задача делегирована в дочерний проект');
+        message.success(t('delegate.delegated'));
       } else {
-        // Create new child project and delegate
-        // Owner назначается автоматически из токена пользователя
         await onDelegate(undefined, {
           name: values.name,
           code: values.code,
           description: values.description,
         });
-        message.success('Дочерний проект создан и задача делегирована');
+        message.success(t('delegate.createdAndDelegated'));
       }
-
       form.resetFields();
       onClose();
     } catch (error: any) {
-      message.error(error.response?.data?.error || error.message || 'Не удалось делегировать задачу');
+      message.error(error.response?.data?.error || error.message || t('delegate.failed'));
     } finally {
       setLoading(false);
     }
@@ -109,18 +95,18 @@ export const DelegateModal: React.FC<DelegateModalProps> = ({
 
   return (
     <Modal
-      title="Делегировать задачу в дочерний проект"
+      title={t('delegate.title')}
       open={isOpen}
       onOk={handleOk}
       onCancel={handleCancel}
       confirmLoading={loading}
-      okText={mode === 'select' ? 'Делегировать' : 'Создать и делегировать'}
-      cancelText="Отмена"
+      okText={mode === 'select' ? t('delegate.okSelect') : t('delegate.okCreate')}
+      cancelText={t('common.cancel')}
       width={600}
     >
       <div>
         <p style={{ marginBottom: '16px', color: '#888' }}>
-          Делегирование задачи из проекта <strong>{projectInfo?.name}</strong>.
+          {t('delegate.fromProject')} <strong>{projectInfo?.name}</strong>.
         </p>
 
         {childProjects.length > 0 ? (
@@ -130,18 +116,18 @@ export const DelegateModal: React.FC<DelegateModalProps> = ({
               onChange={handleModeChange}
               style={{ marginBottom: '24px', display: 'flex', flexDirection: 'column', gap: '8px' }}
             >
-              <Radio value="select">Выбрать существующий дочерний проект</Radio>
-              <Radio value="create">Создать новый дочерний проект</Radio>
+              <Radio value="select">{t('delegate.selectExisting')}</Radio>
+              <Radio value="create">{t('delegate.createNew')}</Radio>
             </Radio.Group>
 
             <Form form={form} layout="vertical" requiredMark="optional">
               {mode === 'select' ? (
                 <Form.Item
-                  label="Дочерний проект"
+                  label={t('delegate.childProject')}
                   name="child_project_id"
-                  rules={[{ required: true, message: 'Выберите дочерний проект' }]}
+                  rules={[{ required: true, message: t('delegate.childRequired') }]}
                 >
-                  <Select placeholder="Выберите проект" showSearch optionFilterProp="children">
+                  <Select placeholder={t('delegate.selectProject')} showSearch optionFilterProp="children">
                     {childProjects.map((project) => (
                       <Select.Option key={project.id} value={project.id}>
                         {project.name} ({project.code})
@@ -152,25 +138,25 @@ export const DelegateModal: React.FC<DelegateModalProps> = ({
               ) : (
                 <>
                   <Form.Item
-                    label="Название проекта"
+                    label={t('delegate.projectName')}
                     name="name"
-                    rules={[{ required: true, message: 'Введите название проекта' }]}
+                    rules={[{ required: true, message: t('delegate.projectNameRequired') }]}
                   >
-                    <Input placeholder="Название дочернего проекта" />
+                    <Input placeholder={t('delegate.childNamePlaceholder')} />
                   </Form.Item>
 
                   <Form.Item
-                    label="Код проекта"
+                    label={t('delegate.projectCode')}
                     name="code"
                     rules={[
-                      { pattern: /^[A-Z0-9_-]+$/i, message: 'Только буквы, цифры, дефис и подчеркивание' },
+                      { pattern: /^[A-Z0-9_-]+$/i, message: t('delegate.codePattern') },
                     ]}
                   >
-                    <Input placeholder="PROJECT_CODE (опционально)" />
+                    <Input placeholder={t('delegate.codePlaceholder')} />
                   </Form.Item>
 
-                  <Form.Item label="Описание" name="description">
-                    <Input.TextArea rows={3} placeholder="Описание проекта (опционально)" />
+                  <Form.Item label={t('common.description')} name="description">
+                    <Input.TextArea rows={3} placeholder={t('delegate.descPlaceholder')} />
                   </Form.Item>
                 </>
               )}
@@ -178,42 +164,40 @@ export const DelegateModal: React.FC<DelegateModalProps> = ({
 
             {mode === 'create' && (
               <p style={{ color: '#888', fontSize: '12px', marginTop: '16px' }}>
-                После создания новый проект автоматически станет дочерним для{' '}
-                <strong>{projectInfo?.name}</strong>, а задача будет делегирована в него. Вы станете владельцем (owner) нового проекта.
+                {t('delegate.createHint', { project: projectInfo?.name })}
               </p>
             )}
           </>
         ) : (
           <>
             <p style={{ marginBottom: '24px' }}>
-              У проекта нет дочерних проектов. Создайте дочерний проект для делегирования задачи:
+              {t('delegate.noChildrenHint')}
             </p>
 
             <Form form={form} layout="vertical" requiredMark="optional">
               <Form.Item
-                label="Название проекта"
+                label={t('delegate.projectName')}
                 name="name"
-                rules={[{ required: true, message: 'Введите название проекта' }]}
+                rules={[{ required: true, message: t('delegate.projectNameRequired') }]}
               >
-                <Input placeholder="Название дочернего проекта" />
+                <Input placeholder={t('delegate.childNamePlaceholder')} />
               </Form.Item>
 
               <Form.Item
-                label="Код проекта"
+                label={t('delegate.projectCode')}
                 name="code"
-                rules={[{ pattern: /^[A-Z0-9_-]+$/i, message: 'Только буквы, цифры, дефис и подчеркивание' }]}
+                rules={[{ pattern: /^[A-Z0-9_-]+$/i, message: t('delegate.codePattern') }]}
               >
-                <Input placeholder="PROJECT_CODE (опционально)" />
+                <Input placeholder={t('delegate.codePlaceholder')} />
               </Form.Item>
 
-              <Form.Item label="Описание" name="description">
-                <Input.TextArea rows={3} placeholder="Описание проекта (опционально)" />
+              <Form.Item label={t('common.description')} name="description">
+                <Input.TextArea rows={3} placeholder={t('delegate.descPlaceholder')} />
               </Form.Item>
             </Form>
 
             <p style={{ color: '#888', fontSize: '12px', marginTop: '16px' }}>
-              После создания новый проект автоматически станет дочерним для{' '}
-              <strong>{projectInfo?.name}</strong>, а задача будет делегирована в него. Вы станете владельцем (owner) нового проекта.
+              {t('delegate.createHint', { project: projectInfo?.name })}
             </p>
           </>
         )}

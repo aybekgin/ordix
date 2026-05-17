@@ -3,12 +3,14 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Form, Input, Button, Card, message } from 'antd';
+import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../stores/authStore';
 import styles from './AuthPages.module.css';
 
 export default function RegisterPage() {
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const register = useAuthStore((state) => state.register);
 
   const handleSubmit = async (values: any) => {
@@ -16,10 +18,10 @@ export default function RegisterPage() {
     try {
       const { name, email, account, password } = values;
       await register({ name, email, account, password });
-      message.success('Registration successful! Please login with your credentials.');
-      navigate('/'); // Redirect to root (Keycloak will handle login)
+      message.success(t('register.success'));
+      navigate('/');
     } catch (error: any) {
-      message.error(error.response?.data?.error || 'Registration failed');
+      message.error(error.response?.data?.error || t('register.failed'));
     } finally {
       setLoading(false);
     }
@@ -27,71 +29,71 @@ export default function RegisterPage() {
 
   return (
     <div className={styles.container}>
-      <Card title="Register" className={styles.card}>
+      <Card title={t('register.title')} className={styles.card}>
         <Form onFinish={handleSubmit} layout="vertical">
           <Form.Item
-            label="Name"
+            label={t('register.name')}
             name="name"
-            rules={[{ required: true, message: 'Please enter your name' }]}
+            rules={[{ required: true, message: t('register.nameRequired') }]}
           >
-            <Input placeholder="Enter your name" />
+            <Input placeholder={t('register.namePlaceholder')} />
           </Form.Item>
 
           <Form.Item
-            label="Email"
+            label={t('register.email')}
             name="email"
             rules={[
-              { required: true, message: 'Please enter your email' },
-              { type: 'email', message: 'Invalid email format' },
+              { required: true, message: t('register.emailRequired') },
+              { type: 'email', message: t('register.emailInvalid') },
             ]}
           >
-            <Input placeholder="Enter your email" />
+            <Input placeholder={t('register.emailPlaceholder')} />
           </Form.Item>
 
           <Form.Item
-            label="Account"
+            label={t('register.account')}
             name="account"
-            rules={[{ required: true, message: 'Please enter your account' }]}
+            rules={[{ required: true, message: t('register.accountRequired') }]}
           >
-            <Input placeholder="Enter your account (username)" />
+            <Input placeholder={t('register.accountPlaceholder')} />
           </Form.Item>
 
           <Form.Item
-            label="Password"
+            label={t('register.password')}
             name="password"
-            rules={[{ required: true, message: 'Please enter your password' }]}
+            rules={[{ required: true, message: t('register.passwordRequired') }]}
           >
-            <Input.Password placeholder="Enter your password" />
+            <Input.Password placeholder={t('register.passwordPlaceholder')} />
           </Form.Item>
 
           <Form.Item
-            label="Confirm Password"
+            label={t('register.confirmPassword')}
             name="confirmPassword"
             dependencies={['password']}
             rules={[
-              { required: true, message: 'Please confirm your password' },
+              { required: true, message: t('register.confirmPasswordRequired') },
               ({ getFieldValue }) => ({
                 validator(_, value) {
                   if (!value || getFieldValue('password') === value) {
                     return Promise.resolve();
                   }
-                  return Promise.reject(new Error('Passwords do not match'));
+                  return Promise.reject(new Error(t('register.passwordsMismatch')));
                 },
               }),
             ]}
           >
-            <Input.Password placeholder="Confirm your password" />
+            <Input.Password placeholder={t('register.confirmPasswordPlaceholder')} />
           </Form.Item>
 
           <Form.Item>
             <Button type="primary" htmlType="submit" loading={loading} block>
-              Register
+              {t('register.submit')}
             </Button>
           </Form.Item>
 
           <div className={styles.footer}>
-            <span>Already have an account? </span>
-            <Link to="/login">Login here</Link>
+            <span>{t('register.haveAccount')} </span>
+            <Link to="/login">{t('register.loginHere')}</Link>
           </div>
         </Form>
       </Card>

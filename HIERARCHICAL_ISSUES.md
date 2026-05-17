@@ -1,8 +1,8 @@
-# Иерархия задач (Hierarchical Issues)
+# Иерархия вопросов (Hierarchical Issues)
 
 ## Обзор
 
-Система поддерживает бесконечную вложенность задач (подзадачи, подподзадачи и т.д.) с использованием поля `parent_id`.
+Система поддерживает бесконечную вложенность вопросов (подвопросы, под-подвопросы и т.д.) с использованием поля `parent_id`.
 
 ## 📊 Структура базы данных
 
@@ -29,20 +29,20 @@ children!: Issue[];
 
 ## 🔌 API Endpoints
 
-### Создание задачи с родителем
+### Создание вопроса с родителем
 ```bash
 POST /api/issues
 Content-Type: application/json
 
 {
   "project_id": "550e8400-e29b-41d4-a716-446655440000",
-  "name": "Подзадача: Setup database",
+  "name": "Подвопрос: Setup database",
   "due_date": "2026-03-11",
   "parent_id": "550e8400-e29b-41d4-a716-446655440001"
 }
 ```
 
-### Получить задачу со всей иерархией
+### Получить вопрос со всей иерархией
 ```bash
 GET /api/issues/:id/hierarchy
 ```
@@ -57,7 +57,7 @@ GET /api/issues/:id/hierarchy
   "children": [
     {
       "id": "3307d229-37cf-4486-ab9a-df4f98f91756",
-      "name": "Subtask: Setup database",
+      "name": "SubIssue: Setup database",
       "due_date": "2026-03-11",
       "parent_id": "550e8400-e29b-41d4-a716-446655440001",
       "children": []
@@ -66,17 +66,17 @@ GET /api/issues/:id/hierarchy
 }
 ```
 
-### Получить дочерние задачи
+### Получить дочерние вопросы
 ```bash
 GET /api/issues/:parentId/children
 ```
 
-### Получить корневые задачи проекта
+### Получить корневые вопросы проекта
 ```bash
 GET /api/issues/project/:projectId/root
 ```
 
-### Обновить задачу (включая parent_id)
+### Обновить вопрос (включая parent_id)
 ```bash
 PUT /api/issues/:id
 Content-Type: application/json
@@ -89,7 +89,7 @@ Content-Type: application/json
 ## 🎨 Frontend компоненты
 
 ### IssueHierarchy (основной компонент)
-Показывает иерархию задач в виде дерева с возможностью добавления подзадач и удаления.
+Показывает иерархию вопросов в виде дерева с возможностью добавления подвопросов и удаления.
 
 ```tsx
 import IssueHierarchy from '@/components/IssueHierarchy';
@@ -97,11 +97,11 @@ import IssueHierarchy from '@/components/IssueHierarchy';
 <IssueHierarchy
   projectId={projectId}
   onIssueSelect={(issueId) => {
-    // Пользователь выбрал задачу
+    // Пользователь выбрал вопрос
     console.log('Selected:', issueId);
   }}
   onIssueCreate={(issue) => {
-    // Задача создана
+    // Вопрос создан
     console.log('Created:', issue);
   }}
   onRefresh={() => {
@@ -111,23 +111,23 @@ import IssueHierarchy from '@/components/IssueHierarchy';
 ```
 
 **Особенности**:
-- ✅ Показывает всю иерархию задач
-- ✅ При наведении курсора на задачу появляются кнопки действий:
-  - 🟢 `+` - Добавить подзадачу
-  - 🔴 `✕` - Удалить задачу
-- ✅ Кнопка "Добавить задачу верхнего уровня"
-- ✅ Модальное окно для создания задач
+- ✅ Показывает всю иерархию вопросов
+- ✅ При наведении курсора на вопрос появляются кнопки действий:
+  - 🟢 `+` - Добавить подвопрос
+  - 🔴 `✕` - Удалить вопрос
+- ✅ Кнопка "Добавить вопрос верхнего уровня"
+- ✅ Модальное окно для создания вопросов
 - ✅ Автоматическое раскрытие всех уровней при загрузке
 
-### CreateSubtaskModal (дополнительный компонент)
-Модальное окно для создания подзадачи.
+### CreateSubIssueModal (дополнительный компонент)
+Модальное окно для создания подвопроса.
 
 ```tsx
-import CreateSubtaskModal from '@/components/CreateSubtaskModal';
+import CreateSubIssueModal from '@/components/CreateSubIssueModal';
 
 const [showModal, setShowModal] = useState(false);
 
-<CreateSubtaskModal
+<CreateSubIssueModal
   open={showModal}
   parentIssueId="issue-id"
   parentIssueName="Issue 1: Implement login"
@@ -145,7 +145,7 @@ const [showModal, setShowModal] = useState(false);
 ```typescript
 import { issueAPI } from '@/services/api';
 
-// Создать задачу с parent_id
+// Создать вопрос с parent_id
 await issueAPI.create({
   project_id: projectId,
   name: 'Название',
@@ -153,16 +153,16 @@ await issueAPI.create({
   parent_id: 'parent-issue-id' // опционально
 });
 
-// Получить корневые задачи проекта
+// Получить корневые вопросы проекта
 const response = await issueAPI.getRootByProject(projectId);
 
-// Получить дочерние задачи
+// Получить дочерние вопросы
 const children = await issueAPI.getChildren(parentIssueId);
 
 // Получить полную иерархию
 const hierarchy = await issueAPI.getWithHierarchy(issueId);
 
-// Обновить задачу (включая parent_id)
+// Обновить вопрос (включая parent_id)
 await issueAPI.update(issueId, {
   parent_id: 'new-parent-id'
 });
@@ -172,13 +172,13 @@ await issueAPI.update(issueId, {
 
 ```typescript
 export class IssueService {
-  // Получить дочерние задачи по ID родителя
+  // Получить дочерние вопросы по ID родителя
   async getChildrenIssues(parentId: string): Promise<IssueResponseDTO[]>
 
-  // Получить задачу со всеми потомками (рекурсивно)
+  // Получить вопрос со всеми потомками (рекурсивно)
   async getIssueWithHierarchy(issueId: string): Promise<any | null>
 
-  // Получить только задачи верхнего уровня проекта
+  // Получить только вопросы верхнего уровня проекта
   async getRootIssuesByProject(projectId: string): Promise<IssueResponseDTO[]>
 
   // Создание и обновление учитывают parent_id
@@ -223,13 +223,13 @@ export class IssueResponseDTO {
 
 ## 🧪 Примеры использования
 
-### Пример 1: Создание подзадачи через API
+### Пример 1: Создание подвопроса через API
 ```bash
 curl -X POST http://localhost:3001/api/issues \
   -H "Content-Type: application/json" \
   -d '{
     "project_id": "550e8400-e29b-41d4-a716-446655440000",
-    "name": "Subtask: Setup database",
+    "name": "SubIssue: Setup database",
     "due_date": "2026-03-11",
     "parent_id": "550e8400-e29b-41d4-a716-446655440001"
   }'
@@ -253,7 +253,7 @@ export default function ProjectDetailsPage() {
         <IssueHierarchy
           projectId={projectId!}
           onIssueSelect={(issueId) => {
-            // Показать детали задачи
+            // Показать детали вопроса
           }}
           onRefresh={() => {
             // Перезагрузить таблицу
@@ -265,14 +265,14 @@ export default function ProjectDetailsPage() {
 }
 ```
 
-### Пример 3: Перемещение задачи в иерархии
+### Пример 3: Перемещение вопроса в иерархии
 ```typescript
-// Переместить задачу под другого родителя
+// Переместить вопрос под другого родителя
 await issueAPI.update('task-id', {
   parent_id: 'new-parent-id'
 });
 
-// Сделать задачу корневой
+// Сделать вопрос корневым
 await issueAPI.update('task-id', {
   parent_id: null
 });
@@ -280,23 +280,23 @@ await issueAPI.update('task-id', {
 
 ## ⚠️ Ограничения
 
-1. **Удаление родителя**: Нельзя удалить задачу, если у нее есть дочерние задачи (RESTRICT constraint)
+1. **Удаление родителя**: Нельзя удалить вопрос, если у него есть дочерние вопросы (RESTRICT constraint)
 2. **Циклические ссылки**: Backend не проверяет циклические зависимости (A→B→A), поэтому избегайте таких случаев на фронтенде
 3. **Максимальная глубина**: Теоретически неограниченная, но практически рекомендуется не глубже 5-7 уровней для удобства пользователя
 
 ## 🔐 Безопасность
 
-- Все операции используют те же права доступа, что и обычные задачи
+- Все операции используют те же права доступа, что и обычные вопросы
 - parent_id проверяется на существование через foreign key
 - Удаление защищено RESTRICT constraint
 
 ## 📝 Миграция существующих данных
 
-Для существующих задач `parent_id` по умолчанию `NULL` (они становятся корневыми задачами). Никакой специальной миграции данных не требуется.
+Для существующих вопросов `parent_id` по умолчанию `NULL` (они становятся корневыми вопросами). Никакой специальной миграции данных не требуется.
 
 ## 🚀 Будущие улучшения
 
-- [ ] Перетаскивание задач между родителями (drag-and-drop)
+- [ ] Перетаскивание вопросов между родителями (drag-and-drop)
 - [ ] Проверка циклических зависимостей на бэкенде
 - [ ] Фильтрация по глубине иерархии
 - [ ] Экспорт иерархии в PDF/Excel

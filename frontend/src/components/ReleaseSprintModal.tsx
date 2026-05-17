@@ -2,6 +2,7 @@
 
 import { Modal, Form, Input, App, Alert } from 'antd';
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { projectAPI } from '../services/api';
 
 interface ReleaseSprintModalProps {
@@ -23,6 +24,7 @@ export const ReleaseSprintModal = ({
   onClose,
   onSuccess,
 }: ReleaseSprintModalProps) => {
+  const { t } = useTranslation();
   const [form] = Form.useForm();
   const { message } = App.useApp();
   const [error, setError] = useState<string | null>(null);
@@ -33,7 +35,7 @@ export const ReleaseSprintModal = ({
         sprint_name: initialName || '',
         sprint_goal: initialGoal || '',
       });
-      setError(null); // Clear error when opening
+      setError(null);
     }
   }, [visible, initialName, initialGoal, form]);
 
@@ -41,39 +43,30 @@ export const ReleaseSprintModal = ({
     try {
       setError(null);
       const values = await form.validateFields();
-
-      // Update project sprint fields if changed
       if (values.sprint_name !== initialName || values.sprint_goal !== initialGoal) {
         await projectAPI.update(projectId, {
           sprint_name: values.sprint_name || null,
           sprint_goal: values.sprint_goal || null,
         });
       }
-
-      // Release sprint
       await projectAPI.releaseSprint(projectId);
-
-      message.success('Релиз выпущен');
+      message.success(t('releaseSprint.released'));
       onSuccess();
       onClose();
     } catch (error: any) {
-      if (error.errorFields) {
-        // Form validation error
-        return;
-      }
-      const errorMessage = error.response?.data?.error || 'Ошибка при выпуске релиза';
-      setError(errorMessage);
+      if (error.errorFields) return;
+      setError(error.response?.data?.error || t('releaseSprint.failed'));
     }
   };
 
   return (
     <Modal
-      title="Выпустить релиз"
+      title={t('releaseSprint.title')}
       open={visible}
       onOk={handleSubmit}
       onCancel={onClose}
-      okText="Выпустить"
-      cancelText="Отмена"
+      okText={t('releaseSprint.ok')}
+      cancelText={t('common.cancel')}
       width={500}
     >
       {error && (
@@ -87,28 +80,19 @@ export const ReleaseSprintModal = ({
       )}
 
       <div style={{ marginBottom: '16px' }}>
-        <p><strong>Вопросов в спринте:</strong> {issuesCount}</p>
+        <p><strong>{t('releaseSprint.issuesInSprint')}:</strong> {issuesCount}</p>
         <p style={{ color: '#8c8c8c', fontSize: '13px' }}>
-          Завершённые вопросы (Закрыто/Исполнено) будут архивированы. Незавершённые останутся в следующем спринте.
+          {t('releaseSprint.hint')}
         </p>
       </div>
 
       <Form form={form} layout="vertical">
-        <Form.Item
-          label="Название спринта"
-          name="sprint_name"
-        >
-          <Input placeholder="Спринт 1" />
+        <Form.Item label={t('sprintView.sprintName')} name="sprint_name">
+          <Input placeholder={t('sprintEditor.namePlaceholder')} />
         </Form.Item>
 
-        <Form.Item
-          label="Цель спринта"
-          name="sprint_goal"
-        >
-          <Input.TextArea
-            placeholder="Описание целей спринта"
-            rows={4}
-          />
+        <Form.Item label={t('sprintView.sprintGoal')} name="sprint_goal">
+          <Input.TextArea placeholder={t('sprintEditor.goalPlaceholder')} rows={4} />
         </Form.Item>
       </Form>
     </Modal>

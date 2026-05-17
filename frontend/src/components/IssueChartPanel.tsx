@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { Collapse } from 'antd';
+import { useTranslation } from 'react-i18next';
 import {
   ComposedChart,
   Bar,
@@ -20,8 +21,8 @@ interface IssueChartPanelProps {
   updates: DailyUpdate[];
 }
 
-// Кастомный тултип для отображения комментария
 const CustomTooltip = ({ active, payload }: any) => {
+  const { t } = useTranslation();
   if (active && payload && payload.length) {
     const data = payload[0].payload;
     return (
@@ -36,26 +37,26 @@ const CustomTooltip = ({ active, payload }: any) => {
       >
         <div style={{ fontWeight: 600, marginBottom: '8px' }}>{data.date}</div>
         <div style={{ marginBottom: '4px' }}>
-          <span style={{ color: '#666' }}>Статус: </span>
+          <span style={{ color: '#666' }}>{t('common.status')}: </span>
           <span style={{ color: data.color, fontWeight: 600 }}>{data.status}</span>
         </div>
         <div style={{ marginBottom: '4px' }}>
-          <span style={{ color: '#666' }}>Тренд здоровья: </span>
+          <span style={{ color: '#666' }}>{t('chart.healthTrend')}: </span>
           <span style={{ fontWeight: 600 }}>{data.score}</span>
         </div>
         <div style={{ marginBottom: '4px' }}>
-          <span style={{ color: '#666' }}>№ обновления: </span>
+          <span style={{ color: '#666' }}>{t('chart.updateNum')}: </span>
           <span style={{ fontWeight: 600 }}>{data.index}</span>
         </div>
         <div style={{ marginBottom: '4px' }}>
-          <span style={{ color: '#666' }}>Дней с прошлого: </span>
+          <span style={{ color: '#666' }}>{t('chart.daysSince')}: </span>
           <span style={{ fontWeight: 600, color: data.daysSinceLastUpdate > 7 ? '#ff4d4f' : '#52c41a' }}>
-            {data.daysSinceLastUpdate === 0 ? 'Первое обновление' : `${data.daysSinceLastUpdate} дн.`}
+            {data.daysSinceLastUpdate === 0 ? t('chart.firstUpdate') : t('chart.daysShort', { count: data.daysSinceLastUpdate })}
           </span>
         </div>
         {data.comment && (
           <div style={{ marginTop: '8px', paddingTop: '8px', borderTop: '1px solid #f0f0f0' }}>
-            <div style={{ color: '#666', fontSize: '12px', marginBottom: '4px' }}>Комментарий:</div>
+            <div style={{ color: '#666', fontSize: '12px', marginBottom: '4px' }}>{t('chart.comment')}:</div>
             <div style={{ fontSize: '13px', lineHeight: '1.5' }}>{data.comment}</div>
           </div>
         )}
@@ -66,6 +67,7 @@ const CustomTooltip = ({ active, payload }: any) => {
 };
 
 export default function IssueChartPanel({ updates }: IssueChartPanelProps) {
+  const { t, i18n } = useTranslation();
   // Берём все комментарии и сортируем их по createdAt (включая время)
   const sortedUpdates = [...updates]
     .sort((a, b) => {
@@ -78,7 +80,7 @@ export default function IssueChartPanel({ updates }: IssueChartPanelProps) {
   if (sortedUpdates.length === 0) {
     return (
       <div style={{ padding: '16px', textAlign: 'center', color: '#999' }}>
-        Нет комментариев для отображения динамики
+        {t('chart.empty')}
       </div>
     );
   }
@@ -88,10 +90,10 @@ export default function IssueChartPanel({ updates }: IssueChartPanelProps) {
     const statusType = (update.statusType || 'BACKLOG') as StatusType;
 
     // Форматируем дату и время
-    let displayDate = update.date === 'today' ? 'Сегодня' : update.date;
+    let displayDate = update.date === 'today' ? t('chart.today') : update.date;
     if (update.createdAt) {
       const dateTime = new Date(update.createdAt);
-      const timeStr = dateTime.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+      const timeStr = dateTime.toLocaleTimeString(i18n.language === 'kk' ? 'kk-KZ' : 'ru-RU', { hour: '2-digit', minute: '2-digit' });
       displayDate = `${displayDate} ${timeStr}`;
     }
 
@@ -145,7 +147,7 @@ export default function IssueChartPanel({ updates }: IssueChartPanelProps) {
             style={{
               padding: '8px 12px',
               backgroundColor: stat.color,
-              color: stat.status === 'Заморожено' ? '#333' : '#fff',
+              color: stat.status === t('status.FROZEN') ? '#333' : '#fff',
               borderRadius: '4px',
               fontSize: '12px',
               fontWeight: 500,
@@ -173,13 +175,13 @@ export default function IssueChartPanel({ updates }: IssueChartPanelProps) {
             />
             <YAxis
               yAxisId="left"
-              label={{ value: 'Тренд здоровья', angle: -90, position: 'insideLeft' }}
+              label={{ value: t('chart.healthTrend'), angle: -90, position: 'insideLeft' }}
               tick={{ fontSize: 12 }}
             />
             <YAxis
               yAxisId="right"
               orientation="right"
-              label={{ value: 'Дней между обновлениями', angle: 90, position: 'insideRight' }}
+              label={{ value: t('chart.daysBetween'), angle: 90, position: 'insideRight' }}
               tick={{ fontSize: 12 }}
             />
             <Tooltip content={<CustomTooltip />} />
@@ -190,7 +192,7 @@ export default function IssueChartPanel({ updates }: IssueChartPanelProps) {
             />
 
             {/* Столбцы для дней с прошлого обновления */}
-            <Bar yAxisId="right" dataKey="daysSinceLastUpdate" fill="#ff9c6e" name="Дней с прошлого обновления" />
+            <Bar yAxisId="right" dataKey="daysSinceLastUpdate" fill="#ff9c6e" name={t('chart.daysSinceUpdate')} />
 
             {/* Линия для тренда здоровья */}
             <Line
@@ -213,7 +215,7 @@ export default function IssueChartPanel({ updates }: IssueChartPanelProps) {
                 );
               }}
               activeDot={{ r: 7 }}
-              name="Тренд здоровья"
+              name={t('chart.healthTrend')}
             />
           </ComposedChart>
         </ResponsiveContainer>
@@ -225,29 +227,29 @@ export default function IssueChartPanel({ updates }: IssueChartPanelProps) {
         items={[
           {
             key: '1',
-            label: <span style={{ fontWeight: 600, fontSize: '12px' }}>Значения статусов</span>,
+            label: <span style={{ fontWeight: 600, fontSize: '12px' }}>{t('chart.statusValues')}</span>,
             children: (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px' }}>
                 <div>
-                  <span style={{ color: STATUS_COLORS.DONE, fontWeight: 600 }}>●</span> Исполнено = 3
+                  <span style={{ color: STATUS_COLORS.DONE, fontWeight: 600 }}>●</span> {t('status.DONE')} = 3
                 </div>
                 <div>
-                  <span style={{ color: STATUS_COLORS.TEST, fontWeight: 600 }}>●</span> На тесте = 2
+                  <span style={{ color: STATUS_COLORS.TEST, fontWeight: 600 }}>●</span> {t('status.TEST')} = 2
                 </div>
                 <div>
-                  <span style={{ color: STATUS_COLORS.REVIEW, fontWeight: 600 }}>●</span> На ревью = 1.5
+                  <span style={{ color: STATUS_COLORS.REVIEW, fontWeight: 600 }}>●</span> {t('status.REVIEW')} = 1.5
                 </div>
                 <div>
-                  <span style={{ color: STATUS_COLORS.PROGRESS, fontWeight: 600 }}>●</span> В работе = 1
+                  <span style={{ color: STATUS_COLORS.PROGRESS, fontWeight: 600 }}>●</span> {t('status.PROGRESS')} = 1
                 </div>
                 <div>
-                  <span style={{ color: STATUS_COLORS.FROZEN, fontWeight: 600 }}>●</span> Заморожено = 0.5
+                  <span style={{ color: STATUS_COLORS.FROZEN, fontWeight: 600 }}>●</span> {t('status.FROZEN')} = 0.5
                 </div>
                 <div>
-                  <span style={{ color: STATUS_COLORS.BACKLOG, fontWeight: 600 }}>●</span> Бэклог = 0
+                  <span style={{ color: STATUS_COLORS.BACKLOG, fontWeight: 600 }}>●</span> {t('status.BACKLOG')} = 0
                 </div>
                 <div>
-                  <span style={{ color: STATUS_COLORS.CLOSED, fontWeight: 600 }}>●</span> Закрыто = 0
+                  <span style={{ color: STATUS_COLORS.CLOSED, fontWeight: 600 }}>●</span> {t('status.CLOSED')} = 0
                 </div>
               </div>
             ),

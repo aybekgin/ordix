@@ -2,9 +2,13 @@
 
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { ConfigProvider, App as AntApp, Spin } from 'antd';
+import ruRU from 'antd/locale/ru_RU';
+import kkKZ from 'antd/locale/kk_KZ';
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import keycloak from './auth/keycloak';
+import { useLangStore } from './stores/langStore';
 
 // Create QueryClient instance
 const queryClient = new QueryClient({
@@ -39,6 +43,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 
 // Loading component
 function LoadingPage() {
+  const { t } = useTranslation();
   const [isProcessing, setIsProcessing] = useState(true);
 
   useEffect(() => {
@@ -81,16 +86,19 @@ function LoadingPage() {
   return (
     <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh', flexDirection: 'column', gap: '20px' }}>
       <Spin size="large" />
-      <div>{isProcessing ? 'Processing login...' : 'Redirecting to login...'}</div>
+      <div>{isProcessing ? t('loading.processingLogin') : t('loading.redirectingLogin')}</div>
     </div>
   );
 }
 
 function App() {
+  const lang = useLangStore((s) => s.lang);
+  const antdLocale = lang === 'kk' ? kkKZ : ruRU;
   return (
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>
         <ConfigProvider
+          locale={antdLocale}
           theme={{
             token: {
               colorPrimary: '#667eea',

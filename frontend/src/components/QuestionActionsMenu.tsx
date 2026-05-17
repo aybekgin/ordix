@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { ArrowUpOutlined, ArrowDownOutlined, BorderHorizontalOutlined, PlusOutlined, DisconnectOutlined, DeleteOutlined, BugOutlined, ReloadOutlined } from '@ant-design/icons';
+import { useTranslation } from 'react-i18next';
 
 /**
  * Интерфейс для пропсов компонента QuestionActionsMenu
@@ -41,68 +42,17 @@ interface ActionInfo {
  * Список всех доступных действий для ORIGIN задач
  */
 const ORIGIN_ACTIONS: ActionInfo[] = [
-  {
-    key: 'bug',
-    label: 'Баг',
-    icon: BugOutlined,
-    color: '#fa8c16',
-    bgColor: '#fff7e6',
-  },
-  {
-    key: 'routine',
-    label: 'Рутина',
-    icon: ReloadOutlined,
-    color: '#13c2c2',
-    bgColor: '#e6fffb',
-  },
-  {
-    key: 'escalate',
-    label: 'Эскалировать',
-    icon: ArrowUpOutlined,
-    color: '#ff4d4f',
-    bgColor: '#fff1f0',
-  },
-  {
-    key: 'delegate',
-    label: 'Делегировать',
-    icon: ArrowDownOutlined,
-    color: '#1890ff',
-    bgColor: '#e6f7ff',
-  },
-  {
-    key: 'share',
-    label: 'Расширить',
-    icon: BorderHorizontalOutlined,
-    color: '#52c41a',
-    bgColor: '#f6ffed',
-  },
-  {
-    key: 'adopt',
-    label: 'Подвопрос',
-    icon: PlusOutlined,
-    color: '#722ed1',
-    bgColor: '#f9f0ff',
-  },
-  {
-    key: 'delete',
-    label: 'Удалить',
-    icon: DeleteOutlined,
-    color: '#ff4d4f',
-    bgColor: '#fff1f0',
-  },
+  { key: 'bug', label: 'actions.bug', icon: BugOutlined, color: '#fa8c16', bgColor: '#fff7e6' },
+  { key: 'routine', label: 'actions.routine', icon: ReloadOutlined, color: '#13c2c2', bgColor: '#e6fffb' },
+  { key: 'escalate', label: 'actions.escalate', icon: ArrowUpOutlined, color: '#ff4d4f', bgColor: '#fff1f0' },
+  { key: 'delegate', label: 'actions.delegate', icon: ArrowDownOutlined, color: '#1890ff', bgColor: '#e6f7ff' },
+  { key: 'share', label: 'actions.share', icon: BorderHorizontalOutlined, color: '#52c41a', bgColor: '#f6ffed' },
+  { key: 'adopt', label: 'actions.adopt', icon: PlusOutlined, color: '#722ed1', bgColor: '#f9f0ff' },
+  { key: 'delete', label: 'actions.delete', icon: DeleteOutlined, color: '#ff4d4f', bgColor: '#fff1f0' },
 ];
 
-/**
- * Список действий для задач из других проектов (не ORIGIN)
- */
 const NON_ORIGIN_ACTIONS: ActionInfo[] = [
-  {
-    key: 'unlink',
-    label: 'Отвязать',
-    icon: DisconnectOutlined,
-    color: '#ff4d4f',
-    bgColor: '#fff1f0',
-  },
+  { key: 'unlink', label: 'actions.unlink', icon: DisconnectOutlined, color: '#ff4d4f', bgColor: '#fff1f0' },
 ];
 
 /**
@@ -126,9 +76,10 @@ export const QuestionActionsMenu: React.FC<QuestionActionsMenuProps> = ({
   onDelete,
   onMarkAsBug,
   onMarkAsRoutine,
-  isOriginIssue = true, // По умолчанию считаем ORIGIN
+  isOriginIssue = true,
   issueType = 'REGULAR',
 }) => {
+  const { t } = useTranslation();
   // Не рендерим меню если оно закрыто
   if (!isOpen) {
     return null;
@@ -143,13 +94,13 @@ export const QuestionActionsMenu: React.FC<QuestionActionsMenuProps> = ({
       if (action.key === 'bug') {
         return {
           ...action,
-          label: issueType === 'BUG' ? 'Обычный' : 'Баг',
+          label: issueType === 'BUG' ? 'actions.regular' : 'actions.bug',
         };
       }
       if (action.key === 'routine') {
         return {
           ...action,
-          label: issueType === 'ROUTINE' ? 'Обычный' : 'Рутина',
+          label: issueType === 'ROUTINE' ? 'actions.regular' : 'actions.routine',
         };
       }
       return action;
@@ -263,7 +214,7 @@ export const QuestionActionsMenu: React.FC<QuestionActionsMenuProps> = ({
 
             {/* Название действия */}
             <span style={{ fontSize: '10px', whiteSpace: 'nowrap', textAlign: 'center', fontWeight: '400' }}>
-              {action.label}
+              {t(action.label)}
             </span>
           </div>
         );

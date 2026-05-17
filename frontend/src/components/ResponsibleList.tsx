@@ -3,6 +3,7 @@
 import React, { useMemo } from 'react';
 import { Button, Input } from 'antd';
 import { UserOutlined, UserAddOutlined } from '@ant-design/icons';
+import { useTranslation } from 'react-i18next';
 import type { User } from '../types';
 
 /**
@@ -49,6 +50,7 @@ export const ResponsibleList: React.FC<ResponsibleListProps> = ({
   onSearchKeyDown,
   onStopEditing,
 }) => {
+  const { t } = useTranslation();
   console.log('🎯 ResponsibleList render:', {
     isEditing,
     searchResultsCount: searchResults.length,
@@ -82,7 +84,7 @@ export const ResponsibleList: React.FC<ResponsibleListProps> = ({
         <div style={{ position: 'relative', width: '200px', flexShrink: 0 }}>
           <Input
             autoFocus
-            placeholder="Поиск..."
+            placeholder={t('responsibles.searchPlaceholder')}
             prefix={<UserOutlined />}
             value={searchInput}
             onChange={(e) => {
@@ -191,7 +193,7 @@ export const ResponsibleList: React.FC<ResponsibleListProps> = ({
             border: 'none',
             backgroundColor: '#1890ff'
           }}
-          title="Добавить ответственного"
+          title={t('responsibles.add')}
         />
       )}
     </>

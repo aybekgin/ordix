@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { Tree, Button, Space, Input, App as AntApp, Modal, DatePicker, Tag, Tooltip, Spin } from 'antd';
 import { PlusOutlined, DeleteOutlined, EditOutlined, ArrowRightOutlined, PlusCircleOutlined } from '@ant-design/icons';
 import dayjs, { Dayjs } from 'dayjs';
+import { useTranslation } from 'react-i18next';
 import { issueAPI } from '../services/api';
 import type { DataNode as AntdDataNode } from 'antd/es/tree';
 
@@ -33,6 +34,7 @@ export default function IssueHierarchy({
   showOnlyRoot = false
 }: IssueHierarchyProps) {
   const { message } = AntApp.useApp();
+  const { t } = useTranslation();
   const [treeData, setTreeData] = useState<DataNode[]>([]);
   const [loading, setLoading] = useState(false);
   const [expandedKeys, setExpandedKeys] = useState<React.Key[]>([]);
@@ -60,7 +62,7 @@ export default function IssueHierarchy({
       setExpandedKeys(treeNodes.map((node) => node.key));
     } catch (error) {
       console.error('Failed to load issue hierarchy:', error);
-      message.error('Ошибка при загрузке иерархии задач');
+      message.error(t('hierarchy.loadFailed'));
     } finally {
       setLoading(false);
     }
@@ -92,7 +94,7 @@ export default function IssueHierarchy({
           </div>
           {selectedNodeId === issue.id && (
             <Space size="small" onClick={(e) => e.stopPropagation()}>
-              <Tooltip title="Добавить подзадачу">
+              <Tooltip title={t('hierarchy.addSubIssue')}>
                 <Button
                   type="text"
                   size="small"
@@ -104,7 +106,7 @@ export default function IssueHierarchy({
                   }}
                 />
               </Tooltip>
-              <Tooltip title="Удалить">
+              <Tooltip title={t('common.delete')}>
                 <Button
                   type="text"
                   size="small"
@@ -141,12 +143,12 @@ export default function IssueHierarchy({
 
   const handleAddIssue = async () => {
     if (!newIssueName.trim()) {
-      message.error('Введите название задачи');
+      message.error(t('hierarchy.nameRequired'));
       return;
     }
 
     if (!newIssueDueDate) {
-      message.error('Установите срок выполнения');
+      message.error(t('subIssue.dueRequired'));
       return;
     }
 
@@ -163,7 +165,7 @@ export default function IssueHierarchy({
       setNewIssueParentId(null);
       setNewIssueDueDate(dayjs().add(1, 'day'));
       setShowAddModal(false);
-      message.success('Задача создана');
+      message.success(t('hierarchy.created'));
 
       // Перезагружаем иерархию
       await loadIssueHierarchy();
@@ -177,21 +179,21 @@ export default function IssueHierarchy({
       }
     } catch (error) {
       console.error('Failed to create issue:', error);
-      message.error('Ошибка при создании задачи');
+      message.error(t('hierarchy.createFailed'));
     }
   };
 
   const handleDeleteIssue = async (issueId: string) => {
     Modal.confirm({
-      title: 'Удалить задачу',
-      content: 'Вы уверены? Это действие нельзя отменить.',
-      okText: 'Удалить',
-      cancelText: 'Отмена',
+      title: t('hierarchy.deleteTitle'),
+      content: t('hierarchy.deleteConfirm'),
+      okText: t('common.delete'),
+      cancelText: t('common.cancel'),
       okButtonProps: { danger: true },
       onOk: async () => {
         try {
           await issueAPI.delete(issueId);
-          message.success('Задача удалена');
+          message.success(t('hierarchy.deleted'));
           await loadIssueHierarchy();
 
           if (onRefresh) {
@@ -199,7 +201,7 @@ export default function IssueHierarchy({
           }
         } catch (error) {
           console.error('Failed to delete issue:', error);
-          message.error('Ошибка при удалении задачи');
+          message.error(t('hierarchy.deleteFailed'));
         }
       },
     });
@@ -222,7 +224,7 @@ export default function IssueHierarchy({
             setNewIssueParentId(null);
           }}
         >
-          Добавить задачу верхнего уровня
+          {t('hierarchy.addTopLevel')}
         </Button>
       </Space>
 
@@ -245,8 +247,8 @@ export default function IssueHierarchy({
       <Modal
         title={
           newIssueParentId
-            ? `Создать подзадачу`
-            : 'Создать новую задачу верхнего уровня'
+            ? t('hierarchy.createSubIssue')
+            : t('hierarchy.createTopLevel')
         }
         open={showAddModal}
         onOk={handleAddIssue}
@@ -256,16 +258,16 @@ export default function IssueHierarchy({
           setNewIssueParentId(null);
           setNewIssueDueDate(dayjs().add(1, 'day'));
         }}
-        okText="Создать"
-        cancelText="Отмена"
+        okText={t('common.create')}
+        cancelText={t('common.cancel')}
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div>
             <label style={{ display: 'block', marginBottom: 8, fontWeight: 500 }}>
-              Название:
+              {t('hierarchy.nameLabel')}:
             </label>
             <Input
-              placeholder="Введите название задачи"
+              placeholder={t('hierarchy.namePlaceholder')}
               value={newIssueName}
               onChange={(e) => setNewIssueName(e.target.value)}
               autoFocus
@@ -273,7 +275,7 @@ export default function IssueHierarchy({
           </div>
           <div>
             <label style={{ display: 'block', marginBottom: 8, fontWeight: 500 }}>
-              Срок выполнения:
+              {t('subIssue.dueLabel')}:
             </label>
             <DatePicker
               value={newIssueDueDate}

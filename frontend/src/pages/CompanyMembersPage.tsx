@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { Table, Button, Modal, Form, Select, Space, message, Popconfirm, Spin, Tag, Card } from 'antd';
 import { PlusOutlined, EditOutlined, DeleteOutlined } from '@ant-design/icons';
 import { useNavigate, useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { companyAPI, userAPI } from '../services/api';
 import { Company, CompanyRole, User } from '../types';
 import type { ColumnsType } from 'antd/es/table';
@@ -17,6 +18,7 @@ interface CompanyMember {
 export default function CompanyMembersPage() {
   const { companyId } = useParams<{ companyId: string }>();
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const [company, setCompany] = useState<Company | null>(null);
   const [members, setMembers] = useState<CompanyMember[]>([]);
   const [allUsers, setAllUsers] = useState<User[]>([]);
@@ -38,7 +40,7 @@ export default function CompanyMembersPage() {
       const response = await companyAPI.getById(companyId!);
       setCompany(response.data);
     } catch (error) {
-      message.error('Failed to fetch company');
+      message.error(t('companyDetails.fetchFailed'));
     }
   };
 
@@ -48,7 +50,7 @@ export default function CompanyMembersPage() {
       const response = await companyAPI.getMembers(companyId!);
       setMembers(response.data);
     } catch (error) {
-      message.error('Failed to fetch members');
+      message.error(t('members.fetchFailed'));
       setMembers([]);
     } finally {
       setLoading(false);
@@ -89,16 +91,14 @@ export default function CompanyMembersPage() {
       const values = await form.validateFields();
 
       if (editingMember) {
-        // Update role
         await companyAPI.updateMemberRole(companyId!, editingMember.user.id, values.role);
-        message.success('Member role updated successfully');
+        message.success(t('members.roleUpdated'));
       } else {
-        // Add new member
         await companyAPI.addMember(companyId!, {
           userId: values.userId,
           role: values.role,
         });
-        message.success('Member added successfully');
+        message.success(t('members.added'));
       }
 
       setIsModalOpen(false);
@@ -109,9 +109,9 @@ export default function CompanyMembersPage() {
       if (error.response?.data?.error) {
         message.error(error.response.data.error);
       } else if (error.errorFields) {
-        message.error('Please fill in all required fields');
+        message.error(t('companies.fillRequired'));
       } else {
-        message.error('Failed to save member');
+        message.error(t('members.saveFailed'));
       }
     }
   };
@@ -119,40 +119,30 @@ export default function CompanyMembersPage() {
   const handleRemove = async (userId: string) => {
     try {
       await companyAPI.removeMember(companyId!, userId);
-      message.success('Member removed successfully');
+      message.success(t('members.removed'));
       fetchMembers();
     } catch (error: any) {
-      message.error(error.response?.data?.error || 'Failed to remove member');
+      message.error(error.response?.data?.error || t('members.removeFailed'));
     }
   };
 
   const getRoleColor = (role: CompanyRole) => {
     switch (role) {
-      case CompanyRole.OWNER:
-        return 'gold';
-      case CompanyRole.ADMIN:
-        return 'blue';
-      case CompanyRole.MEMBER:
-        return 'green';
-      case CompanyRole.VIEWER:
-        return 'default';
-      default:
-        return 'default';
+      case CompanyRole.OWNER: return 'gold';
+      case CompanyRole.ADMIN: return 'blue';
+      case CompanyRole.MEMBER: return 'green';
+      case CompanyRole.VIEWER: return 'default';
+      default: return 'default';
     }
   };
 
   const getRoleText = (role: CompanyRole) => {
     switch (role) {
-      case CompanyRole.OWNER:
-        return 'Owner';
-      case CompanyRole.ADMIN:
-        return 'Admin';
-      case CompanyRole.MEMBER:
-        return 'Member';
-      case CompanyRole.VIEWER:
-        return 'Viewer';
-      default:
-        return role;
+      case CompanyRole.OWNER: return t('roles.owner');
+      case CompanyRole.ADMIN: return t('roles.admin');
+      case CompanyRole.MEMBER: return t('roles.member');
+      case CompanyRole.VIEWER: return t('roles.viewer');
+      default: return role;
     }
   };
 
@@ -163,7 +153,7 @@ export default function CompanyMembersPage() {
 
   const columns: ColumnsType<CompanyMember> = [
     {
-      title: 'Name',
+      title: t('common.name'),
       dataIndex: ['user', 'name'],
       key: 'name',
       render: (name: string, record) => (
@@ -171,17 +161,17 @@ export default function CompanyMembersPage() {
       ),
     },
     {
-      title: 'Email',
+      title: t('register.email'),
       dataIndex: ['user', 'email'],
       key: 'email',
     },
     {
-      title: 'Account',
+      title: t('register.account'),
       dataIndex: ['user', 'account'],
       key: 'account',
     },
     {
-      title: 'Role',
+      title: t('members.role'),
       dataIndex: 'role',
       key: 'role',
       render: (role: CompanyRole) => (
@@ -189,13 +179,13 @@ export default function CompanyMembersPage() {
       ),
     },
     {
-      title: 'Joined',
+      title: t('members.joined'),
       dataIndex: 'joinedAt',
       key: 'joinedAt',
       render: (date: Date) => new Date(date).toLocaleDateString(),
     },
     {
-      title: 'Actions',
+      title: t('common.actions'),
       key: 'actions',
       width: 100,
       render: (_, record) => (
@@ -205,21 +195,21 @@ export default function CompanyMembersPage() {
             shape="circle"
             icon={<EditOutlined />}
             onClick={() => showModal(record)}
-            title="Change Role"
+            title={t('members.changeRole')}
           />
           <Popconfirm
-            title="Remove member"
-            description="Are you sure you want to remove this member?"
+            title={t('members.removeConfirmTitle')}
+            description={t('members.removeConfirmDesc')}
             onConfirm={() => handleRemove(record.user.id)}
-            okText="Yes"
-            cancelText="No"
+            okText={t('common.yes')}
+            cancelText={t('common.no')}
           >
             <Button
               type="primary"
               danger
               shape="circle"
               icon={<DeleteOutlined />}
-              title="Remove"
+              title={t('common.remove')}
             />
           </Popconfirm>
         </Space>
@@ -236,7 +226,7 @@ export default function CompanyMembersPage() {
           </h2>
         )}
         <Button type="primary" icon={<PlusOutlined />} onClick={() => showModal()}>
-          Add Member
+          {t('members.addMember')}
         </Button>
       </div>
 
@@ -250,21 +240,22 @@ export default function CompanyMembersPage() {
       </Spin>
 
       <Modal
-        title={editingMember ? 'Change Member Role' : 'Add Member'}
+        title={editingMember ? t('members.changeRole') : t('members.addMember')}
         open={isModalOpen}
         onOk={handleSubmit}
         onCancel={handleCancel}
-        okText={editingMember ? 'Update' : 'Add'}
+        okText={editingMember ? t('companies.update') : t('common.add')}
+        cancelText={t('common.cancel')}
       >
         <Form form={form} layout="vertical">
           {!editingMember && (
             <Form.Item
               name="userId"
-              label="User"
-              rules={[{ required: true, message: 'Please select a user' }]}
+              label={t('members.user')}
+              rules={[{ required: true, message: t('members.userRequired') }]}
             >
               <Select
-                placeholder="Select user"
+                placeholder={t('members.selectUser')}
                 showSearch
                 filterOption={(input, option) =>
                   (option?.label ?? '').toLowerCase().includes(input.toLowerCase())
@@ -279,27 +270,27 @@ export default function CompanyMembersPage() {
 
           {editingMember && (
             <div style={{ marginBottom: 16 }}>
-              <strong>User:</strong> {editingMember.user.name} ({editingMember.user.account})
+              <strong>{t('members.user')}:</strong> {editingMember.user.name} ({editingMember.user.account})
             </div>
           )}
 
           <Form.Item
             name="role"
-            label="Role"
-            rules={[{ required: true, message: 'Please select a role' }]}
+            label={t('members.role')}
+            rules={[{ required: true, message: t('members.roleRequired') }]}
           >
-            <Select placeholder="Select role">
+            <Select placeholder={t('members.selectRole')}>
               <Select.Option value={CompanyRole.OWNER}>
-                <Tag color="gold">Owner</Tag>
+                <Tag color="gold">{t('roles.owner')}</Tag>
               </Select.Option>
               <Select.Option value={CompanyRole.ADMIN}>
-                <Tag color="blue">Admin</Tag>
+                <Tag color="blue">{t('roles.admin')}</Tag>
               </Select.Option>
               <Select.Option value={CompanyRole.MEMBER}>
-                <Tag color="green">Member</Tag>
+                <Tag color="green">{t('roles.member')}</Tag>
               </Select.Option>
               <Select.Option value={CompanyRole.VIEWER}>
-                <Tag color="default">Viewer</Tag>
+                <Tag color="default">{t('roles.viewer')}</Tag>
               </Select.Option>
             </Select>
           </Form.Item>

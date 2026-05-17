@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { Table, Button, Modal, Form, Input, Space, message, Popconfirm, Spin, Tabs, Select, Tag } from 'antd';
 import { PlusOutlined, EditOutlined, DeleteOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { userAPI, companyAPI, projectAPI } from '../services/api';
 import { CompanyRole, ProjectPermission, Company, Project } from '../types';
 
@@ -33,6 +34,7 @@ interface UserProjectMembership {
 
 export default function UsersPage() {
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const [users, setUsers] = useState<User[]>([]);
   const [companies, setCompanies] = useState<CompanyWithRole[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
@@ -57,7 +59,7 @@ export default function UsersPage() {
       const response = await userAPI.getAll();
       setUsers(response.data);
     } catch (error) {
-      message.error('Failed to fetch users');
+      message.error(t('users.fetchFailed'));
     } finally {
       setLoading(false);
     }
@@ -68,7 +70,7 @@ export default function UsersPage() {
       const response = await companyAPI.getAll();
       setCompanies(response.data);
     } catch (error) {
-      message.error('Failed to fetch companies');
+      message.error(t('companies.fetchFailed'));
     }
   };
 
@@ -77,7 +79,7 @@ export default function UsersPage() {
       const response = await projectAPI.getTree();
       setProjects(response.data);
     } catch (error) {
-      message.error('Failed to fetch projects');
+      message.error(t('projects.fetchFailed'));
     }
   };
 
@@ -107,7 +109,7 @@ export default function UsersPage() {
           }))
         );
       } catch (error) {
-        message.error('Failed to load user memberships');
+        message.error(t('users.membershipsLoadFailed'));
         setUserCompanies([]);
         setUserProjects([]);
       }
@@ -129,11 +131,11 @@ export default function UsersPage() {
       if (editingUser) {
         await userAPI.update(editingUser.id, submitData);
         userId = editingUser.id;
-        message.success('User updated successfully');
+        message.success(t('users.updated'));
       } else {
         const response = await userAPI.create(submitData);
         userId = response.data.user.id;
-        message.success('User created successfully');
+        message.success(t('users.created'));
       }
 
       // Save company and project memberships
@@ -143,23 +145,23 @@ export default function UsersPage() {
           userAPI.updateProjectMemberships(userId, userProjects),
         ]);
       } catch (error) {
-        message.warning('User saved, but failed to update some memberships');
+        message.warning(t('users.partialMemberships'));
       }
 
       setIsModalOpen(false);
       fetchUsers();
     } catch (error: any) {
-      message.error(error.response?.data?.error || 'Operation failed');
+      message.error(error.response?.data?.error || t('projects.opFailed'));
     }
   };
 
   const handleDelete = async (id: string) => {
     try {
       await userAPI.delete(id);
-      message.success('User deleted successfully');
+      message.success(t('users.deleted'));
       fetchUsers();
     } catch (error) {
-      message.error('Failed to delete user');
+      message.error(t('users.deleteFailed'));
     }
   };
 
@@ -180,22 +182,17 @@ export default function UsersPage() {
 
   const getRoleText = (role: string) => {
     switch (role) {
-      case 'OWNER':
-        return 'Owner';
-      case 'ADMIN':
-        return 'Admin';
-      case 'MEMBER':
-        return 'Member';
-      case 'VIEWER':
-        return 'Viewer';
-      default:
-        return role;
+      case 'OWNER': return t('roles.owner');
+      case 'ADMIN': return t('roles.admin');
+      case 'MEMBER': return t('roles.member');
+      case 'VIEWER': return t('roles.viewer');
+      default: return role;
     }
   };
 
   const columns = [
     {
-      title: 'Name',
+      title: t('common.name'),
       dataIndex: 'name',
       key: 'name',
       width: 200,
@@ -203,39 +200,23 @@ export default function UsersPage() {
         <a onClick={() => navigate(`/users/${record.id}/profile`)}>{name}</a>
       ),
     },
+    { title: t('register.email'), dataIndex: 'email', key: 'email', width: 250 },
+    { title: t('register.account'), dataIndex: 'account', key: 'account', width: 150 },
     {
-      title: 'Email',
-      dataIndex: 'email',
-      key: 'email',
-      width: 250,
-    },
-    {
-      title: 'Account',
-      dataIndex: 'account',
-      key: 'account',
-      width: 150,
-    },
-    {
-      title: 'Actions',
+      title: t('common.actions'),
       key: 'actions',
       width: 100,
       render: (_: any, record: User) => (
         <Space size="small">
-          <Button
-            type="primary"
-            shape="circle"
-            icon={<EditOutlined />}
-            onClick={() => showModal(record)}
-            title="Edit"
-          />
+          <Button type="primary" shape="circle" icon={<EditOutlined />} onClick={() => showModal(record)} title={t('common.edit')} />
           <Popconfirm
-            title="Delete User"
-            description="Are you sure you want to delete this user?"
+            title={t('users.deleteTitle')}
+            description={t('users.deleteConfirm')}
             onConfirm={() => handleDelete(record.id)}
-            okText="Yes"
-            cancelText="No"
+            okText={t('common.yes')}
+            cancelText={t('common.no')}
           >
-            <Button type="primary" danger shape="circle" icon={<DeleteOutlined />} title="Delete" />
+            <Button type="primary" danger shape="circle" icon={<DeleteOutlined />} title={t('common.delete')} />
           </Popconfirm>
         </Space>
       ),
@@ -247,7 +228,7 @@ export default function UsersPage() {
       {/* Header */}
       <div style={{ marginBottom: '24px' }}>
         <Button type="primary" icon={<PlusOutlined />} onClick={() => showModal()}>
-          Add User
+          {t('users.addUser')}
         </Button>
       </div>
 
@@ -268,10 +249,12 @@ export default function UsersPage() {
       </div>
 
       <Modal
-        title={editingUser ? 'Edit User' : 'Add User'}
+        title={editingUser ? t('users.editUser') : t('users.addUser')}
         open={isModalOpen}
         onOk={() => form.submit()}
         onCancel={() => setIsModalOpen(false)}
+        okText={t('common.ok')}
+        cancelText={t('common.cancel')}
         width={800}
       >
         <Tabs
@@ -279,36 +262,24 @@ export default function UsersPage() {
           items={[
             {
               key: 'basic',
-              label: 'Basic Info',
+              label: t('users.basicInfo'),
               children: (
                 <Form form={form} onFinish={handleSubmit} layout="vertical">
-                  <Form.Item
-                    label="Name"
-                    name="name"
-                    rules={[{ required: true, message: 'Please enter user name' }]}
-                  >
-                    <Input placeholder="User name" />
+                  <Form.Item label={t('common.name')} name="name" rules={[{ required: true, message: t('users.nameRequired') }]}>
+                    <Input placeholder={t('users.namePlaceholder')} />
                   </Form.Item>
-                  <Form.Item
-                    label="Email"
-                    name="email"
-                    rules={[{ required: true, type: 'email', message: 'Please enter a valid email' }]}
-                  >
+                  <Form.Item label={t('register.email')} name="email" rules={[{ required: true, type: 'email', message: t('users.emailInvalid') }]}>
                     <Input placeholder="email@example.com" />
                   </Form.Item>
-                  <Form.Item
-                    label="Account"
-                    name="account"
-                    rules={[{ required: true, message: 'Please enter account name' }]}
-                  >
-                    <Input placeholder="Account name" />
+                  <Form.Item label={t('register.account')} name="account" rules={[{ required: true, message: t('users.accountRequired') }]}>
+                    <Input placeholder={t('users.accountPlaceholder')} />
                   </Form.Item>
                 </Form>
               ),
             },
             {
               key: 'companies',
-              label: 'Company Memberships',
+              label: t('users.companyMemberships'),
               children: (
                 <div>
                   <Space direction="vertical" style={{ width: '100%' }}>
@@ -320,12 +291,12 @@ export default function UsersPage() {
                       }}
                       block
                     >
-                      Add Company
+                      {t('users.addCompany')}
                     </Button>
                     {userCompanies.map((membership, index) => (
                       <Space key={index} style={{ width: '100%' }}>
                         <Select
-                          placeholder="Select company"
+                          placeholder={t('users.selectCompany')}
                           style={{ width: 300 }}
                           value={membership.companyId || undefined}
                           onChange={(companyId) => {
@@ -341,7 +312,7 @@ export default function UsersPage() {
                           ))}
                         </Select>
                         <Select
-                          placeholder="Select role"
+                          placeholder={t('members.selectRole')}
                           style={{ width: 200 }}
                           value={membership.role}
                           onChange={(role) => {
@@ -350,18 +321,10 @@ export default function UsersPage() {
                             setUserCompanies(updated);
                           }}
                         >
-                          <Select.Option value={CompanyRole.OWNER}>
-                            <Tag color="gold">Owner</Tag>
-                          </Select.Option>
-                          <Select.Option value={CompanyRole.ADMIN}>
-                            <Tag color="blue">Admin</Tag>
-                          </Select.Option>
-                          <Select.Option value={CompanyRole.MEMBER}>
-                            <Tag color="green">Member</Tag>
-                          </Select.Option>
-                          <Select.Option value={CompanyRole.VIEWER}>
-                            <Tag color="default">Viewer</Tag>
-                          </Select.Option>
+                          <Select.Option value={CompanyRole.OWNER}><Tag color="gold">{t('roles.owner')}</Tag></Select.Option>
+                          <Select.Option value={CompanyRole.ADMIN}><Tag color="blue">{t('roles.admin')}</Tag></Select.Option>
+                          <Select.Option value={CompanyRole.MEMBER}><Tag color="green">{t('roles.member')}</Tag></Select.Option>
+                          <Select.Option value={CompanyRole.VIEWER}><Tag color="default">{t('roles.viewer')}</Tag></Select.Option>
                         </Select>
                         <Button
                           danger
@@ -369,7 +332,7 @@ export default function UsersPage() {
                             setUserCompanies(userCompanies.filter((_, i) => i !== index));
                           }}
                         >
-                          Remove
+                          {t('common.remove')}
                         </Button>
                       </Space>
                     ))}
@@ -379,7 +342,7 @@ export default function UsersPage() {
             },
             {
               key: 'projects',
-              label: 'Project Memberships',
+              label: t('users.projectMemberships'),
               children: (
                 <div>
                   <Space direction="vertical" style={{ width: '100%' }}>
@@ -391,12 +354,12 @@ export default function UsersPage() {
                       }}
                       block
                     >
-                      Add Project
+                      {t('projects.addProject')}
                     </Button>
                     {userProjects.map((membership, index) => (
                       <Space key={index} style={{ width: '100%' }}>
                         <Select
-                          placeholder="Select project"
+                          placeholder={t('users.selectProject')}
                           style={{ width: 300 }}
                           value={membership.projectId || undefined}
                           onChange={(projectId) => {
@@ -412,7 +375,7 @@ export default function UsersPage() {
                           ))}
                         </Select>
                         <Select
-                          placeholder="Select permission"
+                          placeholder={t('members.selectPermission')}
                           style={{ width: 200 }}
                           value={membership.permission}
                           onChange={(permission) => {
@@ -421,18 +384,10 @@ export default function UsersPage() {
                             setUserProjects(updated);
                           }}
                         >
-                          <Select.Option value={ProjectPermission.OWNER}>
-                            <Tag color="gold">Owner</Tag>
-                          </Select.Option>
-                          <Select.Option value={ProjectPermission.EDITOR}>
-                            <Tag color="blue">Editor</Tag>
-                          </Select.Option>
-                          <Select.Option value={ProjectPermission.CONTRIBUTOR}>
-                            <Tag color="green">Contributor</Tag>
-                          </Select.Option>
-                          <Select.Option value={ProjectPermission.VIEWER}>
-                            <Tag color="default">Viewer</Tag>
-                          </Select.Option>
+                          <Select.Option value={ProjectPermission.OWNER}><Tag color="gold">{t('permissions.owner')}</Tag></Select.Option>
+                          <Select.Option value={ProjectPermission.EDITOR}><Tag color="blue">{t('permissions.editor')}</Tag></Select.Option>
+                          <Select.Option value={ProjectPermission.CONTRIBUTOR}><Tag color="green">{t('permissions.contributor')}</Tag></Select.Option>
+                          <Select.Option value={ProjectPermission.VIEWER}><Tag color="default">{t('permissions.viewer')}</Tag></Select.Option>
                         </Select>
                         <Button
                           danger
@@ -440,7 +395,7 @@ export default function UsersPage() {
                             setUserProjects(userProjects.filter((_, i) => i !== index));
                           }}
                         >
-                          Remove
+                          {t('common.remove')}
                         </Button>
                       </Space>
                     ))}

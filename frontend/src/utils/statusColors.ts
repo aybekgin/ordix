@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import type { StatusType } from '../types';
+import i18n from '../i18n';
 
 /**
  * Централизованная утилита для управления цветами статусов
@@ -17,24 +18,14 @@ export const STATUS_COLORS: Record<StatusType, string> = {
   CLOSED: '#389e0d',       // темно-зеленый
 };
 
-export const STATUS_LABELS: Record<StatusType, string> = {
-  BACKLOG: 'Бэклог',
-  PROGRESS: 'В работе',
-  FROZEN: 'Заморожено',
-  REVIEW: 'На ревью',
-  TEST: 'На тесте',
-  DONE: 'Исполнено',
-  CLOSED: 'Закрыто',
-};
-
 export const getStatusColor = (statusType: StatusType | null | undefined): string => {
   if (!statusType) return STATUS_COLORS.BACKLOG;
   return STATUS_COLORS[statusType] || STATUS_COLORS.BACKLOG;
 };
 
 export const getStatusLabel = (statusType: StatusType | string | null | undefined): string => {
-  if (!statusType) return 'Неизвестно';
-  return STATUS_LABELS[statusType as StatusType] || 'Неизвестно';
+  if (!statusType) return i18n.t('common.none');
+  return i18n.t(`status.${statusType}`, { defaultValue: i18n.t('common.none') });
 };
 
 // Конвертируем статус в числовое значение для линии тренда

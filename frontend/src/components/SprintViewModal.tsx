@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { Modal } from 'antd';
+import { useTranslation } from 'react-i18next';
 
 interface SprintViewModalProps {
   visible: boolean;
@@ -15,9 +16,10 @@ export const SprintViewModal = ({
   sprintGoal,
   onClose,
 }: SprintViewModalProps) => {
+  const { t } = useTranslation();
   return (
     <Modal
-      title="Информация о спринте"
+      title={t('sprintView.title')}
       open={visible}
       onCancel={onClose}
       footer={null}
@@ -26,19 +28,19 @@ export const SprintViewModal = ({
       <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
         <div>
           <div style={{ fontWeight: 600, marginBottom: '8px', color: '#595959' }}>
-            Название спринта
+            {t('sprintView.sprintName')}
           </div>
           <div style={{ color: '#262626' }}>
-            {sprintName || 'Без названия'}
+            {sprintName || t('sprints.untitled')}
           </div>
         </div>
 
         <div>
           <div style={{ fontWeight: 600, marginBottom: '8px', color: '#595959' }}>
-            Цель спринта
+            {t('sprintView.sprintGoal')}
           </div>
           <div style={{ color: '#262626', whiteSpace: 'pre-wrap' }}>
-            {sprintGoal || 'Не указана'}
+            {sprintGoal || t('sprints.notSpecified')}
           </div>
         </div>
       </div>

@@ -3,6 +3,7 @@
 import React, { useMemo, useRef, useEffect, useState } from 'react';
 import dayjs from 'dayjs';
 import { Button, Input, DatePicker, Modal, message, Tag, Tooltip } from 'antd';
+import { useTranslation } from 'react-i18next';
 import { SearchOutlined, CalendarOutlined, UserAddOutlined, PlusOutlined, ArrowUpOutlined, ArrowDownOutlined, BorderHorizontalOutlined, DeleteOutlined, BugOutlined, ReloadOutlined } from '@ant-design/icons';
 import DraggableIssueRow from './DraggableIssueRow';
 import IssueDetailsPanel from './IssueDetailsPanel';
@@ -207,7 +208,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
   currentUserId,
   readOnly = false,
 }) => {
-  // Track blur timeout to prevent it from interfering with opening new cells
+  const { t } = useTranslation();
   const blurTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   // Track hover state for plus button
@@ -239,7 +240,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
       if (onIssueUpdate) {
         onIssueUpdate(issue.id, { is_in_sprint: issue.is_in_sprint });
       }
-      message.error(error?.response?.data?.message || 'Не удалось изменить статус спринта');
+      message.error(error?.response?.data?.message || t('row.sprintStatusFailed'));
     }
   };
 
@@ -397,15 +398,15 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
   // Удаление связи вопроса с проектом
   const handleRemoveProjectLink = async (linkProjectId: string, linkProjectName: string) => {
     Modal.confirm({
-      title: 'Убрать связь с проектом?',
+      title: t('row.unlinkProjectTitle'),
       content: `Вопрос будет удален из проекта "${linkProjectName}"`,
-      okText: 'Убрать',
+      okText: t('common.remove'),
       okType: 'danger',
-      cancelText: 'Отмена',
+      cancelText: t('common.cancel'),
       onOk: async () => {
         try {
           await issueAPI.removeProjectLink(issue.id, linkProjectId);
-          message.success('Связь успешно удалена');
+          message.success(t('row.linkRemoved'));
 
           // Если удалили связь с текущим проектом - закрыть модалку и убрать задачу из списка
           if (linkProjectId === projectId) {
@@ -424,15 +425,15 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
         } catch (error: any) {
           const errorCode = error.response?.data?.code;
           if (errorCode === 'CANNOT_REMOVE_LAST_ORIGIN') {
-            message.error('Нельзя удалить оригинальный проект. Задача должна принадлежать хотя бы одному проекту.');
+            message.error(t('row.cannotRemoveOrigin'));
           } else if (errorCode === 'CANNOT_REMOVE_LAST_LINK') {
-            message.error('Нельзя удалить последнюю связь. Задача должна быть хотя бы в одном проекте.');
+            message.error(t('row.cannotRemoveLast'));
           } else if (errorCode === 'LINK_NOT_FOUND') {
-            message.error('Связь не найдена');
+            message.error(t('row.linkNotFound'));
           } else if (errorCode === 'MULTI_TENANCY_VIOLATION') {
-            message.error('Нельзя удалить связь из другой компании');
+            message.error(t('row.cannotRemoveOtherCompany'));
           } else {
-            message.error('Не удалось удалить связь');
+            message.error(t('row.removeLinkFailed'));
           }
         }
       }
@@ -447,7 +448,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
   }, [issue.updates]);
   const issueBorderColor = useMemo(() => getStatusBorderColor(lastStatusType), [lastStatusType]);
   const isLastIssue = useMemo(() => issueIndex === sortedIssues.length - 1, [issueIndex, sortedIssues.length]);
-  const nextIssueIsSubtask = useMemo(() => !isLastIssue && Boolean(sortedIssues[issueIndex + 1]?.parent_id), [isLastIssue, issueIndex, sortedIssues]);
+  const nextIssueIsSubIssue = useMemo(() => !isLastIssue && Boolean(sortedIssues[issueIndex + 1]?.parent_id), [isLastIssue, issueIndex, sortedIssues]);
   const isFirstRow = useMemo(() => issueIndex === 0, [issueIndex]);
 
   // Автоматически открывать меню статусов при редактировании комментария
@@ -497,7 +498,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
       issueId={issue.id}
       isFirstRow={isFirstRow}
       isLastIssue={isLastIssue}
-      nextIssueIsSubtask={nextIssueIsSubtask}
+      nextIssueIsSubIssue={nextIssueIsSubIssue}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
       onDragListenersChange={onDragListenersChange}
@@ -849,7 +850,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                 }
               }}
               value={issue.question}
-              placeholder="Добавить вопрос"
+              placeholder={t('row.addIssuePlaceholder')}
               onChange={(e) => {
                 let issueId = issue.id;
                 if ((e.target as any).__issueId) {
@@ -946,7 +947,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
             {issue.issue_type && issue.issue_type !== 'REGULAR' && (
               <>
                 {issue.issue_type === 'BUG' && (
-                  <Tooltip title="Баг">
+                  <Tooltip title={t('actions.bug')}>
                     <span style={{
                       display: 'inline-flex',
                       alignItems: 'center',
@@ -961,7 +962,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                   </Tooltip>
                 )}
                 {issue.issue_type === 'ROUTINE' && (
-                  <Tooltip title="Рутина">
+                  <Tooltip title={t('actions.routine')}>
                     <span style={{
                       display: 'inline-flex',
                       alignItems: 'center',
@@ -1026,7 +1027,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                   cursor: 'pointer',
                   transition: 'all 0.2s ease',
                 }}
-                title={issue.is_in_sprint ? "Убрать из спринта" : "Добавить в спринт"}
+                title={issue.is_in_sprint ? t('row.removeFromSprint') : t('row.addToSprint')}
               >
                 <span style={{ fontSize: '11px', fontWeight: 500, color: issue.is_in_sprint ? '#52c41a' : '#999', whiteSpace: 'nowrap' }}>
                   Спринт
@@ -1053,7 +1054,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                   justifyContent: 'center',
                   cursor: canEditComment ? 'pointer' : 'default',
                 }}
-                title={canEditComment ? "Изменить срок" : "Срок"}
+                title={canEditComment ? t('row.changeDue') : t('stats.dueDate')}
               >
                 <span style={{ fontSize: '11px', fontWeight: 500, color: '#666', whiteSpace: 'nowrap' }}>
                   Срок: {dayjs(issue.due_date).format('DD.MM.YYYY')}
@@ -1084,7 +1085,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                   opacity: hoveredCellKey === `${issue.id}-question` ? 1 : 0.15,
                   transition: 'opacity 0.2s ease',
                 }}
-                title="Установить срок"
+                title={t('row.setDue')}
               />
             ) : null}
 
@@ -1093,7 +1094,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
               <div style={{ position: 'relative', width: '200px', flexShrink: 0 }}>
                 <Input
                   autoFocus
-                  placeholder="Поиск..."
+                  placeholder={t('responsibles.searchPlaceholder')}
                   value={issueResponsibleSearchInput}
                   onChange={(e) => {
                     onIssueResponsibleSearchChange(e.target.value, issue.id);
@@ -1195,7 +1196,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                   opacity: hoveredCellKey === `${issue.id}-question` ? 1 : 0.15,
                   transition: 'opacity 0.2s ease',
                 }}
-                title="Добавить ответственного"
+                title={t('responsibles.add')}
               />
             ) : null}
 
@@ -1242,7 +1243,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                     }
                   }}
                   format="DD.MM.YYYY"
-                  placeholder="Выберите дату"
+                  placeholder={t('row.pickDate')}
                   style={{ width: '200px' }}
                 />
               </div>
@@ -1464,7 +1465,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                           cursor: 'pointer',
                           pointerEvents: 'auto',
                         }}
-                        title="Добавить комментарий для сегодня"
+                        title={t('row.addTodayComment')}
                       />
                     </div>
                   )}
@@ -1621,7 +1622,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                                 justifyContent: 'center',
                                 cursor: canEditThisCell ? 'pointer' : 'default',
                               }}
-                              title={canEditThisCell ? "Изменить срок комментария" : "Срок комментария"}
+                              title={canEditThisCell ? t('row.changeCommentDue') : t('row.commentDue')}
                             >
                               <span style={{ fontSize: '11px', fontWeight: 500, color: '#666', whiteSpace: 'nowrap' }}>
                                 Срок: {dayjs(update.due_date).format('DD.MM.YYYY')}
@@ -1652,7 +1653,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                                 opacity: hoveredCellKey === cellKey ? 1 : 0.15,
                                 transition: 'opacity 0.2s ease',
                               }}
-                              title="Установить срок для комментария"
+                              title={t('row.setCommentDue')}
                             />
                           ) : null}
                         </>
@@ -1663,7 +1664,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                         <div style={{ position: 'relative', width: '200px', flexShrink: 0 }}>
                           <Input
                             autoFocus
-                            placeholder="Поиск..."
+                            placeholder={t('responsibles.searchPlaceholder')}
                             value={responsibleSearchInput}
                             onChange={(e) => {
                               onResponsibleSearchChange(e.target.value, issue.id, header.date);
@@ -1785,7 +1786,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                                 opacity: hoveredCellKey === cellKey ? 1 : 0.15,
                                 transition: 'opacity 0.2s ease',
                             }}
-                            title="Добавить ответственного"
+                            title={t('responsibles.add')}
                           />
                           )}
                         </>
@@ -1848,7 +1849,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                         }
                       }}
                       format="DD.MM.YYYY"
-                      placeholder="Выберите дату"
+                      placeholder={t('row.pickDate')}
                       style={{ width: '200px' }}
                     />
                   </div>
@@ -2001,7 +2002,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
         >
           {loadingFullIssue ? (
             <div style={{ textAlign: 'center', padding: '40px' }}>
-              <div>Загрузка...</div>
+              <div>{t('common.loading')}</div>
             </div>
           ) : fullIssueData ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -2011,14 +2012,14 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                   <strong>ID:</strong> {fullIssueData.id}
                 </div>
                 <div style={{ marginBottom: '8px' }}>
-                  <strong>Номер:</strong> #{fullIssueData.number}
+                  <strong>{t('stats.number')}:</strong> #{fullIssueData.number}
                 </div>
                 <div style={{ marginBottom: '8px' }}>
-                  <strong>Срок:</strong> {fullIssueData.due_date}
+                  <strong>{t('stats.dueDate')}:</strong> {fullIssueData.due_date}
                 </div>
                 {fullIssueData.parent_id && (
                   <div style={{ marginBottom: '8px' }}>
-                    <strong>Родительский вопрос:</strong> {fullIssueData.parent_id}
+                    <strong>{t('stats.parentIssue')}:</strong> {fullIssueData.parent_id}
                   </div>
                 )}
 
@@ -2030,7 +2031,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
 
                   return (
                     <div style={{ marginTop: '16px', padding: '12px', backgroundColor: '#f5f5f5', borderRadius: '4px' }}>
-                      <div style={{ fontWeight: 'bold', marginBottom: '8px' }}>Связи с проектами:</div>
+                      <div style={{ fontWeight: 'bold', marginBottom: '8px' }}>{t('stats.projectLinks')}:</div>
                       {(() => {
                         const originLink = fullIssueData.projectLinks.find(link => link.link_type === 'ORIGIN');
                         const escalatedLinks = fullIssueData.projectLinks.filter(link => link.link_type === 'ESCALATED');
@@ -2051,7 +2052,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                               {escalatedLinks.some(link => link.project_id !== projectId) && (
                                 <div style={{ marginBottom: '8px' }}>
                                   <span style={{ color: '#ff4d4f', marginRight: '8px' }}>↑</span>
-                                  <strong>Эскалирована в:</strong>
+                                  <strong>{t('stats.escalatedTo')}:</strong>
                                   <ul style={{ margin: '4px 0 0 24px', paddingLeft: 0, listStyle: 'none' }}>
                                     {escalatedLinks
                                       .filter(link => link.project_id !== projectId)
@@ -2086,7 +2087,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                                 <div style={{ marginBottom: '8px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                                   <div>
                                     <span style={{ color: '#fa8c16', marginRight: '8px' }}>↓</span>
-                                    <strong>Эскалирована из:</strong>{' '}
+                                    <strong>{t('row.escalatedFrom')}:</strong>{' '}
                                     {originLink.project_name || originLink.project_code || originLink.project_id}
                                     {originLink.number && (
                                       <span style={{ marginLeft: '8px', color: '#888', fontFamily: 'monospace' }}>
@@ -2115,7 +2116,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                               {delegatedLinks.some(link => link.project_id !== projectId) && (
                                 <div style={{ marginBottom: '8px' }}>
                                   <span style={{ color: '#1890ff', marginRight: '8px' }}>↓</span>
-                                  <strong>Делегирована в:</strong>
+                                  <strong>{t('stats.delegatedTo')}:</strong>
                                   <ul style={{ margin: '4px 0 0 24px', paddingLeft: 0, listStyle: 'none' }}>
                                     {delegatedLinks
                                       .filter(link => link.project_id !== projectId)
@@ -2150,7 +2151,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                                 <div style={{ marginBottom: '8px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                                   <div>
                                     <span style={{ color: '#52c41a', marginRight: '8px' }}>↑</span>
-                                    <strong>Делегирована из:</strong>{' '}
+                                    <strong>{t('row.delegatedFrom')}:</strong>{' '}
                                     {originLink.project_name || originLink.project_code || originLink.project_id}
                                     {originLink.number && (
                                       <span style={{ marginLeft: '8px', color: '#888', fontFamily: 'monospace' }}>
@@ -2177,7 +2178,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
                           {sharedLinks.length > 0 && (
                             <div style={{ marginBottom: '8px' }}>
                               <span style={{ color: '#52c41a', marginRight: '8px' }}>↔</span>
-                              <strong>Расширена в:</strong>
+                              <strong>{t('stats.sharedTo')}:</strong>
                               <ul style={{ margin: '4px 0 0 24px', paddingLeft: 0, listStyle: 'none' }}>
                                 {sharedLinks.map(link => (
                                   <li key={link.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
@@ -2214,13 +2215,13 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
 
               {/* График динамики вопроса */}
               <div style={{ borderTop: '1px solid #f0f0f0', paddingTop: '16px' }}>
-                <h4 style={{ marginBottom: '12px', fontWeight: 600 }}>Динамика вопроса</h4>
+                <h4 style={{ marginBottom: '12px', fontWeight: 600 }}>{t('stats.dynamics')}</h4>
                 <IssueChartPanel updates={fullIssueData.updates || []} />
               </div>
 
               {/* История комментариев */}
               <div style={{ borderTop: '1px solid #f0f0f0', paddingTop: '16px' }}>
-                <h4 style={{ marginBottom: '12px', fontWeight: 600 }}>История комментариев</h4>
+                <h4 style={{ marginBottom: '12px', fontWeight: 600 }}>{t('stats.commentHistory')}</h4>
                 <div style={{ maxHeight: '400px', overflowY: 'auto' }}>
                   {!fullIssueData.updates || fullIssueData.updates.length === 0 ? (
                     <p style={{ color: '#999', textAlign: 'center', padding: '20px' }}>

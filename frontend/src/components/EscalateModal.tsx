@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { Modal, Form, Input, message } from 'antd';
+import { useTranslation } from 'react-i18next';
 
 interface EscalateModalProps {
   isOpen: boolean;
@@ -13,17 +14,13 @@ interface EscalateModalProps {
   } | null;
 }
 
-/**
- * Модалка для создания родительского проекта при эскалации
- * Показывается только когда backend вернул NO_PARENT_PROJECT
- * Owner проекта автоматически назначается из токена пользователя
- */
 export const EscalateModal: React.FC<EscalateModalProps> = ({
   isOpen,
   onClose,
   onEscalate,
   projectInfo,
 }) => {
+  const { t } = useTranslation();
   const [form] = Form.useForm();
   const [loading, setLoading] = useState(false);
 
@@ -31,21 +28,16 @@ export const EscalateModal: React.FC<EscalateModalProps> = ({
     try {
       const values = await form.validateFields();
       setLoading(true);
-
-      // Call onEscalate with parent project data
-      // Backend will create the parent and escalate the issue
-      // Owner будет назначен автоматически из токена пользователя
       await onEscalate({
         name: values.name,
         code: values.code,
         description: values.description,
       });
-
-      message.success('Родительский проект создан и задача эскалирована');
+      message.success(t('escalate.created'));
       form.resetFields();
       onClose();
     } catch (error: any) {
-      message.error(error.response?.data?.error || error.message || 'Не удалось создать проект');
+      message.error(error.response?.data?.error || error.message || t('escalate.createFailed'));
     } finally {
       setLoading(false);
     }
@@ -58,48 +50,47 @@ export const EscalateModal: React.FC<EscalateModalProps> = ({
 
   return (
     <Modal
-      title="Создать родительский проект"
+      title={t('escalate.title')}
       open={isOpen}
       onOk={handleOk}
       onCancel={handleCancel}
       confirmLoading={loading}
-      okText="Создать и эскалировать"
-      cancelText="Отмена"
+      okText={t('escalate.ok')}
+      cancelText={t('common.cancel')}
       width={600}
     >
       <div>
         <p style={{ marginBottom: '16px', color: '#888' }}>
-          У проекта <strong>{projectInfo?.name}</strong> нет родительского проекта.
+          {t('escalate.noParentLine1')} <strong>{projectInfo?.name}</strong> {t('escalate.noParentLine2')}
         </p>
-        <p style={{ marginBottom: '24px' }}>Создайте родительский проект для эскалации задачи:</p>
+        <p style={{ marginBottom: '24px' }}>{t('escalate.createPrompt')}</p>
 
         <Form form={form} layout="vertical" requiredMark="optional">
           <Form.Item
-            label="Название проекта"
+            label={t('delegate.projectName')}
             name="name"
-            rules={[{ required: true, message: 'Введите название проекта' }]}
+            rules={[{ required: true, message: t('delegate.projectNameRequired') }]}
           >
-            <Input placeholder="Название родительского проекта" />
+            <Input placeholder={t('escalate.parentNamePlaceholder')} />
           </Form.Item>
 
           <Form.Item
-            label="Код проекта"
+            label={t('delegate.projectCode')}
             name="code"
             rules={[
-              { pattern: /^[A-Z0-9_-]+$/i, message: 'Только буквы, цифры, дефис и подчеркивание' },
+              { pattern: /^[A-Z0-9_-]+$/i, message: t('delegate.codePattern') },
             ]}
           >
-            <Input placeholder="PROJECT_CODE (опционально)" />
+            <Input placeholder={t('delegate.codePlaceholder')} />
           </Form.Item>
 
-          <Form.Item label="Описание" name="description">
-            <Input.TextArea rows={3} placeholder="Описание проекта (опционально)" />
+          <Form.Item label={t('common.description')} name="description">
+            <Input.TextArea rows={3} placeholder={t('delegate.descPlaceholder')} />
           </Form.Item>
         </Form>
 
         <p style={{ color: '#888', fontSize: '12px', marginTop: '16px' }}>
-          После создания проект <strong>{projectInfo?.name}</strong> автоматически станет дочерним, а задача будет
-          эскалирована в новый родительский проект. Вы станете владельцем (owner) нового проекта.
+          {t('escalate.hint', { project: projectInfo?.name })}
         </p>
       </div>
     </Modal>

@@ -9,6 +9,7 @@ import { ArrowUpOutlined, ArrowDownOutlined, CheckOutlined, PauseOutlined, Right
 import type { Issue, DailyUpdate, StatusType } from '../types';
 import { formatDateForDisplay, formatISODateTimeForDisplay } from './dateUtils';
 import { getLastItem, getSecondLastItem, getComparableDate, isTodayDate } from './dateHelpers';
+import i18n from '../i18n';
 
 /**
  * Получить комментарий по его ID
@@ -258,55 +259,56 @@ export const getStatusBorderColor = (statusType: StatusType | null | undefined):
  * Получить информацию о статусе (иконка, цвет, название)
  */
 export const getStatusInfo = (statusType: StatusType | null | undefined) => {
+  const tr = (key: string) => i18n.t(`status.${key}`);
 
   const statusMap: Record<
     string,
     { label: string; icon: any; bgColor: string; iconColor: string; borderColor: string }
   > = {
     BACKLOG: {
-      label: 'Бэклог',
+      label: tr('BACKLOG'),
       icon: FileOutlined,
       bgColor: '#f5f5f5',
       iconColor: '#808080',
       borderColor: '#808080',
     },
     PROGRESS: {
-      label: 'В работе',
+      label: tr('PROGRESS'),
       icon: RightOutlined,
       bgColor: '#e6f7ff',
       iconColor: '#1890ff',
       borderColor: '#1890ff',
     },
     FROZEN: {
-      label: 'Заморожено',
+      label: tr('FROZEN'),
       icon: PauseOutlined,
       bgColor: '#fffbe6',
       iconColor: '#faad14',
       borderColor: '#faad14',
     },
     REVIEW: {
-      label: 'На ревью',
+      label: tr('REVIEW'),
       icon: FileSearchOutlined,
       bgColor: '#fff0f6',
       iconColor: '#eb2f96',
       borderColor: '#eb2f96',
     },
     TEST: {
-      label: 'На тесте',
+      label: tr('TEST'),
       icon: IssuesCloseOutlined,
       bgColor: '#f9f0ff',
       iconColor: '#722ed1',
       borderColor: '#722ed1',
     },
     DONE: {
-      label: 'Исполнено',
+      label: tr('DONE'),
       icon: CheckOutlined,
       bgColor: '#f6ffed',
       iconColor: '#52c41a',
       borderColor: '#52c41a',
     },
     CLOSED: {
-      label: 'Закрыто',
+      label: tr('CLOSED'),
       icon: StopOutlined,
       bgColor: '#e8f5e9',
       iconColor: '#389e0d',

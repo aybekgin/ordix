@@ -2,6 +2,7 @@
 
 import React, { Component, ReactNode } from 'react';
 import { Result, Button } from 'antd';
+import i18n from '../i18n';
 
 interface Props {
   children: ReactNode;
@@ -38,14 +39,14 @@ export class ErrorBoundary extends Component<Props, State> {
         }}>
           <Result
             status="error"
-            title="Something went wrong"
-            subTitle="An unexpected error occurred. Please try refreshing the page."
+            title={i18n.t('errorBoundary.title')}
+            subTitle={i18n.t('errorBoundary.subTitle')}
             extra={[
               <Button type="primary" key="reload" onClick={() => window.location.reload()}>
-                Reload Page
+                {i18n.t('errorBoundary.reload')}
               </Button>,
               <Button key="home" onClick={() => window.location.href = '/'}>
-                Go Home
+                {i18n.t('accessDenied.goHome')}
               </Button>,
             ]}
           />

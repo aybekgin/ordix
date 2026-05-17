@@ -8,6 +8,7 @@
 
 import { Button } from 'antd';
 import { PlusOutlined, DeleteOutlined } from '@ant-design/icons';
+import { useTranslation } from 'react-i18next';
 import ColumnVisibilityMenu from './ColumnVisibilityMenu';
 import type { ProjectColumn, Issue } from '../types';
 
@@ -62,6 +63,7 @@ export const IssueTableHeader: React.FC<IssueTableHeaderProps> = ({
   onRemoveAddRowClick,
   getColumnWidth,
 }) => {
+  const { t } = useTranslation();
   return (
     <div style={{ position: 'sticky', top: 0, zIndex: 10, backgroundColor: '#fff' }}>
       <div
@@ -117,7 +119,7 @@ export const IssueTableHeader: React.FC<IssueTableHeaderProps> = ({
             borderTopLeftRadius: hiddenColumns.has('code') ? '8px' : '0px',
           }}
         >
-          <span>Вопрос {projectName && `${projectName}`}</span>
+          <span>{t('issueTable.question')} {projectName && `${projectName}`}</span>
           <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
             {projectId && (
               <ColumnVisibilityMenu
@@ -198,7 +200,7 @@ export const IssueTableHeader: React.FC<IssueTableHeaderProps> = ({
               onRemoveAddRowClick();
             }
           }}
-          title={showAddIssueRow ? 'Скрыть строку добавления' : 'Добавить новый вопрос'}
+          title={showAddIssueRow ? t('issueTable.hideAddRow') : t('issueTable.addIssue')}
           style={{
             backgroundColor: 'rgb(38 151 255 / 77%)',
             color: 'rgb(255 255 255)',

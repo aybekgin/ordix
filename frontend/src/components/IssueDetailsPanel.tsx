@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { DatePicker, Input, Button, Spin, App as AntApp, Tag, Empty, Tooltip } from 'antd';
 import { PlusOutlined, DeleteOutlined, CalendarOutlined } from '@ant-design/icons';
 import dayjs, { Dayjs } from 'dayjs';
+import { useTranslation } from 'react-i18next';
 import { userAPI, issueAPI } from '../services/api';
 import type { User } from '../types';
 
@@ -25,6 +26,7 @@ export default function IssueDetailsPanel({
   onDueDateChange,
 }: IssueDetailsPanelProps) {
   const { message } = AntApp.useApp();
+  const { t } = useTranslation();
   const [dueDate, setDueDate] = useState<Dayjs | null>(
     dueDateStr ? dayjs(dueDateStr) : null
   );
@@ -59,9 +61,9 @@ export default function IssueDetailsPanel({
       try {
         await issueAPI.update(issueId, { due_date: dateStr });
         onDueDateChange(dateStr);
-        message.success('Срок обновлен');
+        message.success(t('issuePanel.dueUpdated'));
       } catch (error) {
-        message.error('Ошибка при обновлении срока');
+        message.error(t('issuePanel.dueUpdateFailed'));
       }
     }
   };
@@ -86,7 +88,7 @@ export default function IssueDetailsPanel({
       setShowSearchDropdown(true);
     } catch (error) {
       console.error('Failed to search users:', error);
-      message.error('Ошибка при поиске пользователей');
+      message.error(t('issuePanel.searchFailed'));
     } finally {
       setLoadingSearch(false);
     }
@@ -99,10 +101,10 @@ export default function IssueDetailsPanel({
       setSearchInput('');
       setSearchResults([]);
       setShowSearchDropdown(false);
-      message.success('Ответственный добавлен');
+      message.success(t('issuePanel.respAdded'));
     } catch (error: any) {
       console.error('Failed to add responsible:', error);
-      message.error(error.response?.data?.error || 'Ошибка при добавлении ответственного');
+      message.error(error.response?.data?.error || t('issuePanel.respAddFailed'));
     }
   };
 
@@ -110,10 +112,10 @@ export default function IssueDetailsPanel({
     try {
       await issueAPI.removeResponsible(issueId, userId);
       setResponsibles(responsibles.filter((r) => r.id !== userId));
-      message.success('Ответственный удален');
+      message.success(t('issuePanel.respRemoved'));
     } catch (error) {
       console.error('Failed to remove responsible:', error);
-      message.error('Ошибка при удалении ответственного');
+      message.error(t('issuePanel.respRemoveFailed'));
     }
   };
 

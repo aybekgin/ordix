@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { Table, Button, Modal, Form, Select, Space, message, Popconfirm, Spin, Tag, Card } from 'antd';
 import { PlusOutlined, EditOutlined, DeleteOutlined } from '@ant-design/icons';
 import { useNavigate, useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { projectMemberAPI, userAPI, projectAPI } from '../services/api';
 import { Project, ProjectPermission, User } from '../types';
 import type { ColumnsType } from 'antd/es/table';
@@ -17,6 +18,7 @@ interface ProjectMember {
 export default function ProjectMembersPage() {
   const { projectCode: projectCodeParam } = useParams<{ projectCode: string }>();
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const [project, setProject] = useState<Project | null>(null);
   const [projectId, setProjectId] = useState<string | null>(null);
   const [members, setMembers] = useState<ProjectMember[]>([]);
@@ -27,9 +29,7 @@ export default function ProjectMembersPage() {
   const [form] = Form.useForm();
 
   useEffect(() => {
-    if (projectCodeParam) {
-      fetchProject();
-    }
+    if (projectCodeParam) fetchProject();
   }, [projectCodeParam]);
 
   useEffect(() => {
@@ -45,7 +45,7 @@ export default function ProjectMembersPage() {
       setProject(response.data);
       setProjectId(response.data.id);
     } catch (error) {
-      message.error('Failed to fetch project');
+      message.error(t('projects.fetchOneFailed'));
     }
   };
 
@@ -55,7 +55,7 @@ export default function ProjectMembersPage() {
       const response = await projectMemberAPI.getMembers(projectId!);
       setMembers(response.data);
     } catch (error) {
-      message.error('Failed to fetch members');
+      message.error(t('members.fetchFailed'));
       setMembers([]);
     } finally {
       setLoading(false);
@@ -74,10 +74,7 @@ export default function ProjectMembersPage() {
   const showModal = (member?: ProjectMember) => {
     if (member) {
       setEditingMember(member);
-      form.setFieldsValue({
-        userId: member.user.id,
-        permission: member.permission,
-      });
+      form.setFieldsValue({ userId: member.user.id, permission: member.permission });
     } else {
       setEditingMember(null);
       form.resetFields();
@@ -94,72 +91,51 @@ export default function ProjectMembersPage() {
   const handleSubmit = async () => {
     try {
       const values = await form.validateFields();
-
       if (editingMember) {
-        // Update permission
         await projectMemberAPI.updatePermission(projectId!, editingMember.user.id, values.permission);
-        message.success('Member permission updated successfully');
+        message.success(t('members.permissionUpdated'));
       } else {
-        // Add new member
-        await projectMemberAPI.addMember(projectId!, {
-          userId: values.userId,
-          permission: values.permission,
-        });
-        message.success('Member added successfully');
+        await projectMemberAPI.addMember(projectId!, { userId: values.userId, permission: values.permission });
+        message.success(t('members.added'));
       }
-
       setIsModalOpen(false);
       form.resetFields();
       setEditingMember(null);
       fetchMembers();
     } catch (error: any) {
-      if (error.response?.data?.error) {
-        message.error(error.response.data.error);
-      } else if (error.errorFields) {
-        message.error('Please fill in all required fields');
-      } else {
-        message.error('Failed to save member');
-      }
+      if (error.response?.data?.error) message.error(error.response.data.error);
+      else if (error.errorFields) message.error(t('companies.fillRequired'));
+      else message.error(t('members.saveFailed'));
     }
   };
 
   const handleRemove = async (userId: string) => {
     try {
       await projectMemberAPI.removeMember(projectId!, userId);
-      message.success('Member removed successfully');
+      message.success(t('members.removed'));
       fetchMembers();
     } catch (error: any) {
-      message.error(error.response?.data?.error || 'Failed to remove member');
+      message.error(error.response?.data?.error || t('members.removeFailed'));
     }
   };
 
   const getPermissionColor = (permission: ProjectPermission) => {
     switch (permission) {
-      case ProjectPermission.OWNER:
-        return 'gold';
-      case ProjectPermission.EDITOR:
-        return 'blue';
-      case ProjectPermission.CONTRIBUTOR:
-        return 'green';
-      case ProjectPermission.VIEWER:
-        return 'default';
-      default:
-        return 'default';
+      case ProjectPermission.OWNER: return 'gold';
+      case ProjectPermission.EDITOR: return 'blue';
+      case ProjectPermission.CONTRIBUTOR: return 'green';
+      case ProjectPermission.VIEWER: return 'default';
+      default: return 'default';
     }
   };
 
   const getPermissionText = (permission: ProjectPermission) => {
     switch (permission) {
-      case ProjectPermission.OWNER:
-        return 'Owner';
-      case ProjectPermission.EDITOR:
-        return 'Editor';
-      case ProjectPermission.CONTRIBUTOR:
-        return 'Contributor';
-      case ProjectPermission.VIEWER:
-        return 'Viewer';
-      default:
-        return permission;
+      case ProjectPermission.OWNER: return t('permissions.owner');
+      case ProjectPermission.EDITOR: return t('permissions.editor');
+      case ProjectPermission.CONTRIBUTOR: return t('permissions.contributor');
+      case ProjectPermission.VIEWER: return t('permissions.viewer');
+      default: return permission;
     }
   };
 
@@ -170,25 +146,17 @@ export default function ProjectMembersPage() {
 
   const columns: ColumnsType<ProjectMember> = [
     {
-      title: 'Name',
+      title: t('common.name'),
       dataIndex: ['user', 'name'],
       key: 'name',
       render: (name: string, record) => (
         <a onClick={() => navigate(`/users/${record.user.id}/profile`)}>{name}</a>
       ),
     },
+    { title: t('register.email'), dataIndex: ['user', 'email'], key: 'email' },
+    { title: t('register.account'), dataIndex: ['user', 'account'], key: 'account' },
     {
-      title: 'Email',
-      dataIndex: ['user', 'email'],
-      key: 'email',
-    },
-    {
-      title: 'Account',
-      dataIndex: ['user', 'account'],
-      key: 'account',
-    },
-    {
-      title: 'Permission',
+      title: t('members.permission'),
       dataIndex: 'permission',
       key: 'permission',
       render: (permission: ProjectPermission) => (
@@ -196,13 +164,13 @@ export default function ProjectMembersPage() {
       ),
     },
     {
-      title: 'Joined',
+      title: t('members.joined'),
       dataIndex: 'joinedAt',
       key: 'joinedAt',
       render: (date: Date) => new Date(date).toLocaleDateString(),
     },
     {
-      title: 'Actions',
+      title: t('common.actions'),
       key: 'actions',
       width: 100,
       render: (_, record) => (
@@ -212,22 +180,16 @@ export default function ProjectMembersPage() {
             shape="circle"
             icon={<EditOutlined />}
             onClick={() => showModal(record)}
-            title="Change Permission"
+            title={t('members.changePermission')}
           />
           <Popconfirm
-            title="Remove member"
-            description="Are you sure you want to remove this member?"
+            title={t('members.removeConfirmTitle')}
+            description={t('members.removeConfirmDesc')}
             onConfirm={() => handleRemove(record.user.id)}
-            okText="Yes"
-            cancelText="No"
+            okText={t('common.yes')}
+            cancelText={t('common.no')}
           >
-            <Button
-              type="primary"
-              danger
-              shape="circle"
-              icon={<DeleteOutlined />}
-              title="Remove"
-            />
+            <Button type="primary" danger shape="circle" icon={<DeleteOutlined />} title={t('common.remove')} />
           </Popconfirm>
         </Space>
       ),
@@ -238,40 +200,34 @@ export default function ProjectMembersPage() {
     <div style={{ width: '100%', display: 'flex', flexDirection: 'column', height: '100%', padding: '24px' }}>
       <div style={{ marginBottom: '24px', display: 'flex', alignItems: 'center', gap: '16px' }}>
         {project && (
-          <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 500, color: '#262626' }}>
-            {project.name}
-          </h2>
+          <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 500, color: '#262626' }}>{project.name}</h2>
         )}
         <Button type="primary" icon={<PlusOutlined />} onClick={() => showModal()}>
-          Add Member
+          {t('members.addMember')}
         </Button>
       </div>
 
       <Spin spinning={loading}>
-        <Table
-          columns={columns}
-          dataSource={members}
-          rowKey={(record) => record.user.id}
-          pagination={{ pageSize: 20 }}
-        />
+        <Table columns={columns} dataSource={members} rowKey={(r) => r.user.id} pagination={{ pageSize: 20 }} />
       </Spin>
 
       <Modal
-        title={editingMember ? 'Change Member Permission' : 'Add Member'}
+        title={editingMember ? t('members.changePermission') : t('members.addMember')}
         open={isModalOpen}
         onOk={handleSubmit}
         onCancel={handleCancel}
-        okText={editingMember ? 'Update' : 'Add'}
+        okText={editingMember ? t('companies.update') : t('common.add')}
+        cancelText={t('common.cancel')}
       >
         <Form form={form} layout="vertical">
           {!editingMember && (
             <Form.Item
               name="userId"
-              label="User"
-              rules={[{ required: true, message: 'Please select a user' }]}
+              label={t('members.user')}
+              rules={[{ required: true, message: t('members.userRequired') }]}
             >
               <Select
-                placeholder="Select user"
+                placeholder={t('members.selectUser')}
                 showSearch
                 filterOption={(input, option) =>
                   (option?.label ?? '').toLowerCase().includes(input.toLowerCase())
@@ -286,28 +242,20 @@ export default function ProjectMembersPage() {
 
           {editingMember && (
             <div style={{ marginBottom: 16 }}>
-              <strong>User:</strong> {editingMember.user.name} ({editingMember.user.account})
+              <strong>{t('members.user')}:</strong> {editingMember.user.name} ({editingMember.user.account})
             </div>
           )}
 
           <Form.Item
             name="permission"
-            label="Permission"
-            rules={[{ required: true, message: 'Please select a permission' }]}
+            label={t('members.permission')}
+            rules={[{ required: true, message: t('members.permissionRequired') }]}
           >
-            <Select placeholder="Select permission">
-              <Select.Option value={ProjectPermission.OWNER}>
-                <Tag color="gold">Owner</Tag>
-              </Select.Option>
-              <Select.Option value={ProjectPermission.EDITOR}>
-                <Tag color="blue">Editor</Tag>
-              </Select.Option>
-              <Select.Option value={ProjectPermission.CONTRIBUTOR}>
-                <Tag color="green">Contributor</Tag>
-              </Select.Option>
-              <Select.Option value={ProjectPermission.VIEWER}>
-                <Tag color="default">Viewer</Tag>
-              </Select.Option>
+            <Select placeholder={t('members.selectPermission')}>
+              <Select.Option value={ProjectPermission.OWNER}><Tag color="gold">{t('permissions.owner')}</Tag></Select.Option>
+              <Select.Option value={ProjectPermission.EDITOR}><Tag color="blue">{t('permissions.editor')}</Tag></Select.Option>
+              <Select.Option value={ProjectPermission.CONTRIBUTOR}><Tag color="green">{t('permissions.contributor')}</Tag></Select.Option>
+              <Select.Option value={ProjectPermission.VIEWER}><Tag color="default">{t('permissions.viewer')}</Tag></Select.Option>
             </Select>
           </Form.Item>
         </Form>

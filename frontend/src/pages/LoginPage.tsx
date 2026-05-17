@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Form, Input, Button, Card, message, Divider } from 'antd';
+import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../stores/authStore';
 import keycloak from '../auth/keycloak';
 import styles from './AuthPages.module.css';
@@ -10,6 +11,7 @@ import styles from './AuthPages.module.css';
 export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const login = useAuthStore((state) => state.login);
 
   const handleKeycloakLogin = () => {
@@ -20,10 +22,10 @@ export default function LoginPage() {
     setLoading(true);
     try {
       await login(values);
-      message.success('Login successful');
-      navigate('/'); // Redirect to home page or projects
+      message.success(t('login.success'));
+      navigate('/');
     } catch (error: any) {
-      message.error(error.response?.data?.error || 'Login failed');
+      message.error(error.response?.data?.error || t('login.failed'));
     } finally {
       setLoading(false);
     }
@@ -31,39 +33,39 @@ export default function LoginPage() {
 
   return (
     <div className={styles.container}>
-      <Card title="Login" className={styles.card}>
+      <Card title={t('login.title')} className={styles.card}>
         <Form onFinish={handleSubmit} layout="vertical">
           <Form.Item
-            label="Account"
+            label={t('login.account')}
             name="account"
-            rules={[{ required: true, message: 'Please enter your account' }]}
+            rules={[{ required: true, message: t('login.accountRequired') }]}
           >
-            <Input placeholder="Enter your account" />
+            <Input placeholder={t('login.accountPlaceholder')} />
           </Form.Item>
 
           <Form.Item
-            label="Password"
+            label={t('login.password')}
             name="password"
-            rules={[{ required: true, message: 'Please enter your password' }]}
+            rules={[{ required: true, message: t('login.passwordRequired') }]}
           >
-            <Input.Password placeholder="Enter your password" />
+            <Input.Password placeholder={t('login.passwordPlaceholder')} />
           </Form.Item>
 
           <Form.Item>
             <Button type="primary" htmlType="submit" loading={loading} block>
-              Login (Legacy)
+              {t('login.loginLegacy')}
             </Button>
           </Form.Item>
 
-          <Divider>OR</Divider>
+          <Divider>{t('login.or')}</Divider>
 
           <Button type="default" onClick={handleKeycloakLogin} block size="large">
-            Login with Keycloak
+            {t('login.loginKeycloak')}
           </Button>
 
           <div className={styles.footer}>
-            <span>Don't have an account? </span>
-            <Link to="/register">Register here</Link>
+            <span>{t('login.noAccount')} </span>
+            <Link to="/register">{t('login.registerHere')}</Link>
           </div>
         </Form>
       </Card>

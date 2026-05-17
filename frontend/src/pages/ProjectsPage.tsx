@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { Table, Button, Modal, Form, Input, Select, Space, message, Popconfirm, Spin, TreeSelect, Tooltip } from 'antd';
 import { PlusOutlined, EditOutlined, DeleteOutlined, TeamOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { projectAPI, userAPI, companyAPI } from '../services/api';
 import { Project, Company } from '../types';
 
@@ -33,6 +34,7 @@ interface TableProject extends Project {
 
 export default function ProjectsPage() {
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const [projects, setProjects] = useState<TableProject[]>([]);
   const [users, setUsers] = useState<User[]>([]);
   const [companies, setCompanies] = useState<CompanyWithRole[]>([]);
@@ -63,7 +65,7 @@ export default function ProjectsPage() {
       const defaultExpanded = getDefaultExpandedKeys(treeProjects);
       setExpandedRowKeys(defaultExpanded);
     } catch (error) {
-      message.error('Failed to fetch projects');
+      message.error(t('projects.fetchFailed'));
       setProjects([]);
     } finally {
       setLoading(false);
@@ -77,7 +79,7 @@ export default function ProjectsPage() {
       // Select all companies by default
       setSelectedCompanyIds(response.data.map((c: CompanyWithRole) => c.company.id));
     } catch (error) {
-      message.error('Failed to fetch companies');
+      message.error(t('companies.fetchFailed'));
     }
   };
 
@@ -167,25 +169,25 @@ export default function ProjectsPage() {
 
       if (editingProject) {
         await projectAPI.update(editingProject.id, submitData);
-        message.success('Project updated successfully');
+        message.success(t('projects.updated'));
       } else {
         await projectAPI.create(submitData);
-        message.success('Project created successfully');
+        message.success(t('projects.created'));
       }
       setIsModalOpen(false);
       fetchProjects();
     } catch (error: any) {
-      message.error(error.response?.data?.error || 'Operation failed');
+      message.error(error.response?.data?.error || t('projects.opFailed'));
     }
   };
 
   const handleDelete = async (id: string) => {
     try {
       await projectAPI.delete(id);
-      message.success('Project deleted successfully');
+      message.success(t('projects.deleted'));
       fetchProjects();
     } catch (error: any) {
-      message.error(error.response?.data?.error || 'Failed to delete project');
+      message.error(error.response?.data?.error || t('projects.deleteFailed'));
     }
   };
 
@@ -235,12 +237,12 @@ export default function ProjectsPage() {
 
   const getCompanyName = (companyId: string | null | undefined) => {
     if (!companyId) return '-';
-    return companies.find((c) => c.company.id === companyId)?.company.name || 'Unknown';
+    return companies.find((c) => c.company.id === companyId)?.company.name || t('common.none');
   };
 
   const columns = [
     {
-      title: 'Name',
+      title: t('common.name'),
       dataIndex: 'name',
       key: 'name',
       width: 200,
@@ -251,7 +253,7 @@ export default function ProjectsPage() {
       ),
     },
     {
-      title: 'Code',
+      title: t('projects.code'),
       dataIndex: 'code',
       key: 'code',
       width: 100,
@@ -262,13 +264,13 @@ export default function ProjectsPage() {
       ),
     },
     {
-      title: 'Company',
+      title: t('projects.company'),
       key: 'company',
       width: 150,
       render: (_: any, record: TableProject) => getCompanyName(record.company_id),
     },
     {
-      title: 'Description',
+      title: t('common.description'),
       dataIndex: 'description',
       key: 'description',
       width: 300,
@@ -284,13 +286,13 @@ export default function ProjectsPage() {
       },
     },
     {
-      title: 'Owner',
+      title: t('projects.owner'),
       key: 'owner',
       width: 150,
       render: (_: any, record: TableProject) => record.owner_name || '-',
     },
     {
-      title: 'Actions',
+      title: t('common.actions'),
       key: 'actions',
       width: 150,
       render: (_: any, record: TableProject) => {
@@ -306,7 +308,7 @@ export default function ProjectsPage() {
               icon={<TeamOutlined />}
               onClick={() => navigate(`/projects/${record.code}/members`)}
               disabled={!canManageMembers}
-              title={canManageMembers ? "Members" : "No permission to manage members"}
+              title={canManageMembers ? t('projects.members') : t('projects.noPermMembers')}
             />
             <Button
               type="primary"
@@ -314,14 +316,14 @@ export default function ProjectsPage() {
               icon={<EditOutlined />}
               onClick={() => showModal(record)}
               disabled={!canEdit}
-              title={canEdit ? "Edit" : "No permission to edit"}
+              title={canEdit ? t('common.edit') : t('projects.noPermEdit')}
             />
             <Popconfirm
-              title="Delete Project"
-              description="Are you sure you want to delete this project?"
+              title={t('projects.deleteTitle')}
+              description={t('projects.deleteConfirm')}
               onConfirm={() => handleDelete(record.id)}
-              okText="Yes"
-              cancelText="No"
+              okText={t('common.yes')}
+              cancelText={t('common.no')}
               disabled={!canDelete}
             >
               <Button
@@ -330,7 +332,7 @@ export default function ProjectsPage() {
                 shape="circle"
                 icon={<DeleteOutlined />}
                 disabled={!canDelete}
-                title={canDelete ? "Delete" : "No permission to delete"}
+                title={canDelete ? t('common.delete') : t('projects.noPermDelete')}
               />
             </Popconfirm>
           </Space>
@@ -344,11 +346,11 @@ export default function ProjectsPage() {
       {/* Header */}
       <div style={{ marginBottom: '24px', display: 'flex', gap: '16px', alignItems: 'center' }}>
         <Button type="primary" icon={<PlusOutlined />} onClick={() => showModal()}>
-          Add Project
+          {t('projects.addProject')}
         </Button>
         <Select
           mode="multiple"
-          placeholder="Filter by companies"
+          placeholder={t('projects.filterCompanies')}
           style={{ minWidth: 300, flex: 1 }}
           value={selectedCompanyIds}
           onChange={setSelectedCompanyIds}
@@ -386,47 +388,49 @@ export default function ProjectsPage() {
 
       {/* Create/Edit Modal */}
       <Modal
-        title={editingProject ? 'Edit Project' : 'Add Project'}
+        title={editingProject ? t('projects.editProject') : t('projects.addProject')}
         open={isModalOpen}
         onOk={() => form.submit()}
         onCancel={() => setIsModalOpen(false)}
+        okText={t('common.ok')}
+        cancelText={t('common.cancel')}
         width={500}
       >
         <Form form={form} onFinish={handleSubmit} layout="vertical">
           <Form.Item
-            label="Name"
+            label={t('common.name')}
             name="name"
-            rules={[{ required: true, message: 'Please enter project name' }]}
+            rules={[{ required: true, message: t('projects.nameRequired') }]}
           >
-            <Input placeholder="Project name" />
+            <Input placeholder={t('projects.namePlaceholder')} />
           </Form.Item>
 
           <Form.Item
-            label="Code (optional, auto-generated if empty)"
+            label={t('projects.codeLabel')}
             name="code"
             rules={[
-              { pattern: /^[A-Z]+$/, message: 'Code must contain only uppercase letters' },
-              { max: 5, message: 'Code must be no longer than 5 characters' },
+              { pattern: /^[A-Z]+$/, message: t('projects.codeUppercase') },
+              { max: 5, message: t('projects.codeMax') },
             ]}
           >
             <Input
-              placeholder="e.g., DSB, PM (leave empty to auto-generate from name)"
-              title="Enter uppercase letters only (A-Z). Leave empty to auto-generate from project name"
+              placeholder={t('projects.codePlaceholder')}
+              title={t('projects.codeTitle')}
             />
           </Form.Item>
 
-          <Form.Item label="Description (optional)" name="description">
+          <Form.Item label={t('projects.descLabel')} name="description">
             <Input.TextArea
-              placeholder="Project description"
+              placeholder={t('projects.descPlaceholder')}
               rows={4}
               maxLength={500}
               showCount
             />
           </Form.Item>
 
-          <Form.Item label="Parent Project (optional)" name="parent_id">
+          <Form.Item label={t('projects.parentLabel')} name="parent_id">
             <TreeSelect
-              placeholder="Select parent project (leave empty for root)"
+              placeholder={t('projects.parentPlaceholder')}
               allowClear
               treeData={convertToTreeSelectData(getSelectableProjects())}
               treeDefaultExpandAll
@@ -434,19 +438,19 @@ export default function ProjectsPage() {
           </Form.Item>
 
           {parentProject ? (
-            <Form.Item label="Company (inherited from parent)">
+            <Form.Item label={t('projects.companyInherited')}>
               <Input
-                value={companies.find((c) => c.company.id === parentProject.company_id)?.company.name || 'Unknown'}
+                value={companies.find((c) => c.company.id === parentProject.company_id)?.company.name || t('common.none')}
                 disabled
               />
             </Form.Item>
           ) : (
             <Form.Item
-              label="Company"
+              label={t('projects.company')}
               name="company_id"
-              rules={[{ required: !editingProject?.parent_id, message: 'Please select company' }]}
+              rules={[{ required: !editingProject?.parent_id, message: t('projects.companyRequired') }]}
             >
-              <Select placeholder="Select company">
+              <Select placeholder={t('projects.companyPlaceholder')}>
                 {companies.map((c) => (
                   <Select.Option key={c.company.id} value={c.company.id}>
                     {c.company.name}

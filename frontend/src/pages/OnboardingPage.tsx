@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Form, Input, Button, Card, Typography, App as AntApp } from 'antd';
+import { useTranslation } from 'react-i18next';
 import { companyAPI } from '../services/api';
 import { useAuthStore } from '../stores/authStore';
 import keycloak from '../auth/keycloak';
@@ -17,6 +18,7 @@ interface OnboardingForm {
 export default function OnboardingPage() {
   const navigate = useNavigate();
   const { message } = AntApp.useApp();
+  const { t } = useTranslation();
   const loadCompanies = useAuthStore((s) => s.loadCompanies);
   const [submitting, setSubmitting] = useState(false);
   const [form] = Form.useForm<OnboardingForm>();
@@ -33,7 +35,6 @@ export default function OnboardingPage() {
 
   const onNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const currentSlug = form.getFieldValue('slug') as string | undefined;
-    // Auto-fill slug while user hasn't manually edited it.
     if (!currentSlug || currentSlug === slugify(form.getFieldValue('name') || '')) {
       form.setFieldValue('slug', slugify(e.target.value));
     }
@@ -44,10 +45,10 @@ export default function OnboardingPage() {
     try {
       await companyAPI.create({ name: values.name.trim(), slug: values.slug.trim() });
       await loadCompanies();
-      message.success('Компания создана');
+      message.success(t('onboarding.created'));
       navigate('/projects', { replace: true });
     } catch (err: any) {
-      message.error(err?.response?.data?.error || 'Не удалось создать компанию');
+      message.error(err?.response?.data?.error || t('onboarding.createFailed'));
     } finally {
       setSubmitting(false);
     }
@@ -78,11 +79,10 @@ export default function OnboardingPage() {
         styles={{ body: { padding: 40 } }}
       >
         <Title level={2} style={{ marginBottom: 8 }}>
-          Добро пожаловать, {fullName}!
+          {t('onboarding.welcome', { name: fullName })}
         </Title>
         <Paragraph type="secondary" style={{ marginBottom: 28 }}>
-          Чтобы начать работу, создайте свою компанию. Вы автоматически станете её владельцем и сможете
-          приглашать коллег.
+          {t('onboarding.intro')}
         </Paragraph>
 
         <Form<OnboardingForm>
@@ -92,27 +92,27 @@ export default function OnboardingPage() {
           requiredMark={false}
         >
           <Form.Item
-            label="Название компании"
+            label={t('onboarding.companyName')}
             name="name"
             rules={[
-              { required: true, message: 'Введите название' },
-              { max: 100, message: 'Максимум 100 символов' },
+              { required: true, message: t('onboarding.nameRequired') },
+              { max: 100, message: t('onboarding.nameMax') },
             ]}
           >
             <Input placeholder="Acme Inc." size="large" onChange={onNameChange} />
           </Form.Item>
 
           <Form.Item
-            label="Slug"
+            label={t('onboarding.slug')}
             name="slug"
-            tooltip="Короткий идентификатор для URL. Латиница, цифры и дефисы."
+            tooltip={t('onboarding.slugTooltip')}
             rules={[
-              { required: true, message: 'Введите slug' },
+              { required: true, message: t('onboarding.slugRequired') },
               {
                 pattern: /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/,
-                message: 'Только латиница, цифры и дефисы',
+                message: t('onboarding.slugPattern'),
               },
-              { max: 60, message: 'Максимум 60 символов' },
+              { max: 60, message: t('onboarding.slugMax') },
             ]}
           >
             <Input placeholder="acme" size="large" />
@@ -120,14 +120,14 @@ export default function OnboardingPage() {
 
           <Form.Item style={{ marginTop: 28, marginBottom: 0 }}>
             <Button type="primary" htmlType="submit" loading={submitting} size="large" block>
-              Создать компанию
+              {t('onboarding.createCompany')}
             </Button>
           </Form.Item>
         </Form>
 
         <div style={{ textAlign: 'center', marginTop: 16 }}>
           <Button type="link" onClick={handleLogout}>
-            Выйти
+            {t('layout.logout')}
           </Button>
         </div>
       </Card>

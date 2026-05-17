@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { Card, Descriptions, Button, Space, Spin, message, Tag } from 'antd';
 import { ArrowLeftOutlined, TeamOutlined } from '@ant-design/icons';
 import { useNavigate, useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { companyAPI } from '../services/api';
 import { Company, CompanyRole } from '../types';
 import { useAuthStore } from '../stores/authStore';
@@ -11,6 +12,7 @@ import { useAuthStore } from '../stores/authStore';
 export default function CompanyDetailsPage() {
   const { companyId } = useParams<{ companyId: string }>();
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const [company, setCompany] = useState<Company | null>(null);
   const [loading, setLoading] = useState(false);
   const [userRole, setUserRole] = useState<CompanyRole | null>(null);
@@ -29,7 +31,7 @@ export default function CompanyDetailsPage() {
       const response = await companyAPI.getById(companyId!);
       setCompany(response.data);
     } catch (error) {
-      message.error('Failed to fetch company');
+      message.error(t('companyDetails.fetchFailed'));
     } finally {
       setLoading(false);
     }
@@ -62,13 +64,13 @@ export default function CompanyDetailsPage() {
   const getRoleText = (role: CompanyRole) => {
     switch (role) {
       case CompanyRole.OWNER:
-        return 'Owner';
+        return t('roles.owner');
       case CompanyRole.ADMIN:
-        return 'Admin';
+        return t('roles.admin');
       case CompanyRole.MEMBER:
-        return 'Member';
+        return t('roles.member');
       case CompanyRole.VIEWER:
-        return 'Viewer';
+        return t('roles.viewer');
       default:
         return role;
     }
@@ -85,7 +87,7 @@ export default function CompanyDetailsPage() {
   if (!company) {
     return (
       <div style={{ padding: 24 }}>
-        <p>Company not found</p>
+        <p>{t('companyDetails.notFound')}</p>
       </div>
     );
   }
@@ -97,7 +99,7 @@ export default function CompanyDetailsPage() {
         onClick={() => navigate('/companies')}
         style={{ marginBottom: 16 }}
       >
-        Back to Companies
+        {t('companyDetails.backToCompanies')}
       </Button>
 
       <Card
@@ -108,21 +110,21 @@ export default function CompanyDetailsPage() {
             onClick={() => navigate(`/companies/${companyId}/members`)}
             disabled={!canEdit()}
           >
-            Manage Members
+            {t('companies.manageMembers')}
           </Button>
         }
       >
         <Descriptions column={1} bordered>
-          <Descriptions.Item label="Company ID">{company.id}</Descriptions.Item>
-          <Descriptions.Item label="Name">{company.name}</Descriptions.Item>
-          <Descriptions.Item label="Slug">{company.slug}</Descriptions.Item>
-          <Descriptions.Item label="Your Role">
+          <Descriptions.Item label={t('companies.companyId')}>{company.id}</Descriptions.Item>
+          <Descriptions.Item label={t('common.name')}>{company.name}</Descriptions.Item>
+          <Descriptions.Item label={t('companies.slug')}>{company.slug}</Descriptions.Item>
+          <Descriptions.Item label={t('companies.yourRole')}>
             {userRole && <Tag color={getRoleColor(userRole)}>{getRoleText(userRole)}</Tag>}
           </Descriptions.Item>
-          <Descriptions.Item label="Created">
+          <Descriptions.Item label={t('common.createdAt')}>
             {new Date(company.created_at).toLocaleString()}
           </Descriptions.Item>
-          <Descriptions.Item label="Last Updated">
+          <Descriptions.Item label={t('companies.lastUpdated')}>
             {new Date(company.updated_at).toLocaleString()}
           </Descriptions.Item>
         </Descriptions>

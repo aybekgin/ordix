@@ -2,6 +2,7 @@
 
 import { Modal, Form, Input, App } from 'antd';
 import { useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { projectAPI } from '../services/api';
 
 interface SprintEditorModalProps {
@@ -21,6 +22,7 @@ export const SprintEditorModal = ({
   onClose,
   onSuccess,
 }: SprintEditorModalProps) => {
+  const { t } = useTranslation();
   const [form] = Form.useForm();
   const { message } = App.useApp();
 
@@ -36,50 +38,36 @@ export const SprintEditorModal = ({
   const handleSubmit = async () => {
     try {
       const values = await form.validateFields();
-
       await projectAPI.update(projectId, {
         sprint_name: values.sprint_name || null,
         sprint_goal: values.sprint_goal || null,
       });
-
-      message.success('Спринт обновлен');
+      message.success(t('sprintEditor.updated'));
       onSuccess();
       onClose();
     } catch (error: any) {
-      if (error.errorFields) {
-        // Form validation error
-        return;
-      }
-      message.error(error.response?.data?.error || 'Ошибка при обновлении спринта');
+      if (error.errorFields) return;
+      message.error(error.response?.data?.error || t('sprintEditor.updateFailed'));
     }
   };
 
   return (
     <Modal
-      title="Редактировать спринт"
+      title={t('sprintEditor.title')}
       open={visible}
       onOk={handleSubmit}
       onCancel={onClose}
-      okText="Сохранить"
-      cancelText="Отмена"
+      okText={t('common.save')}
+      cancelText={t('common.cancel')}
       width={500}
     >
       <Form form={form} layout="vertical">
-        <Form.Item
-          label="Название спринта"
-          name="sprint_name"
-        >
-          <Input placeholder="Спринт 1" />
+        <Form.Item label={t('sprintView.sprintName')} name="sprint_name">
+          <Input placeholder={t('sprintEditor.namePlaceholder')} />
         </Form.Item>
 
-        <Form.Item
-          label="Цель спринта"
-          name="sprint_goal"
-        >
-          <Input.TextArea
-            placeholder="Описание целей спринта"
-            rows={4}
-          />
+        <Form.Item label={t('sprintView.sprintGoal')} name="sprint_goal">
+          <Input.TextArea placeholder={t('sprintEditor.goalPlaceholder')} rows={4} />
         </Form.Item>
       </Form>
     </Modal>
