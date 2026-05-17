@@ -1,0 +1,52 @@
+[
+  {
+    "name": "01-keycloak-login",
+    "label": "Вход через Keycloak (SSO)",
+    "file": "screenshots/01-keycloak-login.png"
+  },
+  {
+    "name": "03-companies",
+    "label": "Список компаний",
+    "file": "screenshots/03-companies.png"
+  },
+  {
+    "name": "04-company-details",
+    "label": "Карточка компании",
+    "file": "screenshots/04-company-details.png"
+  },
+  {
+    "name": "05-company-members",
+    "label": "Участники компании",
+    "file": "screenshots/05-company-members.png"
+  },
+  {
+    "name": "06-projects-empty",
+    "label": "Список проектов",
+    "file": "screenshots/06-projects-empty.png"
+  },
+  {
+    "name": "09-project-details",
+    "label": "Доска задач проекта",
+    "file": "screenshots/09-project-details.png"
+  },
+  {
+    "name": "10-project-members",
+    "label": "Участники проекта",
+    "file": "screenshots/10-project-members.png"
+  },
+  {
+    "name": "11-sprints",
+    "label": "Список спринтов",
+    "file": "screenshots/11-sprints.png"
+  },
+  {
+    "name": "12-statistics",
+    "label": "Статистика проекта",
+    "file": "screenshots/12-statistics.png"
+  },
+  {
+    "name": "13-profile",
+    "label": "Профиль пользователя",
+    "file": "screenshots/13-profile.png"
+  }
+]
