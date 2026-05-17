@@ -9,8 +9,7 @@
     "lint": "eslint src/**/*.ts",
     "format": "prettier --write src/**/*.ts",
     "migration:run": "ts-node src/runMigrations.ts",
-    "migration:revert": "ts-node src/revertMigration.ts",
-    "delete:last-date": "ts-node src/deleteLastDateData.ts"
+    "migration:revert": "ts-node src/revertMigration.ts"
   },
   "keywords": [
     "ordix",

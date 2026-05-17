@@ -4,7 +4,7 @@
  */
 
 import { useRef } from 'react';
-import { issueAPI, taskStatusAPI, userAPI } from '../services/api';
+import { issueAPI, issueUpdateAPI, userAPI } from '../services/api';
 import type { Issue, DailyUpdate, StatusType } from '../types';
 
 interface UseIssueHandlersProps {
@@ -60,7 +60,7 @@ export const useIssueHandlers = ({
       }
 
       const newResponsibles = [...currentResponsibles, { id: userId, name: userName, account: userAccount }];
-      await taskStatusAPI.update(updateId, { responsibles: newResponsibles });
+      await issueUpdateAPI.update(updateId, { responsibles: newResponsibles });
 
       // Update local state
       setIssues((prevIssues) =>
@@ -104,7 +104,7 @@ export const useIssueHandlers = ({
 
     try {
       // Отправляем обновление на сервер и получаем ответ
-      const response = await taskStatusAPI.update(updateId, { status_type: statusType });
+      const response = await issueUpdateAPI.update(updateId, { status_type: statusType });
 
       // Бэкенд возвращает { message, update } где update имеет snake_case поля
       const updatedFromApi = response.data.update;
@@ -159,7 +159,7 @@ export const useIssueHandlers = ({
       if (!update) throw new Error('Update not found');
 
       const newResponsibles = (update.responsibles || []).filter((r) => r.id !== responsibleId);
-      await taskStatusAPI.update(updateId, { responsibles: newResponsibles });
+      await issueUpdateAPI.update(updateId, { responsibles: newResponsibles });
 
       // Update local state
       setIssues((prevIssues) =>

@@ -278,9 +278,6 @@ export const issueUpdateAPI = {
   delete: (updateId: string) => api.delete(`/updates/${updateId}`),
 };
 
-// Legacy alias for backward compatibility (deprecated)
-export const taskStatusAPI = issueUpdateAPI;
-
 // Project Column API
 export const projectColumnAPI = {
   getAll: (projectId: string) => api.get(`/projects/${projectId}/columns`),

@@ -5,7 +5,7 @@ import { PlusOutlined, DeleteOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { DndContext, closestCenter, PointerSensor, useSensor, useSensors, DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
-import { issueAPI, taskStatusAPI, userAPI, projectMemberAPI } from '../services/api';
+import { issueAPI, issueUpdateAPI, userAPI, projectMemberAPI } from '../services/api';
 import { IssueTableRow } from './IssueTableRow';
 import CommandAutocomplete from './CommandAutocomplete';
 import ColumnVisibilityMenu from './ColumnVisibilityMenu';
@@ -1469,7 +1469,7 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
           status_type: statusToSend,
         };
 
-        response = await taskStatusAPI.update(updateToSave.id, requestData);
+        response = await issueUpdateAPI.update(updateToSave.id, requestData);
       } else {
         // Создание нового комментария - отправляем POST запрос
         // Бэкенд всегда установит created_at автоматически
@@ -1480,7 +1480,7 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
           status_type: statusToSend,
         };
 
-        response = await taskStatusAPI.create(requestData);
+        response = await issueUpdateAPI.create(requestData);
       }
 
       // Получаем обновленные данные из ответа бэкенда
@@ -2243,7 +2243,7 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
                 onCommentDeadlineChange={async (issueId, updateId, dateStr) => {
                   try {
                     // Update on backend
-                    await taskStatusAPI.update(updateId, { due_date: dateStr });
+                    await issueUpdateAPI.update(updateId, { due_date: dateStr });
                     // Update local state
                     setIssues((prevIssues) =>
                       prevIssues.map((issue) =>

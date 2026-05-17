@@ -274,7 +274,6 @@ export const canAddCommentToIssue = async (
       return;
     }
 
-    // Accept issue_id from body (POST /api/task-status) or params (other routes)
     const issueId = (req.body.issue_id || req.params.id) as string;
 
     if (!issueId || typeof issueId !== 'string') {
