@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 /**
  * Custom hook for managing menu keyboard and click-outside behavior
  * Closes menu on Escape key or click outside

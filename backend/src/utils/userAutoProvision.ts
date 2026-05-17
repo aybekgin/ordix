@@ -1,4 +1,6 @@
-import { Repository } from 'typeorm';
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { IsNull, Repository } from 'typeorm';
 import { User } from '../entities/User';
 import { KeycloakTokenPayload } from './keycloakTokenVerifier';
 
@@ -19,7 +21,7 @@ export async function resolveOrProvisionUser(
 ): Promise<User | null> {
   // 1. Existing link by keycloak_id.
   const byKeycloakId = await userRepository.findOne({
-    where: { keycloak_id: payload.sub, deleted_at: null },
+    where: { keycloak_id: payload.sub, deleted_at: IsNull() },
   });
   if (byKeycloakId) return byKeycloakId;
 
@@ -30,7 +32,7 @@ export async function resolveOrProvisionUser(
   // 2. Link by email if a pre-existing Ordix user matches (e.g. created by admin before they registered).
   if (email) {
     const byEmail = await userRepository.findOne({
-      where: { email, deleted_at: null },
+      where: { email, deleted_at: IsNull() },
     });
     if (byEmail) {
       if (!byEmail.keycloak_id) {

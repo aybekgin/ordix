@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { DataSourceOptions } from 'typeorm';
 import dotenv from 'dotenv';
 

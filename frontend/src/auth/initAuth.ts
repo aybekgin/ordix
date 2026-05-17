@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import keycloak from './keycloak';
 import { authAPI, companyAPI } from '../services/api';
 import { useAuthStore } from '../stores/authStore';
@@ -18,9 +20,6 @@ export async function initAuth(): Promise<boolean> {
     });
 
     if (authenticated) {
-      console.log('✅ User authenticated:', keycloak.tokenParsed?.preferred_username);
-      console.log('Token:', keycloak.token);
-
       // Load user data from backend and populate authStore
       try {
         const userResponse = await authAPI.getMe();

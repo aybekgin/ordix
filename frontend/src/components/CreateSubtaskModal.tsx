@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import React, { useState } from 'react';
 import { Modal, Input, DatePicker, App as AntApp } from 'antd';
 import dayjs, { Dayjs } from 'dayjs';

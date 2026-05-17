@@ -2,13 +2,15 @@ node_modules
 dist
 npm-debug.log
 .env
-.env.local
-.env.*.local
+.env.*
 .git
 .gitignore
+.github
 .vscode
 .idea
 *.md
 coverage
 .eslintcache
 delete_last_date_data.sql
+Dockerfile
+.dockerignore

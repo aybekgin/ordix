@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { Router, Request, Response } from 'express';
 import { ProjectColumnService } from '../services/projectColumnService';
 import { CreateProjectColumnDTO, UpdateProjectColumnDTO } from '../dtos/ProjectColumnDTO';

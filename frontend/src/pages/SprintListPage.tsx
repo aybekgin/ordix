@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { useState, useEffect } from 'react';
 import { Table, Button, Modal, Space, message, Spin, Tag } from 'antd';
 import { StopOutlined, EyeOutlined } from '@ant-design/icons';

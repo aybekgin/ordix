@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import React, { useState, useEffect } from 'react';
 import { Modal, Form, Input, Select, message, Divider } from 'antd';
 import { projectAPI } from '../services/api';

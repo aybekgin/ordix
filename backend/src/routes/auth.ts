@@ -1,8 +1,11 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 /// <reference path="../types/express.d.ts" />
 import { Router, Request, Response } from 'express';
 import { AuthService } from '../services/authService';
 import { RegisterDTO, LoginDTO } from '../dtos/AuthDTO';
 import { authMiddleware } from '../middleware/authMiddleware';
+import { authRateLimiter } from '../middleware/rateLimit';
 
 const router = Router();
 const authService = new AuthService();
@@ -12,7 +15,7 @@ const authService = new AuthService();
  * Регистрация нового пользователя
  * Note: Registration doesn't return tokens - user must login after
  */
-router.post('/register', async (req: Request, res: Response) => {
+router.post('/register', authRateLimiter, async (req: Request, res: Response) => {
   try {
     const { name, email, account, password } = req.body;
 
@@ -46,7 +49,7 @@ router.post('/register', async (req: Request, res: Response) => {
  * POST /api/auth/login
  * Логин пользователя - возвращает JWT токены
  */
-router.post('/login', async (req: Request, res: Response) => {
+router.post('/login', authRateLimiter, async (req: Request, res: Response) => {
   try {
     const { account, password } = req.body;
 
@@ -80,7 +83,7 @@ router.post('/login', async (req: Request, res: Response) => {
  * POST /api/auth/refresh
  * Обновить access token используя refresh token
  */
-router.post('/refresh', async (req: Request, res: Response) => {
+router.post('/refresh', authRateLimiter, async (req: Request, res: Response) => {
   try {
     const { refreshToken } = req.body;
 

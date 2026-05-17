@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 /// <reference path="../types/express.d.ts" />
 import { Router, Request, Response } from 'express';
 import { CompanyService } from '../services/companyService';

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { AppDataSource } from '../config/database';
 import { IssueUpdate, StatusType } from '../entities/IssueUpdate';
 import {

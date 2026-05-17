@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 /**
  * Cell Rendering Utilities
  * Extracted from ProjectDetailsPage for better reusability and testability

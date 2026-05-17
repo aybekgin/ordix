@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { useNavigate } from 'react-router-dom';
 import { Result, Button } from 'antd';
 import { LockOutlined } from '@ant-design/icons';

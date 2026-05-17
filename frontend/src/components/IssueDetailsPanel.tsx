@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import React, { useState, useEffect } from 'react';
 import { DatePicker, Input, Button, Spin, App as AntApp, Tag, Empty, Tooltip } from 'antd';
 import { PlusOutlined, DeleteOutlined, CalendarOutlined } from '@ant-design/icons';

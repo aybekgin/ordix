@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { Card, Descriptions, Tag, Button, Space, Modal, message } from 'antd';
 import { useAuthStore } from '../stores/authStore';
 import { useNavigate } from 'react-router-dom';

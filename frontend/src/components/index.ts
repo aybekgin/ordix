@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 /**
  * Central export point for all components
  * Refactoring Phase 3: Component extraction and composition

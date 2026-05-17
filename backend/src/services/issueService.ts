@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { AppDataSource } from '../config/database';
 import { Issue } from '../entities/Issue';
 import { IssueProject, IssueLinkType } from '../entities/IssueProject';
@@ -404,7 +406,7 @@ export class IssueService {
 
         // Если есть комментарий на сегодня, обновляем его due_date
         if (createdDate.getTime() === today.getTime()) {
-          todayStatus.due_date = dto.due_date;
+          todayStatus.due_date = dto.due_date ?? null;
           await this.issueUpdateRepository.save(todayStatus);
         } else {
           // Создаем новый комментарий на сегодня с due_date

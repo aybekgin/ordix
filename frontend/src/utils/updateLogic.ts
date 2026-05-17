@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 /**
  * Update Logic Utilities
  * Centralized logic for finding and filtering updates across the application
@@ -130,15 +132,15 @@ export const findAllUpdatesByDate = (
   todayStr: string
 ): DailyUpdate[] => {
   if (columnDate === null) return [];
-
-  const dateToUse = normalizeDateToUse(columnDate, todayStr);
+  const date: string = columnDate;
+  const dateToUse = normalizeDateToUse(date, todayStr) ?? date;
 
   // Дата может содержать время, поэтому проверяем startsWith
   return issue.updates.filter((u) =>
     u.date === dateToUse ||
-    u.date === columnDate ||
+    u.date === date ||
     u.date.startsWith(dateToUse) ||
-    u.date.startsWith(columnDate)
+    u.date.startsWith(date)
   );
 };
 

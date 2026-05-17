@@ -1,9 +1,13 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import React, { useState, useEffect } from 'react';
-import { Tree, Button, Space, Input, App as AntApp, Modal, DatePicker, Tag, Tooltip } from 'antd';
+import { Tree, Button, Space, Input, App as AntApp, Modal, DatePicker, Tag, Tooltip, Spin } from 'antd';
 import { PlusOutlined, DeleteOutlined, EditOutlined, ArrowRightOutlined, PlusCircleOutlined } from '@ant-design/icons';
 import dayjs, { Dayjs } from 'dayjs';
 import { issueAPI } from '../services/api';
-import type { DataNode } from 'antd/es/tree';
+import type { DataNode as AntdDataNode } from 'antd/es/tree';
+
+type DataNode = AntdDataNode & { data?: unknown };
 
 interface HierarchicalIssue {
   id: string;
@@ -201,7 +205,7 @@ export default function IssueHierarchy({
     });
   };
 
-  const handleSelectIssue = (selectedKeys: React.Key[]) => {
+  const handleSelectIssue = (selectedKeys: readonly React.Key[]) => {
     if (selectedKeys.length > 0 && onIssueSelect) {
       onIssueSelect(selectedKeys[0] as string);
     }
@@ -222,15 +226,21 @@ export default function IssueHierarchy({
         </Button>
       </Space>
 
-      <Tree
-        loading={loading}
-        treeData={treeData}
-        expandedKeys={expandedKeys}
-        onExpandedKeysChange={setExpandedKeys}
-        onSelect={handleSelectIssue}
-        selectable
-        style={{ marginBottom: 16 }}
-      />
+      <Spin spinning={loading}>
+        {(() => {
+          const TreeAny = Tree as any;
+          return (
+            <TreeAny
+              treeData={treeData}
+              expandedKeys={expandedKeys}
+              onExpandedKeysChange={(keys: React.Key[]) => setExpandedKeys([...keys])}
+              onSelect={(keys: React.Key[]) => handleSelectIssue(keys)}
+              selectable
+              style={{ marginBottom: 16 }}
+            />
+          );
+        })()}
+      </Spin>
 
       <Modal
         title={

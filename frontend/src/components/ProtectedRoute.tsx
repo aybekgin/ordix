@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { Spin } from 'antd';
 import keycloak from '../auth/keycloak';
 import { useAuthStore } from '../stores/authStore';

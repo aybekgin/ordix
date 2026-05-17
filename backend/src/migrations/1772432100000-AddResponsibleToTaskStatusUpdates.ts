@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { MigrationInterface, QueryRunner, TableColumn } from 'typeorm';
 
 export class AddResponsibleToTaskStatusUpdates1772432100000 implements MigrationInterface {

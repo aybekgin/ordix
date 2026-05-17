@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { useState, useEffect } from 'react';
 import { Table, Button, Modal, Form, Input, Select, Space, message, Popconfirm, Spin, TreeSelect, Tooltip } from 'antd';
 import { PlusOutlined, EditOutlined, DeleteOutlined, TeamOutlined } from '@ant-design/icons';
@@ -375,7 +377,7 @@ export default function ProjectsPage() {
             size="middle"
             expandable={{
               expandedRowKeys: expandedRowKeys,
-              onExpandedRowsChange: setExpandedRowKeys,
+              onExpandedRowsChange: (keys) => setExpandedRowKeys(keys as string[]),
               indentSize: 24,
             }}
           />

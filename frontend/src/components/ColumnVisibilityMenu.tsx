@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { useState } from 'react';
 import { Dropdown, Checkbox, Button, Space } from 'antd';
 import { SettingOutlined } from '@ant-design/icons';

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { useEffect, useState } from 'react';
 import { Card, Descriptions, Tag, Button, Space, Modal, Form, Input, message, Spin } from 'antd';
 import { useParams, useNavigate } from 'react-router-dom';

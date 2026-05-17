@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 /**
  * Date utilities for consistent date handling throughout the application
  * All UI dates use DD.MM.YYYY format, backend uses ISO format

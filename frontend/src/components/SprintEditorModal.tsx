@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { Modal, Form, Input, App } from 'antd';
 import { useEffect } from 'react';
 import { projectAPI } from '../services/api';

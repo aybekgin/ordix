@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import React, { useMemo } from 'react';
 import { getStatusInfo } from '../utils/cellRenderers';
 import type { StatusType, Issue } from '../types';
@@ -17,7 +19,7 @@ interface StatusMenuProps {
 /**
  * Список всех доступных статусов
  */
-const AVAILABLE_STATUSES = [
+const AVAILABLE_STATUSES: readonly StatusType[] = [
   'BACKLOG',
   'PROGRESS',
   'FROZEN',
@@ -25,7 +27,7 @@ const AVAILABLE_STATUSES = [
   'TEST',
   'DONE',
   'CLOSED',
-] as const;
+] as StatusType[];
 
 /**
  * Компонент StatusMenu - выпадающее меню для выбора статуса

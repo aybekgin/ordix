@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button, Spin, DatePicker, Tag, Avatar, Modal } from 'antd';
@@ -65,8 +67,8 @@ interface IssueTableContainerProps {
   projectColumns: ProjectColumn[];
   hiddenColumns: Set<string>;
   userPermission: ProjectPermission | null;
-  setHiddenColumns: (columns: Set<string>) => void;
-  setIssues: (issues: Issue[] | ((prev: Issue[]) => Issue[])) => void;
+  setHiddenColumns: React.Dispatch<React.SetStateAction<Set<string>>>;
+  setIssues: React.Dispatch<React.SetStateAction<Issue[]>>;
   readOnly?: boolean;
   onDateFilterSearch?: (filters: { createdFrom?: string | null; createdTo?: string | null; dueFrom?: string | null; dueTo?: string | null }) => void;
 }
@@ -375,11 +377,10 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
               ...issue.updates,
               {
                 id: tempId,
-                date: dateToUse,
+                date: dateToUse ?? '',
                 comment: value,
                 statusType: 'BACKLOG' as StatusType,
-                originalComment: undefined, // Новое обновление - undefined означает, что оно новое
-              },
+              } as DailyUpdate,
             ],
           };
         }
@@ -409,7 +410,7 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
       if (currentIssueIndex === -1 || currentColumnIndex === -1) return;
 
       setIssues((prevIssues) => {
-        let updatedIssues = [...prevIssues];
+        const updatedIssues = [...prevIssues];
 
         // Создаем необходимое количество новых строк если недостаточно
         const requiredRows = currentIssueIndex + rows.length;
@@ -963,8 +964,8 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
     // Проверяем, это сегодня или нет
     const isToday = columnDate === 'today' || columnDate === todayStr;
 
-    let updateToSave = null;
-    let updateDateInStore = null; // Дата, по которой искать обновление в store
+    let updateToSave: DailyUpdate | null = null;
+    let updateDateInStore: string | null = null; // Дата, по которой искать обновление в store
 
     if (isToday) {
       // Обработка отката архивирования (appendCommentForToday)
@@ -1017,7 +1018,7 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
       }
 
       // Используем getUpdateForColumn для поиска комментария "сегодня"
-      updateToSave = getUpdateForColumn(issue, 'today', todayStr);
+      updateToSave = getUpdateForColumn(issue, 'today', todayStr) ?? null;
 
       // Если обновления нет, выходим
       if (!updateToSave) return;
@@ -1070,7 +1071,7 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
       }
 
       // Если контент не изменился - выходим
-      if (hadOriginalContent && textareaValue.trim() === updateToSave.originalComment.trim()) {
+      if (hadOriginalContent && textareaValue.trim() === (updateToSave.originalComment ?? '').trim()) {
         return; // Контент не изменился, не отправляем на бэкенд
       }
 
@@ -1357,7 +1358,7 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
       }
       return; // Вопросы обновляются отдельно
     } else {
-      updateToSave = issue.updates.find((u) => u.date === columnDate);
+      updateToSave = issue.updates.find((u) => u.date === columnDate) ?? null;
 
       // Если обновления нет, выходим
       if (!updateToSave) return;
@@ -1410,7 +1411,7 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
       }
 
       // Если контент не изменился - выходим
-      if (hadOriginalContent && textareaValue.trim() === updateToSave.originalComment.trim()) {
+      if (hadOriginalContent && textareaValue.trim() === (updateToSave.originalComment ?? '').trim()) {
         return; // Контент не изменился, не отправляем на бэкенд
       }
     }
@@ -1469,7 +1470,7 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
           status_type: statusToSend,
         };
 
-        response = await issueUpdateAPI.update(updateToSave.id, requestData);
+        response = await issueUpdateAPI.update(updateToSave.id!, requestData);
       } else {
         // Создание нового комментария - отправляем POST запрос
         // Бэкенд всегда установит created_at автоматически
@@ -1522,7 +1523,7 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
               ...i,
               updates: i.updates.map((u) => {
                 // Используем ID обновления для точной идентификации
-                const isTargetUpdate = updateToSave.id ? u.id === updateToSave.id : u.date === updateDateInStore;
+                const isTargetUpdate = updateToSave!.id ? u.id === updateToSave!.id : u.date === updateDateInStore;
                 return isTargetUpdate
                   ? {
                       ...u,
@@ -1533,7 +1534,7 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
                       originalComment: finalComment,
                       statusType: finalStatusTypeFromBackend,
                       responsibles: finalResponsibles,
-                    }
+                    } as DailyUpdate
                   : u;
               }),
             };
@@ -2076,7 +2077,7 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
                     // Update local state
                     setIssues((prevIssues) =>
                       prevIssues.map((issue) =>
-                        issue.id === issueId ? { ...issue, due_date: dateStr } : issue
+                        issue.id === issueId ? { ...issue, due_date: dateStr ?? undefined } : issue
                       )
                     );
                     message.success('Срок обновлен');
@@ -2305,8 +2306,8 @@ export const IssueTableContainer: React.FC<IssueTableContainerProps> = ({
                     setResponsibleSearchResultsCompat([]);
                   }
                 }}
-                onSetIssueResponsible={async (issueId, userId, userName, userAccount) => {
-                  await handleSetIssueResponsible(issueId, userId, userName, userAccount);
+                onSetIssueResponsible={async (issueId: string, user: any) => {
+                  await handleSetIssueResponsible(issueId, user.id, user.name, user.account);
                 }}
                 onRemoveIssueResponsible={async (issueId, responsibleId) => {
                   await handleRemoveIssueResponsible(issueId, responsibleId);

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 /**
  * Issue event handlers hook
  * Encapsulates all issue-related operations and updates

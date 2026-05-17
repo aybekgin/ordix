@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { useParams, useNavigate } from 'react-router-dom';
 import { Spin, App as AntApp, Button } from 'antd';
 import { useEffect, useState, useCallback } from 'react';

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import 'reflect-metadata';
 import { DataSource } from 'typeorm';
 import ormconfig from '../ormconfig';

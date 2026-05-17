@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { AppDataSource } from '../config/database';
 import { Project } from '../entities/Project';
 import { CreateProjectDTO, UpdateProjectDTO, ProjectResponseDTO } from '../dtos/ProjectDTO';

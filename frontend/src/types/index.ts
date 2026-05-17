@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 export enum StatusType {
   CLOSED = 'CLOSED',            // Закрыто
   FROZEN = 'FROZEN',            // Заморожено

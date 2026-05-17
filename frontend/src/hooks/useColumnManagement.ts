@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 /**
  * Custom hook for column management and display logic
  * Handles column visibility, sizing, and data retrieval

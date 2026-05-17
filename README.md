@@ -1,5 +1,7 @@
 # Ordix
 
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](./LICENSE)
+
 Ordix is a full-stack project and issue management application for teams. It combines company/project membership, hierarchical projects, hierarchical issues, project columns, issue updates, and role-based access through Keycloak SSO.
 
 ## Tech Stack
@@ -199,6 +201,24 @@ The most detailed project notes live in `wiki/`, especially:
 - `wiki/pages/Concepts/Authentication.md`
 - `wiki/pages/Concepts/Permissions.md`
 
+## Contributing
+
+Contributions are welcome. Before opening a Pull Request please read [`CONTRIBUTING.md`](./CONTRIBUTING.md) and sign the [Contributor License Agreement](./CLA.md).
+
+New source files must include the SPDX header:
+
+```ts
+// SPDX-License-Identifier: AGPL-3.0-only
+```
+
+## Security
+
+Please report security vulnerabilities **privately** to `aybek.gin@gmail.com`. See [`SECURITY.md`](./SECURITY.md) for the full disclosure policy.
+
 ## License
 
-ISC
+Ordix is licensed under the **GNU Affero General Public License v3.0 only** (AGPL-3.0-only). The full license text is in [`LICENSE`](./LICENSE); copyright notice in [`COPYRIGHT`](./COPYRIGHT).
+
+> **AGPL note:** If you run a modified version of Ordix as a network service, you must offer the source code of your modifications to its users.
+
+Copyright (C) 2026 Ginayah Group LLP.

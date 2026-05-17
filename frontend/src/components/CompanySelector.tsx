@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { Select } from 'antd';
 import { useAuthStore } from '../stores/authStore';
 import { CompanyRole } from '../types';

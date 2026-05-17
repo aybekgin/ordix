@@ -1,24 +1,38 @@
 {
   "name": "ordix",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "description": "Ordix - Full-stack application with Node.js, React Vite, and PostgreSQL",
   "private": true,
+  "license": "AGPL-3.0-only",
+  "author": "Ginayah Group LLP <aybek.gin@gmail.com>",
+  "homepage": "https://github.com/aybekkokanbekov/ordix",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/aybekkokanbekov/ordix.git"
+  },
+  "bugs": {
+    "url": "https://github.com/aybekkokanbekov/ordix/issues"
+  },
   "scripts": {
     "dev": "concurrently \"npm run dev --workspace=backend\" \"npm run dev --workspace=frontend\"",
     "build": "npm run build --workspace=backend && npm run build --workspace=frontend",
     "lint": "npm run lint --workspace=backend && npm run lint --workspace=frontend",
-    "test": "npm run test --workspace=backend && npm run test --workspace=frontend",
-    "test:coverage": "npm run test:coverage --workspace=backend && npm run test:coverage --workspace=frontend",
     "format": "npm run format --workspace=backend && prettier --write frontend/src",
     "docker:up": "docker-compose up -d",
     "docker:down": "docker-compose down",
-    "docker:logs": "docker-compose logs -f postgres"
+    "docker:logs": "docker-compose logs -f postgres",
+    "prepare": "husky"
+  },
+  "lint-staged": {
+    "*.{ts,tsx}": "./scripts/add-spdx-header.sh"
   },
   "workspaces": [
     "backend",
     "frontend"
   ],
   "devDependencies": {
-    "concurrently": "^9.1.0"
+    "concurrently": "^9.1.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^16.4.0"
   }
 }

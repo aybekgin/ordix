@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { create } from 'zustand';
 import { authAPI, companyAPI } from '../services/api';
 import type { User, Company } from '../types';

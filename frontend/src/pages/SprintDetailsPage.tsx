@@ -1,8 +1,10 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { useState, useEffect } from 'react';
 import { message, Spin, Button } from 'antd';
 import { useNavigate, useParams } from 'react-router-dom';
 import { sprintAPI } from '../services/api';
-import { SprintRelease, SprintIssue, Issue } from '../types';
+import { SprintRelease, SprintIssue, Issue, ProjectPermission } from '../types';
 import { IssueTableContainer } from '../components';
 
 /**
@@ -43,7 +45,7 @@ const transformSprintIssues = (sprintIssues: SprintIssue[]): Issue[] => {
     return {
       id: issue.id,
       number: issue.number,
-      question: issue.name || '',
+      question: issue.question || '',
       due_date: issue.due_date,
       parent_id: issue.parent_id,
       is_in_sprint: false, // Don't show sprint badge in release view
@@ -51,7 +53,7 @@ const transformSprintIssues = (sprintIssues: SprintIssue[]): Issue[] => {
       responsibles: issue.responsibles || [],
       projectLinks: issue.projectLinks || [],
       updates,
-    };
+    } as Issue;
   });
 };
 
@@ -147,7 +149,7 @@ export default function SprintDetailsPage() {
           projectPath={[{ id: projectId, name: projectName }]}
           projectColumns={[]}
           hiddenColumns={new Set()}
-          userPermission="VIEWER"
+          userPermission={ProjectPermission.VIEWER}
           setHiddenColumns={() => {}}
           setIssues={() => {}}
           readOnly={true}

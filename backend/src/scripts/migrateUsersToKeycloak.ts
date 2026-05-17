@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import 'reflect-metadata';
 import dotenv from 'dotenv';
 import { AppDataSource } from '../config/database';

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 /**
  * IssueTableHeader Component
  * Renders the header row of the issues table with column titles

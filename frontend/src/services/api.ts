@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import axios from 'axios';
 import type { LoginResponse, RegisterResponse, AuthTokens } from '../types';
 import keycloak from '../auth/keycloak';
@@ -158,6 +160,7 @@ export const userAPI = {
   create: (data: any) => api.post('/users', data),
   update: (id: string, data: any) => api.put(`/users/${id}`, data),
   deleteMe: () => api.delete('/users/me'), // Self-deletion only
+  delete: (id: string) => api.delete(`/admin/users/${id}`),
   // Company memberships
   getCompanyMemberships: (userId: string) => api.get(`/users/${userId}/companies`),
   updateCompanyMemberships: (userId: string, memberships: Array<{ companyId: string; role: string }>) =>

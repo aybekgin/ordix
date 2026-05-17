@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 /**
  * Custom hook for handling focus on newly created issue
  * Sets focus and cursor position to the new issue's question field

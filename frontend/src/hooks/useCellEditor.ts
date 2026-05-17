@@ -1,4 +1,6 @@
-import { useCallback, useRef } from 'react';
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import React, { useCallback, useRef } from 'react';
 import { message } from 'antd';
 import {
   updateIssueQuestion,
@@ -16,13 +18,13 @@ import type { Issue, StatusType } from '../types';
  * Интерфейс для возвращаемого значения hook useCellEditor
  */
 interface UseCellEditorReturn {
-  handleCellChange: (issues: Issue[], issueId: string, date: string | null, value: string, setIssues: (issues: Issue[]) => void) => void;
-  handleCellBlur: (issues: Issue[], issueId: string, date: string | null, setIssues: (issues: Issue[]) => void, issueAPI: any) => void;
-  handlePaste: (e: React.ClipboardEvent<HTMLTextAreaElement>, issues: Issue[], issueId: string, date: string | null, setIssues: (issues: Issue[]) => void) => void;
-  handleQuestionChange: (issues: Issue[], issueId: string, value: string, setIssues: (issues: Issue[]) => void) => void;
-  handleStatusChange: (issues: Issue[], issueId: string, updateId: string | undefined, status: StatusType, setIssues: (issues: Issue[]) => void, issueAPI: any) => void;
-  handleSetResponsible: (issues: Issue[], issueId: string, date: string | null, responsible: any, setIssues: (issues: Issue[]) => void) => Promise<void>;
-  handleRemoveResponsible: (issues: Issue[], issueId: string, date: string | null, responsibleId: string, setIssues: (issues: Issue[]) => void) => void;
+  handleCellChange: (issues: Issue[], issueId: string, date: string | null, value: string, setIssues: React.Dispatch<React.SetStateAction<Issue[]>>) => void;
+  handleCellBlur: (issues: Issue[], issueId: string, date: string | null, setIssues: React.Dispatch<React.SetStateAction<Issue[]>>, issueAPI: any) => void;
+  handlePaste: (e: React.ClipboardEvent<HTMLTextAreaElement>, issues: Issue[], issueId: string, date: string | null, setIssues: React.Dispatch<React.SetStateAction<Issue[]>>) => void;
+  handleQuestionChange: (issues: Issue[], issueId: string, value: string, setIssues: React.Dispatch<React.SetStateAction<Issue[]>>) => void;
+  handleStatusChange: (issues: Issue[], issueId: string, updateId: string | undefined, status: StatusType, setIssues: React.Dispatch<React.SetStateAction<Issue[]>>, issueAPI: any) => void;
+  handleSetResponsible: (issues: Issue[], issueId: string, date: string | null, responsible: any, setIssues: React.Dispatch<React.SetStateAction<Issue[]>>) => Promise<void>;
+  handleRemoveResponsible: (issues: Issue[], issueId: string, date: string | null, responsibleId: string, setIssues: React.Dispatch<React.SetStateAction<Issue[]>>) => void;
 }
 
 /**
@@ -50,7 +52,7 @@ export const useCellEditor = (): UseCellEditorReturn => {
       issueId: string,
       date: string | null,
       value: string,
-      setIssues: (issues: Issue[]) => void
+      setIssues: React.Dispatch<React.SetStateAction<Issue[]>>
     ) => {
       if (date === null) {
         // Обновляем вопрос/название задачи
@@ -58,7 +60,8 @@ export const useCellEditor = (): UseCellEditorReturn => {
         setIssues(updated);
       } else {
         // Обновляем ячейку с датой
-        const updated = updateIssueUpdateByDate(issues, issueId, date, value);
+        const todayStr = new Date().toLocaleDateString('en-GB').split('/').reverse().join('.');
+        const updated = updateIssueUpdateByDate(issues, issueId, date, { comment: value }, todayStr);
         setIssues(updated);
       }
     },
@@ -74,7 +77,7 @@ export const useCellEditor = (): UseCellEditorReturn => {
       issues: Issue[],
       issueId: string,
       date: string | null,
-      setIssues: (issues: Issue[]) => void,
+      setIssues: React.Dispatch<React.SetStateAction<Issue[]>>,
       issueAPI: any
     ) => {
       const issue = issues.find(i => i.id === issueId);
@@ -109,7 +112,7 @@ export const useCellEditor = (): UseCellEditorReturn => {
       issues: Issue[],
       issueId: string,
       date: string | null,
-      setIssues: (issues: Issue[]) => void
+      setIssues: React.Dispatch<React.SetStateAction<Issue[]>>
     ) => {
       const pastedText = e.clipboardData.getData('text/plain');
       const rows = pastedText.split('\n').map(row => row.split('\t')).filter(row => row.some(cell => cell.trim()));
@@ -150,7 +153,7 @@ export const useCellEditor = (): UseCellEditorReturn => {
       issues: Issue[],
       issueId: string,
       value: string,
-      setIssues: (issues: Issue[]) => void
+      setIssues: React.Dispatch<React.SetStateAction<Issue[]>>
     ) => {
       const updated = updateIssueQuestion(issues, issueId, value);
       setIssues(updated);
@@ -167,7 +170,7 @@ export const useCellEditor = (): UseCellEditorReturn => {
       issueId: string,
       updateId: string | undefined,
       status: StatusType,
-      setIssues: (issues: Issue[]) => void,
+      setIssues: React.Dispatch<React.SetStateAction<Issue[]>>,
       issueAPI: any
     ) => {
       if (!updateId) return;
@@ -201,7 +204,7 @@ export const useCellEditor = (): UseCellEditorReturn => {
       issueId: string,
       date: string | null,
       responsible: any,
-      setIssues: (issues: Issue[]) => void
+      setIssues: React.Dispatch<React.SetStateAction<Issue[]>>
     ) => {
       const issue = issues.find(i => i.id === issueId);
       if (!issue) return;
@@ -225,7 +228,7 @@ export const useCellEditor = (): UseCellEditorReturn => {
       issueId: string,
       date: string | null,
       responsibleId: string,
-      setIssues: (issues: Issue[]) => void
+      setIssues: React.Dispatch<React.SetStateAction<Issue[]>>
     ) => {
       const issue = issues.find(i => i.id === issueId);
       if (!issue) return;

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { Request, Response, NextFunction } from 'express';
 import { verifyKeycloakToken, KeycloakTokenPayload } from '../utils/keycloakTokenVerifier';
 import { AppDataSource } from '../config/database';

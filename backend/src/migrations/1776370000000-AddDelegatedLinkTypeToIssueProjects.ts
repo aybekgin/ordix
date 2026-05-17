@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
 export class AddDelegatedLinkTypeToIssueProjects1776370000000 implements MigrationInterface {

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { useState, useEffect } from 'react';
 import { Card, Descriptions, Button, Space, Spin, message, Tag } from 'antd';
 import { ArrowLeftOutlined, TeamOutlined } from '@ant-design/icons';
@@ -35,7 +37,7 @@ export default function CompanyDetailsPage() {
 
   const getUserRole = () => {
     const userCompany = companies.find((c) => c.company.id === companyId);
-    setUserRole(userCompany?.role || null);
+    setUserRole((userCompany?.role as CompanyRole | undefined) ?? null);
   };
 
   const canEdit = () => {

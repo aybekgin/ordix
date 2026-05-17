@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { MigrationInterface, QueryRunner, TableColumn } from 'typeorm';
 
 export class AddSprintReleaseStatistics1778582833000 implements MigrationInterface {

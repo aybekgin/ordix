@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { AppDataSource } from '../config/database';
 import { ProjectMember, ProjectPermission } from '../entities/ProjectMember';
 import { Project } from '../entities/Project';

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 export class CreateProjectColumnDTO {
   project_id!: string;
   column_date!: string; // YYYY-MM-DD format

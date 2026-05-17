@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 /**
  * Transliteration map from Cyrillic to Latin
  */
@@ -86,7 +88,7 @@ export async function generateUniqueProjectCode(
   existingCodes: Set<string>
 ): Promise<string> {
   // 1. Try base code (first letters of words)
-  let code = generateProjectCode(projectName);
+  const code = generateProjectCode(projectName);
   if (!existingCodes.has(code)) {
     return code;
   }

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { Outlet, Link, useNavigate, useOutletContext } from 'react-router-dom';
 import { Layout as AntLayout, Menu, Avatar, Dropdown, Space } from 'antd';
 import { LogoutOutlined, UserOutlined } from '@ant-design/icons';

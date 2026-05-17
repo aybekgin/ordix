@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import React, { useMemo } from 'react';
 import { Button, Input } from 'antd';
 import { UserOutlined, UserAddOutlined } from '@ant-design/icons';

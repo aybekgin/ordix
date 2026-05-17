@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import React, { useMemo, useRef, useEffect, useState } from 'react';
 import dayjs from 'dayjs';
 import { Button, Input, DatePicker, Modal, message, Tag, Tooltip } from 'antd';
@@ -57,7 +59,7 @@ interface IssueTableRowProps {
   selectedIssueResponsibleIndex: number;
 
   // Refs
-  textareaRefs?: React.MutableRefObject<Record<string, HTMLTextAreaElement | null>>;
+  textareaRefs: React.MutableRefObject<Record<string, HTMLTextAreaElement | null>>;
   dragListeners?: Record<string, any>;
 
   // Handlers
@@ -445,7 +447,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
   }, [issue.updates]);
   const issueBorderColor = useMemo(() => getStatusBorderColor(lastStatusType), [lastStatusType]);
   const isLastIssue = useMemo(() => issueIndex === sortedIssues.length - 1, [issueIndex, sortedIssues.length]);
-  const nextIssueIsSubtask = useMemo(() => !isLastIssue && sortedIssues[issueIndex + 1].parent_id, [isLastIssue, issueIndex, sortedIssues]);
+  const nextIssueIsSubtask = useMemo(() => !isLastIssue && Boolean(sortedIssues[issueIndex + 1]?.parent_id), [isLastIssue, issueIndex, sortedIssues]);
   const isFirstRow = useMemo(() => issueIndex === 0, [issueIndex]);
 
   // Автоматически открывать меню статусов при редактировании комментария
@@ -563,10 +565,11 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
               // Вычисляем уровень следующей задачи
               let nextLevel = 0;
               let temp = nextIssue;
-              while (temp.parent_id) {
+              while (temp && temp.parent_id) {
                 nextLevel++;
-                temp = sortedIssues.find(si => si.id === temp.parent_id);
-                if (!temp) break;
+                const parent: Issue | undefined = sortedIssues.find(si => si.id === temp!.parent_id);
+                if (!parent) break;
+                temp = parent;
               }
 
               // Если следующая задача на уровне строго меньше чем idx+1, значит вышли из поддерева
@@ -1348,7 +1351,7 @@ export const IssueTableRow: React.FC<IssueTableRowProps> = ({
         const isCellDisabled = isQuestionEmpty || isPreviousCommentsEmpty || isRoutineWithoutResponsibles;
 
         // Проверяем, может ли пользователь редактировать этот конкретный комментарий
-        const canEditThisCell = canEditThisComment(update?.author_id);
+        const canEditThisCell = canEditThisComment(update?.author?.id);
 
         return (
           <div

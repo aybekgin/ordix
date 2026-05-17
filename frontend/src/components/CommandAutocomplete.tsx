@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import React, { useState, useEffect, useRef } from 'react';
 import { ArrowUpOutlined, ArrowDownOutlined } from '@ant-design/icons';
 import { AVAILABLE_COMMANDS, filterCommands, completeCommand } from '../utils/commandParser';
@@ -7,7 +9,7 @@ interface CommandAutocompleteProps {
   inputValue: string;
   cursorPosition: number;
   onCommandSelect: (command: typeof AVAILABLE_COMMANDS[0], completedText: string) => void;
-  textareaRef: React.RefObject<HTMLTextAreaElement>;
+  textareaRef: React.RefObject<HTMLTextAreaElement | null>;
 }
 
 export default function CommandAutocomplete({

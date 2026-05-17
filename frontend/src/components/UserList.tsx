@@ -1,4 +1,7 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { useUsers } from '../hooks/useUsers';
+import type { User } from '../types';
 
 export function UserList() {
   const { users, isLoading, error, deleteUser } = useUsers();
@@ -22,7 +25,7 @@ export function UserList() {
             </tr>
           </thead>
           <tbody>
-            {users.map((user) => (
+            {users.map((user: User) => (
               <tr key={user.id} className="hover:bg-gray-50">
                 <td className="border border-gray-300 p-2">{user.id}</td>
                 <td className="border border-gray-300 p-2">{user.name}</td>

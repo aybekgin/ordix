@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import jwt, { JwtHeader, SigningKeyCallback } from 'jsonwebtoken';
 import { getSigningKey } from './keycloakJwks';
 

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 /**
  * Custom hook for managing table UI state
  * Uses useReducer to consolidate 24+ useState calls into a single, optimized state object

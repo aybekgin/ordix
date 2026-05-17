@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { create } from 'zustand';
 import { User } from '../types';
 
@@ -5,8 +7,8 @@ interface UserStore {
   users: User[];
   setUsers: (users: User[]) => void;
   addUser: (user: User) => void;
-  removeUser: (id: number) => void;
-  updateUser: (id: number, user: User) => void;
+  removeUser: (id: string) => void;
+  updateUser: (id: string, user: User) => void;
 }
 
 export const useUserStore = create<UserStore>((set) => ({

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { MigrationInterface, QueryRunner, TableColumn } from 'typeorm';
 
 export class AddCodeToProjects1772431900000 implements MigrationInterface {
@@ -87,7 +89,7 @@ export class AddCodeToProjects1772431900000 implements MigrationInterface {
     projectName: string,
     usedCodes: Set<string>
   ): string {
-    let code = this.generateProjectCode(projectName);
+    const code = this.generateProjectCode(projectName);
 
     // If code doesn't exist, return it as is
     if (!usedCodes.has(code)) {

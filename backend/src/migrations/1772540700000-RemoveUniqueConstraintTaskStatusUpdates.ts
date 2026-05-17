@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
 export class RemoveUniqueConstraintTaskStatusUpdates1772540700000 implements MigrationInterface {

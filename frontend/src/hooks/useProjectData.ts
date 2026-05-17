@@ -1,9 +1,11 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 /**
  * Custom hook for loading and managing project data
  * Encapsulates all data fetching, transformation, and state management
  */
 
-import { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { issueAPI, projectAPI, projectColumnAPI, projectMemberAPI } from '../services/api';
 import { useAuthStore } from '../stores/authStore';
 import type { ProjectColumn, Issue, DailyUpdate, ProjectPermission } from '../types';
@@ -27,23 +29,11 @@ interface UseProjectDataReturn {
   hiddenColumns: Set<string>;
   userPermission: ProjectPermission | null;
   loading: boolean;
-  setIssues: (issues: Issue[] | ((prev: Issue[]) => Issue[])) => void;
-  setProjectColumns: (columns: ProjectColumn[]) => void;
-  setHiddenColumns: (columns: Set<string>) => void;
+  setIssues: React.Dispatch<React.SetStateAction<Issue[]>>;
+  setProjectColumns: React.Dispatch<React.SetStateAction<ProjectColumn[]>>;
+  setHiddenColumns: React.Dispatch<React.SetStateAction<Set<string>>>;
   refreshProject: (filters?: { createdFrom?: string | null; createdTo?: string | null; dueFrom?: string | null; dueTo?: string | null }) => Promise<void>;
 }
-
-const MOCK_DATA: Issue[] = [
-  {
-    id: '1',
-    question: 'Issue',
-    updates: [
-      { date: '23.февр', comment: '' },
-      { date: '26.февр', comment: '' },
-      { date: 'today', comment: '' },
-    ],
-  },
-];
 
 /**
  * Transform API response data to internal Issue format
@@ -209,8 +199,7 @@ export const useProjectData = (projectCodeParam: string | undefined): UseProject
         }
       } catch (error) {
         console.error('Failed to load data:', error);
-        // Use mock data as fallback
-        setIssues(MOCK_DATA);
+        setIssues([]);
       } finally {
         setLoading(false);
       }

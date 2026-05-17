@@ -1,5 +1,7 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import React, { useState, useEffect } from 'react';
-import { Modal, Form, Input, Radio, message } from 'antd';
+import { Modal, Form, Input, Radio, Select, message } from 'antd';
 import { projectAPI } from '../services/api';
 
 interface DelegateModalProps {

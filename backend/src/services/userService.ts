@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { IsNull } from 'typeorm';
 import { AppDataSource } from '../config/database';
 import { User } from '../entities/User';
 import { createKeycloakUser, disableKeycloakUser } from '../utils/keycloakAdminClient';
@@ -21,7 +24,7 @@ export class UserService {
 
   async getAllUsers(): Promise<User[]> {
     return this.userRepository.find({
-      where: { deleted_at: null },
+      where: { deleted_at: IsNull() },
       order: { created_at: 'DESC' },
     });
   }
@@ -42,7 +45,7 @@ export class UserService {
 
   async getUserById(id: string): Promise<User | null> {
     return this.userRepository.findOne({
-      where: { id, deleted_at: null } // Only non-deleted users
+      where: { id, deleted_at: IsNull() } // Only non-deleted users
     });
   }
 

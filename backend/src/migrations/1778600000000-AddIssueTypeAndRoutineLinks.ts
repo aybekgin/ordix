@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { MigrationInterface, QueryRunner, TableColumn, Table } from 'typeorm';
 
 export class AddIssueTypeAndRoutineLinks1778600000000 implements MigrationInterface {

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
 export class UpdateIssueNumberingTrigger1772540300000 implements MigrationInterface {

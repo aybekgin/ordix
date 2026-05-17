@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { Router, Request, Response } from 'express';
 import { ProjectMemberService } from '../services/projectMemberService';
 import { authMiddleware } from '../middleware/authMiddleware';

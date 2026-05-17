@@ -1,5 +1,8 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { Router, Request, Response } from 'express';
 import { AuthService } from '../services/authService';
+import { UserService } from '../services/userService';
 import { authMiddleware } from '../middleware/authMiddleware';
 import { AppDataSource } from '../config/database';
 import { CompanyUser, CompanyRole } from '../entities/CompanyUser';
@@ -8,6 +11,7 @@ import { User } from '../entities/User';
 
 const router = Router();
 const authService = new AuthService();
+const userService = new UserService();
 
 // All admin routes require authentication
 router.use(authMiddleware);
@@ -47,6 +51,24 @@ const requireCompanyOwner = async (req: Request, res: Response, next: Function) 
  * Reset user password (OWNER only)
  * IMPORTANT: OWNER can only reset passwords of users in their companies
  */
+router.delete('/users/:userId', requireCompanyOwner, async (req: Request, res: Response) => {
+  try {
+    const targetUserId = req.params.userId as string;
+    if (req.userId === targetUserId) {
+      res.status(400).json({ error: 'Use /api/users/me for self-deletion' });
+      return;
+    }
+    const ok = await userService.softDeleteUser(targetUserId);
+    if (!ok) {
+      res.status(404).json({ error: 'User not found' });
+      return;
+    }
+    res.json({ message: 'User soft-deleted' });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message || 'Failed to delete user' });
+  }
+});
+
 router.post('/users/:userId/reset-password', requireCompanyOwner, async (req: Request, res: Response) => {
   try {
     const targetUserId = req.params.userId as string;

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 /**
  * Custom hook for drag and drop handling
  * Encapsulates all drag-and-drop related logic
@@ -7,11 +9,7 @@ import { Dispatch, SetStateAction } from 'react';
 import { DragEndEvent } from '@dnd-kit/core';
 import { MessageInstance } from 'antd/es/message/interface';
 import { issueAPI } from '../services/api';
-
-interface Issue {
-  id: string;
-  [key: string]: any;
-}
+import type { Issue } from '../types';
 
 interface UseDragAndDropHandlersReturn {
   handleDragEnd: (event: DragEndEvent) => Promise<void>;

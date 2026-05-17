@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 /**
  * Issue Updater Utilities
  * Pure functions for updating issue state immutably

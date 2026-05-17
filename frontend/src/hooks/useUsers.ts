@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { userAPI } from '../services/api';
 import { CreateUserDTO } from '../types';
@@ -28,7 +30,7 @@ export const useUsers = () => {
   });
 
   const updateUserMutation = useMutation({
-    mutationFn: ({ id, data }: { id: number; data: Partial<CreateUserDTO> }) =>
+    mutationFn: ({ id, data }: { id: string; data: Partial<CreateUserDTO> }) =>
       userAPI.update(id, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['users'] });
@@ -36,7 +38,7 @@ export const useUsers = () => {
   });
 
   const deleteUserMutation = useMutation({
-    mutationFn: (id: number) => userAPI.delete(id),
+    mutationFn: (id: string) => userAPI.delete(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['users'] });
     },

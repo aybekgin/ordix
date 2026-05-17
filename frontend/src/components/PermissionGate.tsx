@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { ReactNode } from 'react';
 import { useAuthStore } from '../stores/authStore';
 import type { CompanyRole, ProjectPermission } from '../types';

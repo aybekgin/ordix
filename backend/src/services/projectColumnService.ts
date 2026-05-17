@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 import { AppDataSource } from '../config/database';
 import { ProjectColumn } from '../entities/ProjectColumn';
 import { CreateProjectColumnDTO, UpdateProjectColumnDTO, ProjectColumnResponseDTO } from '../dtos/ProjectColumnDTO';
@@ -133,7 +135,7 @@ export class ProjectColumnService {
    * Получить или создать столбец для даты
    */
   async getOrCreateColumn(projectId: string, columnDate: string): Promise<ProjectColumnResponseDTO> {
-    let column = await this.projectColumnRepository.findOne({
+    const column = await this.projectColumnRepository.findOne({
       where: { project_id: projectId, column_date: columnDate },
     });
 

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 export class RegisterDTO {
   name!: string;
   email!: string;
