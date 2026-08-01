@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.7
 
 # Stage 1: install deps + build TS
-FROM node:20-alpine AS builder
+FROM node:25-alpine AS builder
 WORKDIR /app
 
 # Install build toolchain for native modules (bcrypt)
@@ -19,7 +19,7 @@ RUN npm prune --omit=dev
 
 
 # Stage 2: runtime
-FROM node:20-alpine AS runtime
+FROM node:25-alpine AS runtime
 WORKDIR /app
 
 ENV NODE_ENV=production
